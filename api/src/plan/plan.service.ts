@@ -1,116 +1,125 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { leerCostosCsv } from "./costos.js";
-import { construirPlan, zonasDe } from "./plan.engine.js";
-import { RIESGO_PORT, RiesgoNoDisponibleError, type RiesgoPort } from "./riesgo.port.js";
-import { verificarConsistencia } from "./simulacion.js";
-import type { CantidadesObra, CostoReferencia, EdicionRiesgo, OpcionesPlan, PlanZona, PlanZonaDetalle, ResultadoPlan } from "./tipos.js";
+import { parseCostReferences } from "./costs.js";
+import { buildPlan, zoneIdsOf } from "./plan.engine.js";
+import { RISK_PORT, RiskUnavailableError, type RiskPort } from "./risk.port.js";
+import { checkConsistency } from "./simulation.js";
+import type {
+  CostReference, PlanOptions, PlanResult, PlanSimulationResult, PlanZone, PlanZoneDetail, RiskEdition, RiskFactors, WorkQuantities,
+} from "./types.js";
 
-export interface SolicitudSimulacion {
-  zonas?: unknown;
-  coeficientes?: unknown;
-  cantidadesObra?: unknown;
+/** Raw body of `POST /simulations` (validated here; see PlanSimulationRequest in openapi.yaml). */
+export interface PlanSimulationRequest {
+  zoneIds?: unknown;
+  factors?: unknown;
+  workQuantities?: unknown;
 }
 
-function esObjeto(v: unknown): v is Record<string, unknown> {
+function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export function sinDetalle(z: PlanZonaDetalle): PlanZona {
-  const { detalle: _detalle, ...resto } = z;
-  return resto;
+function invalid(message: string): BadRequestException {
+  return new BadRequestException({ code: "VALIDATION_ERROR", message });
+}
+
+export function withoutDetails(z: PlanZoneDetail): PlanZone {
+  const { details: _details, ...rest } = z;
+  return rest;
 }
 
 @Injectable()
 export class PlanService {
   private readonly log = new Logger(PlanService.name);
-  private readonly costos: CostoReferencia[] | undefined;
+  private readonly costReferences: CostReference[] | undefined;
 
-  constructor(@Inject(RIESGO_PORT) private readonly riesgo: RiesgoPort) {
-    const ruta = process.env.COSTOS_REFERENCIA_CSV ?? join(process.cwd(), "data", "costos_referencia.csv");
+  constructor(@Inject(RISK_PORT) private readonly risk: RiskPort) {
+    const path = process.env.COST_REFERENCES_CSV ?? join(process.cwd(), "data", "costos_referencia.csv");
     try {
-      this.costos = leerCostosCsv(readFileSync(ruta, "utf-8"));
+      this.costReferences = parseCostReferences(readFileSync(path, "utf-8"));
     } catch {
-      this.log.warn(`No se pudo leer ${ruta}: el plan se entrega sin costeo.`);
+      this.log.warn(`Could not read ${path}: plan is returned without costing.`);
     }
   }
 
-  private async edicion(): Promise<EdicionRiesgo> {
-    let e: EdicionRiesgo | null;
+  private async edition(): Promise<RiskEdition> {
+    let e: RiskEdition | null;
     try {
-      e = await this.riesgo.edicionVigente();
+      e = await this.risk.publishedEdition();
     } catch (err) {
-      if (err instanceof RiesgoNoDisponibleError) throw new ServiceUnavailableException({ codigo: "RIESGO_NO_DISPONIBLE", mensaje: err.message });
+      if (err instanceof RiskUnavailableError) throw new ServiceUnavailableException({ code: "RISK_UNAVAILABLE", message: err.message });
       throw err;
     }
-    if (!e) throw new ConflictException({ codigo: "SIN_EDICION_PUBLICADA", mensaje: "No hay una edición de datos publicada." });
-    const problemas = verificarConsistencia(e);
-    if (problemas.length > 0) {
+    if (!e) throw new ConflictException({ code: "NO_PUBLISHED_EDITION", message: "No hay una edición de datos publicada." });
+    const issues = checkConsistency(e);
+    if (issues.length > 0) {
       throw new ConflictException({
-        codigo: "PERFIL_RIESGO_INCONSISTENTE",
-        mensaje: `El perfil de riesgo del plan no reproduce el puntaje del Risk Engine en ${problemas.length} inmueble(s). Ej.: ${problemas.slice(0, 3).join("; ")}`,
+        code: "INCONSISTENT_RISK_PROFILE",
+        message: `El perfil de riesgo del plan no reproduce el puntaje del Risk Engine en ${issues.length} inmueble(s).`,
+        details: { examples: issues.slice(0, 3) },
       });
     }
     return e;
   }
 
-  async plan(opciones: OpcionesPlan = {}): Promise<ResultadoPlan> {
-    return construirPlan(await this.edicion(), { costos: this.costos, ...opciones });
+  async plan(options: PlanOptions = {}): Promise<PlanResult> {
+    return buildPlan(await this.edition(), { costReferences: this.costReferences, ...options });
   }
 
-  async zona(idZona: string): Promise<{ plan: ResultadoPlan; zona: PlanZonaDetalle }> {
-    const plan = await this.plan();
-    const zona = plan.zonas.find((z) => z.id_zona === idZona);
-    if (!zona) throw new NotFoundException(`La zona ${idZona} no existe en la edición vigente.`);
-    return { plan, zona };
+  async zone(zoneId: string): Promise<PlanZoneDetail> {
+    const zone = (await this.plan()).zones.find((z) => z.zoneId === zoneId);
+    if (!zone) throw new NotFoundException({ code: "NOT_FOUND", message: `La zona ${zoneId} no existe en la edición vigente.` });
+    return zone;
   }
 
-  /** Simulación what-if del plan: no persiste nada; los supuestos son editables. */
-  async simular(s: SolicitudSimulacion): Promise<ResultadoPlan> {
-    const e = await this.edicion();
-    const opciones: OpcionesPlan = { costos: this.costos };
+  /** What-if simulation of the plan: persists nothing; assumptions are editable. */
+  async simulate(req: PlanSimulationRequest): Promise<PlanSimulationResult> {
+    const e = await this.edition();
+    const options: PlanOptions = { costReferences: this.costReferences };
 
-    if (s.zonas !== undefined) {
-      if (!Array.isArray(s.zonas) || !s.zonas.every((z): z is string => typeof z === "string")) {
-        throw new BadRequestException("`zonas` debe ser una lista de códigos de zona.");
+    if (req.zoneIds !== undefined) {
+      if (!Array.isArray(req.zoneIds) || !req.zoneIds.every((z): z is string => typeof z === "string")) {
+        throw invalid("`zoneIds` debe ser una lista de códigos de zona.");
       }
-      const conocidas = new Set(zonasDe(e));
-      const desconocidas = s.zonas.filter((z) => !conocidas.has(z));
-      if (desconocidas.length > 0) throw new BadRequestException(`Zonas desconocidas: ${desconocidas.join(", ")}`);
-      opciones.zonas = s.zonas;
+      const known = new Set(zoneIdsOf(e));
+      const unknown = req.zoneIds.filter((z) => !known.has(z));
+      if (unknown.length > 0) throw invalid(`Zonas desconocidas: ${unknown.join(", ")}`);
+      options.zoneIds = req.zoneIds;
     }
 
-    if (s.coeficientes !== undefined) {
-      if (!esObjeto(s.coeficientes)) throw new BadRequestException("`coeficientes` debe ser un objeto {A, VF}.");
-      const parcial: { A?: number; VF?: number } = {};
-      for (const clave of ["A", "VF"] as const) {
-        const v = s.coeficientes[clave];
+    if (req.factors !== undefined) {
+      if (!isObject(req.factors)) throw invalid("`factors` debe ser un objeto {hazard, physicalVulnerability}.");
+      const partial: Partial<RiskFactors> = {};
+      for (const key of ["hazard", "physicalVulnerability"] as const) {
+        const v = req.factors[key];
         if (v === undefined) continue;
         if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) {
-          throw new BadRequestException(`El coeficiente ${clave} debe ser un número entre 0 y 1 (multiplicador de reducción).`);
+          throw invalid(`El factor ${key} debe ser un número entre 0 y 1 (multiplicador de reducción).`);
         }
-        parcial[clave] = v;
+        partial[key] = v;
       }
-      opciones.coeficientes = parcial;
+      options.factors = partial;
     }
 
-    if (s.cantidadesObra !== undefined) {
-      if (!esObjeto(s.cantidadesObra)) throw new BadRequestException("`cantidadesObra` debe ser un objeto por zona.");
-      const cantidades: Record<string, CantidadesObra> = {};
-      for (const [zona, q] of Object.entries(s.cantidadesObra)) {
-        if (!esObjeto(q)) throw new BadRequestException(`cantidadesObra.${zona} debe ser {metrosLineales?, hectareas?}.`);
-        const c: CantidadesObra = {};
-        for (const clave of ["metrosLineales", "hectareas"] as const) {
-          const v = q[clave];
+    if (req.workQuantities !== undefined) {
+      if (!isObject(req.workQuantities)) throw invalid("`workQuantities` debe ser un objeto por zona.");
+      const quantities: Record<string, WorkQuantities> = {};
+      for (const [zoneId, q] of Object.entries(req.workQuantities)) {
+        if (!isObject(q)) throw invalid(`workQuantities.${zoneId} debe ser {linearMeters?, hectares?}.`);
+        const w: WorkQuantities = {};
+        for (const key of ["linearMeters", "hectares"] as const) {
+          const v = q[key];
           if (v === undefined) continue;
-          if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new BadRequestException(`cantidadesObra.${zona}.${clave} debe ser un número ≥ 0.`);
-          c[clave] = v;
+          if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw invalid(`workQuantities.${zoneId}.${key} debe ser un número ≥ 0.`);
+          w[key] = v;
         }
-        cantidades[zona] = c;
+        quantities[zoneId] = w;
       }
-      opciones.cantidadesObra = cantidades;
+      options.workQuantities = quantities;
     }
-    return construirPlan(e, opciones);
+
+    const plan = buildPlan(e, options);
+    return { ...plan, label: "hypothetical_simulation", zones: plan.zones.map(withoutDetails) };
   }
 }
