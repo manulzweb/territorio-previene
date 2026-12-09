@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { describeError } from '@/shared/api/client';
 import { buttonClass, type ButtonVariant } from './styles';
 
 /** Small Tailwind building blocks shared by the audit, field, consent and report screens. */
@@ -85,7 +84,7 @@ export function Notice({
 }
 
 export function ErrorNotice({ error }: { error: unknown }) {
-  return <Notice tone="error">{describeError(error)}</Notice>;
+  return <Notice tone="error">{error instanceof Error ? error.message : "No se pudo completar la operación."}</Notice>;
 }
 
 export function Loading({ label = 'Cargando…' }: { label?: string }) {

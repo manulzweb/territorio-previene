@@ -39,6 +39,12 @@ def _clave(s: str) -> str:
     return " ".join(_sin_tildes(str(s)).casefold().split())
 
 
+def _vacio(col: pd.Series) -> pd.Series:
+    """Missing value: NaN, blank text or the imputation marker itself (any case/spacing)."""
+    texto = col.astype("string").str.strip()
+    return col.isna() | texto.eq("") | texto.map(lambda v: _clave(v) == _clave(SIN_DATO) if isinstance(v, str) else False).astype(bool)
+
+
 def _bbox_zonas(zonas: gpd.GeoDataFrame) -> tuple[float, float, float, float]:
     minx, miny, maxx, maxy = zonas.total_bounds
     m = BBOX_MARGEN_GRADOS
@@ -116,8 +122,10 @@ def run_pipeline(inmuebles_csv, hogares_csv, zonas_geojson) -> PipelineResult:
                   "sin_forma_canonica": sin_canon})
 
     # 5. Vacíos de material y estado estructural: marca, no descarte (D-020).
-    mat_vacio = inm["material_predominante"].isna()
-    est_vacio = inm["estado_estructural"].isna()
+    # A blank cell or a "Sin dato" that already comes in the input (e.g. a re-uploaded clean file) is also
+    # imputed: the risk engine requires "Sin dato" <=> imputed flag.
+    mat_vacio = _vacio(inm["material_predominante"])
+    est_vacio = _vacio(inm["estado_estructural"])
     inm["material_imputado"] = mat_vacio
     inm["estado_imputado"] = est_vacio
     inm["dato_imputado"] = mat_vacio | est_vacio

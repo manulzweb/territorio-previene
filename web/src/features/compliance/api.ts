@@ -7,8 +7,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { env } from '@/config/env';
-import { ApiError, fetchClient, shouldRetry } from '@/shared/api/client';
-import type { components } from '@/shared/api/schema';
+import { ApiError, api, shouldRetry } from '@/lib/api/client';
+import type { components } from '@/lib/api/schema';
 
 /**
  * Data access for the audit log, field visits, Ley 1581 consent and PDF reports (contract v1.0.0, tags
@@ -50,7 +50,7 @@ export function useAuditLog(filters: AuditFilters) {
     retry: shouldRetry,
     placeholderData: keepPreviousData,
     queryFn: async ({ pageParam, signal }) => {
-      const { data } = await fetchClient.GET('/audit-log', {
+      const { data } = await api.GET('/audit-log', {
         params: { query: { ...clean(filters), limit: 50, ...(pageParam ? { before: pageParam } : {}) } },
         signal,
       });
@@ -70,7 +70,7 @@ export const visitsQuery = (status?: 'pending' | 'done', zoneId?: string) =>
     queryKey: ['visits', status ?? 'all', zoneId ?? 'scope'],
     retry: shouldRetry,
     queryFn: async ({ signal }) => {
-      const { data } = await fetchClient.GET('/visits', { params: { query: { status, zoneId } }, signal });
+      const { data } = await api.GET('/visits', { params: { query: { status, zoneId } }, signal });
       return data!;
     },
   });
@@ -79,7 +79,7 @@ export function useMyAssignment() {
   return useQuery({
     queryKey: ['field-assignment'],
     retry: shouldRetry,
-    queryFn: async ({ signal }) => (await fetchClient.GET('/field/assignment', { signal })).data!,
+    queryFn: async ({ signal }) => (await api.GET('/field/assignment', { signal })).data!,
   });
 }
 
@@ -87,7 +87,7 @@ export function useFieldUsers() {
   return useQuery({
     queryKey: ['field-assignments'],
     retry: shouldRetry,
-    queryFn: async ({ signal }) => (await fetchClient.GET('/field/assignments', { signal })).data!,
+    queryFn: async ({ signal }) => (await api.GET('/field/assignments', { signal })).data!,
   });
 }
 
@@ -95,7 +95,7 @@ export function useAssignZone() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ userId, zoneId }: { userId: string; zoneId: string }) =>
-      (await fetchClient.PUT('/users/{userId}/zone', { params: { path: { userId } }, body: { zoneId } }))
+      (await api.PUT('/users/{userId}/zone', { params: { path: { userId } }, body: { zoneId } }))
         .data!,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['field-assignments'] }),
   });
@@ -106,7 +106,7 @@ export function useZones() {
     queryKey: ['plan-zones'],
     retry: shouldRetry,
     staleTime: 5 * 60_000,
-    queryFn: async ({ signal }) => (await fetchClient.GET('/plan', { signal })).data!,
+    queryFn: async ({ signal }) => (await api.GET('/plan', { signal })).data!,
   });
 }
 
@@ -130,7 +130,7 @@ export function useRecordVisit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ visit, photos }: { visit: NewVisit; photos: File[] }) => {
-      const { data } = await fetchClient.POST('/visits', { body: visit });
+      const { data } = await api.POST('/visits', { body: visit });
       const failed: string[] = [];
       for (const p of photos) {
         try {
@@ -149,7 +149,7 @@ export function useDeactivateVisit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (visitId: string) =>
-      (await fetchClient.POST('/visits/{visitId}/deactivate', { params: { path: { visitId } } })).data!,
+      (await api.POST('/visits/{visitId}/deactivate', { params: { path: { visitId } } })).data!,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['visits'] }),
   });
 }
@@ -159,7 +159,7 @@ export function useConsentPolicy() {
     queryKey: ['consent-policy'],
     staleTime: 5 * 60_000,
     retry: shouldRetry,
-    queryFn: async ({ signal }) => (await fetchClient.GET('/consent/policy', { signal })).data!,
+    queryFn: async ({ signal }) => (await api.GET('/consent/policy', { signal })).data!,
   });
 }
 
@@ -167,7 +167,7 @@ export function useRecordConsent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: ConsentRecordRequest) =>
-      (await fetchClient.POST('/consent/records', { body })).data!,
+      (await api.POST('/consent/records', { body })).data!,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['property-consents'] }),
   });
 }
@@ -184,7 +184,7 @@ export function usePropertyHouseholds(propertyId: string | undefined) {
     retry: shouldRetry,
     queryFn: async ({ signal }) =>
       (
-        await fetchClient.GET('/properties/{propertyId}/consents', {
+        await api.GET('/properties/{propertyId}/consents', {
           params: { path: { propertyId: propertyId! } },
           signal,
         })

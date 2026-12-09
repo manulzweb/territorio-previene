@@ -91,3 +91,63 @@ describe("publish hook -> RiskService.computeIngestion", () => {
     await expect(new IngestionsService(pool as never, runner).publish("x", "a", false)).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe("risk preview before publishing", () => {
+  const runner = {} as PipelineRunner;
+  const id = "00000000-0000-4000-8000-000000000001";
+
+  it("only previews an edition in review", async () => {
+    const { pool } = fakePool("published");
+    const risk = { computeIngestion: async () => { throw new Error("must not run"); } } as unknown as RiskService;
+    await expect(new IngestionsService(pool as never, runner, risk).riskPreview(id, "a")).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("answers 503 RISK_UNAVAILABLE when the engine fails, without publishing", async () => {
+    const { pool, row } = fakePool("in_review");
+    const risk = { computeIngestion: async () => { throw new Error("boom"); } } as unknown as RiskService;
+    await expect(new IngestionsService(pool as never, runner, risk).riskPreview(id, "a"))
+      .rejects.toMatchObject({ status: 503, response: { code: "RISK_UNAVAILABLE" } });
+    expect(row.status).toBe("in_review");
+  });
+
+  it("returns the level counts, audits and keeps the edition in review", async () => {
+    const { pool, row, audit } = fakePool("in_review");
+    const summary = { ingestionId: id, methodId: "OFICIAL-1", revision: "r", propertyCount: 910, rRef: 1, eRef: 1,
+      propertiesByLevel: { low: 408, medium: 315, high: 121, critical: 66 } };
+    const risk = { computeIngestion: async () => summary } as unknown as RiskService;
+    const out = await new IngestionsService(pool as never, runner, risk).riskPreview(id, "a");
+    expect(out.propertiesByLevel).toEqual({ low: 408, medium: 315, high: 121, critical: 66 });
+    expect(out.published).toBeNull();
+    expect(row.status).toBe("in_review");
+    expect(audit).toEqual(["risk.previewed"]);
+  });
+});
+
+describe("discard edition (soft delete only)", () => {
+  const runner = {} as PipelineRunner;
+  const id = "00000000-0000-4000-8000-000000000001";
+
+  it("never discards the published edition", async () => {
+    const { pool } = fakePool("published");
+    await expect(new IngestionsService(pool as never, runner).remove(id, "a")).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("marks the edition and its rows with deleted_at and never runs DELETE", async () => {
+    const { pool, audit } = fakePool("replaced");
+    const sqls: string[] = [];
+    const query = pool.query;
+    const spy = async (sql: string, params?: unknown[]) => {
+      sqls.push(sql);
+      if (sql.startsWith("UPDATE ingestion SET deleted_at")) return { rows: [], rowCount: 1 };
+      if (sql.includes("to_regclass")) return { rows: [{ ok: true }] };
+      return query(sql, params);
+    };
+    const p = { query: spy, connect: async () => ({ query: spy, release: () => undefined }) };
+    await new IngestionsService(p as never, runner).remove(id, "a");
+    expect(sqls.some((s) => /^\s*DELETE/i.test(s))).toBe(false);
+    for (const t of ["ingestion", "property", "household", "zone_feature", "risk_result", "risk_calibration"]) {
+      expect(sqls.some((s) => s.startsWith(`UPDATE ${t} SET deleted_at`))).toBe(true);
+    }
+    expect(audit).toEqual(["ingestion.deleted"]);
+  });
+});

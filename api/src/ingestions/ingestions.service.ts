@@ -32,7 +32,28 @@ export interface Ingestion {
   mode: AppMode;
   severeIssues: string[];
   risk?: RiskOutcome;
+  /** Risk level counts already computed for this edition (history view); null when never computed. */
+  riskSummary?: IngestionRiskCounts | null;
 }
+
+export type LevelCounts = Record<"low" | "medium" | "high" | "critical", number>;
+export interface IngestionRiskCounts { methodId: string; propertyCount: number; propertiesByLevel: LevelCounts }
+
+/** Contract `IngestionRiskPreview`: OFICIAL-1 result of an edition in review, compared with the published one. */
+export interface IngestionRiskPreview {
+  ingestionId: string;
+  methodId: string;
+  revision: string;
+  propertyCount: number;
+  propertiesByLevel: LevelCounts;
+  topProperties: { propertyId: string; rank: number; score: number; level: string; zoneId: string | null; neighborhood: string | null }[];
+  published: { ingestionId: string; propertyCount: number; propertiesByLevel: LevelCounts } | null;
+}
+
+const PREVIEW_TOP = 10;
+const emptyLevels = (): LevelCounts => ({ low: 0, medium: 0, high: 0, critical: 0 });
+/** Postgres "undefined_table": risk tables (002) not migrated yet. */
+const isMissingTable = (e: unknown) => (e as { code?: string }).code === "42P01";
 
 interface IngestionRow {
   id: string; status: IngestionStatus; created_by: string; created_at: Date; published_at: Date | null;
@@ -136,7 +157,29 @@ export class IngestionsService {
     const { rows } = await this.pool.query<IngestionRow>(
       `SELECT id, status, created_by, created_at, published_at, rejection_reason, justification, error, report
          FROM ingestion WHERE deleted_at IS NULL ORDER BY created_at DESC`);
-    return rows.map(toIngestion);
+    const counts = await this.levelCounts(rows.map((r) => r.id));
+    return rows.map((r) => ({ ...toIngestion(r), riskSummary: counts.get(r.id) ?? null }));
+  }
+
+  /** Persisted risk level counts per edition (first method found per edition). Empty when 002 is not migrated. */
+  private async levelCounts(ids: string[]): Promise<Map<string, IngestionRiskCounts>> {
+    const out = new Map<string, IngestionRiskCounts>();
+    if (!ids.length) return out;
+    try {
+      const { rows } = await this.pool.query<{ ingestion_id: string; method_id: string; level: keyof LevelCounts; n: number }>(
+        `SELECT ingestion_id, method_id, level, count(*)::int AS n FROM risk_result
+          WHERE ingestion_id = ANY($1::uuid[]) AND deleted_at IS NULL GROUP BY 1, 2, 3 ORDER BY 1, 2`, [ids]);
+      for (const r of rows) {
+        let c = out.get(r.ingestion_id);
+        if (!c) out.set(r.ingestion_id, (c = { methodId: r.method_id, propertyCount: 0, propertiesByLevel: emptyLevels() }));
+        if (c.methodId !== r.method_id) continue;
+        c.propertiesByLevel[r.level] = r.n;
+        c.propertyCount += r.n;
+      }
+    } catch (e) {
+      if (!isMissingTable(e)) throw e;
+    }
+    return out;
   }
 
   async get(id: string): Promise<Ingestion> {
@@ -208,6 +251,78 @@ export class IngestionsService {
     await this.swapPublished(id, actor, "ingestion.restored", (c) =>
       c.query("UPDATE ingestion SET status='published', published_at=now() WHERE id=$1", [id]), {});
     return { ...(await this.get(id)), risk: await this.computeRisk(id, actor) };
+  }
+
+  /**
+   * Risk preview before publishing: computes OFICIAL-1 for an edition in review (idempotent, stored per edition so
+   * publishing later reuses it) and compares it with the published edition. Nothing becomes visible to other roles.
+   */
+  async riskPreview(id: string, actor: string): Promise<IngestionRiskPreview> {
+    const ing = await this.get(id);
+    if (ing.status !== "in_review") {
+      throw ingestionError("CONFLICT", `Solo se previsualiza una edición en revisión (estado actual: ${ing.status})`, { status: ing.status });
+    }
+    if (!this.risk) throw ingestionError("RISK_UNAVAILABLE", "Motor de riesgo no disponible");
+    let summary: IngestionRiskSummary;
+    try {
+      summary = await this.risk.computeIngestion(id);
+    } catch (e) {
+      const body = (e as { getResponse?: () => unknown }).getResponse?.() as { message?: string } | undefined;
+      this.log.error(`Risk preview failed for ingestion ${id}: ${body?.message ?? (e as Error).message}`);
+      throw ingestionError("RISK_UNAVAILABLE", "No se pudo calcular el riesgo de la edición. Revise los datos e intente de nuevo.",
+        { ingestionId: id });
+    }
+    await this.audit(this.pool, actor, "risk.previewed", id, summary);
+    const top = await this.pool.query<{ property_id: string; rank: number; score: number; level: string; zone_id: string | null; neighborhood: string | null }>(
+      `SELECT r.property_id, r.rank, r.score, r.level, p.zone_id, p.neighborhood
+         FROM risk_result r JOIN property p ON p.ingestion_id = r.ingestion_id AND p.property_id = r.property_id AND p.deleted_at IS NULL
+        WHERE r.ingestion_id = $1 AND r.method_id = $2 AND r.deleted_at IS NULL ORDER BY r.rank LIMIT ${PREVIEW_TOP}`,
+      [id, summary.methodId]);
+    const current = await this.pool.query<{ id: string }>("SELECT id FROM ingestion WHERE status='published' AND deleted_at IS NULL");
+    const publishedId = current.rows[0]?.id;
+    const publishedCounts = publishedId ? (await this.levelCounts([publishedId])).get(publishedId) : undefined;
+    return {
+      ingestionId: id, methodId: summary.methodId, revision: summary.revision, propertyCount: summary.propertyCount,
+      propertiesByLevel: { ...emptyLevels(), ...summary.propertiesByLevel },
+      topProperties: top.rows.map((r) => ({
+        propertyId: r.property_id, rank: r.rank, score: Math.round(r.score * 10) / 10, level: r.level, zoneId: r.zone_id, neighborhood: r.neighborhood,
+      })),
+      published: publishedId && publishedCounts
+        ? { ingestionId: publishedId, propertyCount: publishedCounts.propertyCount, propertiesByLevel: publishedCounts.propertiesByLevel }
+        : null,
+    };
+  }
+
+  /**
+   * Discards an edition from the history with a soft delete (D-030): the edition and all its rows get `deleted_at`.
+   * The published edition cannot be discarded (restore another one first). Audited.
+   */
+  async remove(id: string, actor: string): Promise<void> {
+    const ing = await this.get(id);
+    if (ing.status === "published") {
+      throw ingestionError("CONFLICT", "No se puede descartar la edición publicada. Restaure otra edición primero.", { status: ing.status });
+    }
+    const c = await this.pool.connect();
+    try {
+      await c.query("BEGIN");
+      const { rowCount } = await c.query("UPDATE ingestion SET deleted_at=now() WHERE id=$1 AND status<>'published' AND deleted_at IS NULL", [id]);
+      if (!rowCount) throw ingestionError("CONFLICT", "La edición cambió de estado; recargue el historial", { ingestionId: id });
+      for (const table of ["property", "household", "zone_feature"]) {
+        await c.query(`UPDATE ${table} SET deleted_at=now() WHERE ingestion_id=$1 AND deleted_at IS NULL`, [id]);
+      }
+      const risk = await c.query<{ ok: boolean }>("SELECT to_regclass('risk_result') IS NOT NULL AS ok");
+      if (risk.rows[0]?.ok) {
+        await c.query("UPDATE risk_result SET deleted_at=now() WHERE ingestion_id=$1 AND deleted_at IS NULL", [id]);
+        await c.query("UPDATE risk_calibration SET deleted_at=now() WHERE ingestion_id=$1 AND deleted_at IS NULL", [id]);
+      }
+      await this.audit(c, actor, "ingestion.deleted", id, { status: ing.status });
+      await c.query("COMMIT");
+    } catch (e) {
+      await c.query("ROLLBACK");
+      throw e;
+    } finally {
+      c.release();
+    }
   }
 
   /** In one transaction: current published -> replaced, then `promote` the given edition, with its audit entry. */

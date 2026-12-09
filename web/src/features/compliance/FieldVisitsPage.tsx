@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ApiError } from '@/shared/api/client';
+import { ApiError } from '@/lib/api/client';
 import { type StructuralState, type Visit, useMyAssignment, useRecordVisit, visitsQuery } from './api';
 import { ConsentCapture } from './ConsentCapture';
 import { Button, Card, ErrorNotice, Field, LevelBadge, Loading, Notice, PageHeader } from './ui';

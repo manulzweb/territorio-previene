@@ -52,3 +52,16 @@ def test_quality_report_in_english(res, tmp_path):
     assert steps[5]["propertiesWithImputedData"] == 37
     assert steps[7]["propertiesWithoutValidZone"] == [] and steps[7]["propertiesWithInconsistentPeople"] == []
     assert not (tmp_path / "reporte_calidad.json").exists()
+
+
+def test_reupload_of_clean_files_keeps_sin_dato_flagged(res, tmp_path):
+    """Re-uploading already clean files: an input "Sin dato" must stay flagged as imputed (risk engine invariant)."""
+    d = Path(SAMPLE)
+    res.inmuebles.drop(columns=["dato_imputado", "material_imputado", "estado_imputado"]).to_csv(tmp_path / "inm.csv", index=False)
+    again = run_pipeline(tmp_path / "inm.csv", d / "hogares.csv", d / "zonas_amenaza.geojson")
+    i = again.inmuebles
+    sin_dato = (i["material_predominante"] == "Sin dato") | (i["estado_estructural"] == "Sin dato")
+    assert sin_dato.sum() > 0
+    assert (sin_dato == i["dato_imputado"]).all()
+    assert ((i["material_predominante"] == "Sin dato") == i["material_imputado"]).all()
+    assert ((i["estado_estructural"] == "Sin dato") == i["estado_imputado"]).all()

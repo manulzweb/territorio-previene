@@ -157,6 +157,53 @@ components:
         rejectionReason: { type: string, nullable: true }
         justification: { type: string, nullable: true }
         report: { $ref: '#/components/schemas/QualityReport' }
+        error: { type: string, nullable: true, description: Pipeline error when status is `failed` }
+        mode: { type: string, enum: [simulation, production] }
+        severeIssues: { type: array, items: { type: string }, description: "Severe quality issues (Spanish text). In production they require a justification to publish." }
+        riskSummary:
+          type: object
+          allOf: [{ $ref: '#/components/schemas/IngestionRiskCounts' }]
+          nullable: true
+          description: Only in `listIngestions`. Risk already computed for this edition (preview or publish); null if never computed.
+    IngestionRiskCounts:
+      type: object
+      required: [methodId, propertyCount, propertiesByLevel]
+      properties:
+        methodId: { type: string, example: OFICIAL-1 }
+        propertyCount: { type: integer }
+        propertiesByLevel: { $ref: '#/components/schemas/LevelCounts' }
+    IngestionRiskPreview:
+      type: object
+      description: OFICIAL-1 result of an edition in review, before publishing (sample → 408/315/121/66).
+      required: [ingestionId, methodId, revision, propertyCount, propertiesByLevel, topProperties, published]
+      properties:
+        ingestionId: { type: string, format: uuid }
+        methodId: { type: string }
+        revision: { type: string }
+        propertyCount: { type: integer }
+        propertiesByLevel: { $ref: '#/components/schemas/LevelCounts' }
+        topProperties:
+          type: array
+          description: The 10 highest-ranked properties of the edition.
+          items:
+            type: object
+            required: [propertyId, rank, score, level]
+            properties:
+              propertyId: { type: string }
+              rank: { type: integer }
+              score: { type: number }
+              level: { $ref: '#/components/schemas/RiskLevel' }
+              zoneId: { type: string, nullable: true }
+              neighborhood: { type: string, nullable: true }
+        published:
+          type: object
+          nullable: true
+          description: Counts of the currently published edition, to compare before publishing.
+          required: [ingestionId, propertyCount, propertiesByLevel]
+          properties:
+            ingestionId: { type: string, format: uuid }
+            propertyCount: { type: integer }
+            propertiesByLevel: { $ref: '#/components/schemas/LevelCounts' }
     IngestionErrors:
       type: object
       required: [records]
@@ -986,6 +1033,36 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Ingestion' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [ingestions]
+      operationId: deleteIngestion
+      x-roles: [admin]
+      summary: Discard an edition from the history (soft delete, D-030)
+      description: |
+        Sets `deleted_at` on the edition and on all its rows (properties, households, zones, risk results). Nothing is
+        physically deleted. The published edition cannot be discarded: restore another edition first. Audited as `ingestion.deleted`.
+      parameters: [{ $ref: '#/components/parameters/IngestionId' }]
+      responses:
+        '204': { description: Discarded }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`CONFLICT`: the edition is published", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /ingestions/{ingestionId}/risk-preview:
+    post:
+      tags: [ingestions]
+      operationId: previewIngestionRisk
+      x-roles: [admin]
+      summary: Compute OFICIAL-1 for an edition in review and compare it with the published one (before publishing)
+      description: |
+        Idempotent: the result is stored for the edition, so publishing it later reuses the same computation.
+        Other roles keep seeing the published edition. Audited as `risk.previewed`.
+      parameters: [{ $ref: '#/components/parameters/IngestionId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IngestionRiskPreview' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`CONFLICT`: the edition is not in review", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/RiskUnavailable' }
   /ingestions/{ingestionId}/errors:
     get:
       tags: [ingestions]
