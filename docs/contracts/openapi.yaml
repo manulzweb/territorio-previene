@@ -1,0 +1,603 @@
+openapi: 3.0.3
+info:
+  title: Territorio Previene API
+  version: 0.4.0
+  description: |
+    Contrato preliminar alineado al reto oficial, D-026 (NestJS + Better Auth + PostgreSQL + Python para limpieza),
+    D-029 (5 roles), D-030 (solo soft delete) y D-031 (modo simulación/producción).
+    Autenticación: Better Auth (cookie de sesión) bajo /api/auth/*. Los permisos se verifican en servidor (`x-roles`).
+    Vista pública: solo agregados, nunca ids de inmueble ni datos de hogares.
+servers:
+  - url: /api
+tags:
+  - { name: ingestas, description: Carga, validación y publicación de datos (admin) }
+  - { name: riesgo, description: Inmuebles, puntaje, nivel y explicación }
+  - { name: plan, description: Plan por zona, simulación e indicadores }
+  - { name: publico, description: Agregados sin datos de hogares }
+  - { name: usuarios, description: Usuarios, roles, zonas de campo, invitaciones de familia }
+  - { name: notificaciones, description: Bonus P1 }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: better-auth.session_token }
+  schemas:
+    Nivel: { type: string, enum: [bajo, medio, alto, critico] }
+    Rol: { type: string, enum: [admin, planificador, campo, familia, publico] }
+    Error: { type: object, properties: { codigo: { type: string }, mensaje: { type: string } } }
+    ReporteCalidad:
+      type: object
+      properties:
+        resumen:
+          type: object
+          properties:
+            inmuebles_recibidos: { type: integer, example: 915 }
+            inmuebles_validos: { type: integer, example: 910 }
+            duplicados: { type: integer, example: 5 }
+            coordenadas_corregidas: { type: integer, example: 3 }
+            barrios_normalizados: { type: integer, example: 6 }
+            vacios_tratados: { type: integer, example: 37 }
+            construcciones_2026: { type: integer, example: 41 }
+            construcciones_2026_sin_visita: { type: integer, example: 30 }
+        pasos:
+          type: array
+          items:
+            type: object
+            properties: { paso: { type: integer }, nombre: { type: string }, regla: { type: string }, afectados: { type: integer }, filas_despues: { type: integer } }
+    Ingesta:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        estado: { type: string, enum: [borrador, en_revision, publicada, rechazada] }
+        creadaPor: { type: string }
+        creadaEn: { type: string, format: date-time }
+        reporte: { $ref: '#/components/schemas/ReporteCalidad' }
+    ResultadoRiesgo:
+      type: object
+      required: [id_inmueble, puntaje, nivel, posicion, methodId, componentes, aportes, banderas]
+      properties:
+        id_inmueble: { type: string }
+        puntaje: { type: number, minimum: 0, maximum: 100 }
+        nivel: { $ref: '#/components/schemas/Nivel' }
+        posicion: { type: integer }
+        methodId: { type: string, example: OFICIAL-1 }
+        componentes:
+          type: object
+          properties: { A: { type: number }, VF: { type: number }, VS: { type: number }, E: { type: number } }
+        aportes: { type: array, items: { type: object, properties: { variable: { type: string }, aporte: { type: number } } } }
+        banderas: { type: array, items: { type: string } }
+    Procedencia: { type: string, enum: [sintetico_reto, abierto_externo, calculado, escenario_proyectado, simulacion_notificacion], description: "Origen del dato; la UI lo muestra como etiqueta." }
+    Amenaza: { type: string, enum: [inundacion, deslizamiento, incendio_forestal] }
+    Medida: { type: string, enum: [mitigar, reubicar, vigilar_controlar, comunicar] }
+    Sesion:
+      type: object
+      required: [id, email, rol]
+      properties: { id: { type: string }, email: { type: string }, rol: { $ref: '#/components/schemas/Rol' }, idZona: { type: string, nullable: true, description: "Zona asignada (campo)" } }
+    Config:
+      type: object
+      required: [appMode]
+      properties: { appMode: { type: string, enum: [simulation, production] }, edicionPublicadaId: { type: string, format: uuid, nullable: true }, methodId: { type: string, example: OFICIAL-1 } }
+    InmuebleProps:
+      type: object
+      required: [id_inmueble, puntaje, nivel, posicion, id_zona, barrio, localidad, tipo_amenaza, personas, banderas]
+      properties:
+        id_inmueble: { type: string }
+        puntaje: { type: number, minimum: 0, maximum: 100 }
+        nivel: { $ref: '#/components/schemas/Nivel' }
+        posicion: { type: integer }
+        id_zona: { type: string }
+        barrio: { type: string }
+        localidad: { type: string }
+        tipo_amenaza: { $ref: '#/components/schemas/Amenaza' }
+        personas: { type: integer }
+        banderas: { type: array, items: { type: string } }
+    PuntoGeometria:
+      type: object
+      required: [type, coordinates]
+      properties: { type: { type: string, enum: [Point] }, coordinates: { type: array, items: { type: number }, minItems: 2, maxItems: 2 } }
+    InmuebleCollection:
+      type: object
+      required: [type, features, procedencia, methodId]
+      properties:
+        type: { type: string, enum: [FeatureCollection] }
+        features:
+          type: array
+          items:
+            type: object
+            required: [type, geometry, properties]
+            properties:
+              type: { type: string, enum: [Feature] }
+              geometry: { $ref: '#/components/schemas/PuntoGeometria' }
+              properties: { $ref: '#/components/schemas/InmuebleProps' }
+        nextCursor: { type: string, nullable: true }
+        total: { type: integer }
+        methodId: { type: string }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    InmuebleFicha:
+      allOf:
+        - $ref: '#/components/schemas/ResultadoRiesgo'
+        - type: object
+          required: [direccion_aprox, barrio, localidad, id_zona, tipo_amenaza, personas, variables]
+          properties:
+            direccion_aprox: { type: string }
+            barrio: { type: string }
+            localidad: { type: string }
+            id_zona: { type: string }
+            tipo_amenaza: { $ref: '#/components/schemas/Amenaza' }
+            personas: { type: integer }
+            menores_5: { type: integer }
+            adultos_mayores: { type: integer }
+            personas_discapacidad: { type: integer }
+            variables:
+              type: array
+              description: Variables de entrada con su naturaleza (observado, imputado o estimado).
+              items: { type: object, required: [nombre, valor, naturaleza], properties: { nombre: { type: string }, valor: { type: string }, naturaleza: { type: string, enum: [observado, estimado, imputado] } } }
+    SimulacionInmuebleRequest:
+      type: object
+      description: What-if sin persistir; el cálculo lo hace el Risk Engine (nunca el navegador).
+      properties:
+        cambios: { type: object, additionalProperties: { type: number }, description: "Coeficientes hipotéticos del what-if: coef_A (amenaza), coef_VF (vulnerabilidad física), coef_E (exposición, 0 = reubicación)" }
+    SimulacionInmuebleResultado:
+      type: object
+      required: [etiqueta, puntajeAntes, puntajeDespues, nivelAntes, nivelDespues]
+      properties:
+        etiqueta: { type: string, enum: [escenario_simulado] }
+        puntajeAntes: { type: number }
+        puntajeDespues: { type: number }
+        nivelAntes: { $ref: '#/components/schemas/Nivel' }
+        nivelDespues: { $ref: '#/components/schemas/Nivel' }
+        componentesDespues: { type: object, properties: { A: { type: number }, VF: { type: number }, VS: { type: number }, E: { type: number } } }
+    ZonaProps:
+      type: object
+      required: [id_zona, nombre_zona, tipo_amenaza, elemento]
+      properties:
+        id_zona: { type: string }
+        nombre_zona: { type: string }
+        tipo_amenaza: { $ref: '#/components/schemas/Amenaza' }
+        localidad: { type: string }
+        umbral_lluvia_mm_h: { type: number }
+        nivel_amenaza: { type: string, nullable: true }
+        elemento: { type: string, enum: [zona, cauce] }
+    ZonasCollection:
+      type: object
+      required: [type, features]
+      properties:
+        type: { type: string, enum: [FeatureCollection] }
+        features:
+          type: array
+          items:
+            type: object
+            required: [type, geometry, properties]
+            properties:
+              type: { type: string, enum: [Feature] }
+              geometry: { type: object, required: [type, coordinates], properties: { type: { type: string, enum: [Polygon, MultiPolygon, LineString] }, coordinates: { type: array, items: {} } } }
+              properties: { $ref: '#/components/schemas/ZonaProps' }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    CapaPuntos:
+      type: object
+      description: Capa de contexto (estaciones de lluvia o eventos históricos) como puntos.
+      required: [type, features, procedencia]
+      properties:
+        type: { type: string, enum: [FeatureCollection] }
+        features:
+          type: array
+          items:
+            type: object
+            required: [type, geometry, properties]
+            properties:
+              type: { type: string, enum: [Feature] }
+              geometry: { $ref: '#/components/schemas/PuntoGeometria' }
+              properties: { type: object, additionalProperties: true }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    ConteoNivel:
+      type: object
+      required: [bajo, medio, alto, critico]
+      properties: { bajo: { type: integer }, medio: { type: integer }, alto: { type: integer }, critico: { type: integer } }
+    Vulnerables:
+      type: object
+      required: [menores5, adultosMayores, discapacidad]
+      properties: { menores5: { type: integer }, adultosMayores: { type: integer }, discapacidad: { type: integer } }
+    Indicadores:
+      type: object
+      required: [inmueblesPorNivel, personasPorNivel, vulnerablesEnCritico, procedencia]
+      properties:
+        inmueblesPorNivel: { $ref: '#/components/schemas/ConteoNivel' }
+        personasPorNivel: { $ref: '#/components/schemas/ConteoNivel' }
+        vulnerablesEnCritico: { $ref: '#/components/schemas/Vulnerables' }
+        metaReduccion: { $ref: '#/components/schemas/MetaReduccion' }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    SimulacionPlanResultado:
+      type: object
+      required: [etiqueta, antes, despues, criticosQueBajan, personasQueBajan, supuestos]
+      properties:
+        etiqueta: { type: string, enum: [escenario_proyectado] }
+        antes: { $ref: '#/components/schemas/ConteoNivel' }
+        despues: { $ref: '#/components/schemas/ConteoNivel' }
+        criticosQueBajan: { type: integer }
+        personasQueBajan: { type: integer }
+        vulnerablesCriticoAntes: { $ref: '#/components/schemas/Vulnerables' }
+        vulnerablesCriticoDespues: { $ref: '#/components/schemas/Vulnerables' }
+        supuestos: { type: array, items: { type: object, required: [nombre, valor], properties: { nombre: { type: string }, valor: { type: number } } } }
+        cambios: { type: array, items: { type: object, required: [id_inmueble, nivelAntes, nivelDespues], properties: { id_inmueble: { type: string }, nivelAntes: { $ref: '#/components/schemas/Nivel' }, nivelDespues: { $ref: '#/components/schemas/Nivel' } } } }
+    PublicoAgregados:
+      type: object
+      required: [nivelTerritorial, unidades, procedencia]
+      description: Sin id_inmueble ni datos de hogares; celdas con menos de 5 inmuebles agrupadas.
+      properties:
+        nivelTerritorial: { type: string, enum: [zona, barrio] }
+        unidades:
+          type: array
+          items:
+            type: object
+            required: [codigo, nombre, nivel, inmuebles, geometria]
+            properties:
+              codigo: { type: string }
+              nombre: { type: string }
+              nivel: { $ref: '#/components/schemas/Nivel' }
+              inmuebles: { type: integer }
+              recomendaciones: { type: array, items: { type: string } }
+              alertaActiva: { type: boolean }
+              geometria: { type: object, additionalProperties: true, description: GeoJSON Polygon/MultiPolygon }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    ErroresIngesta:
+      type: object
+      required: [registros]
+      properties:
+        registros: { type: array, items: { type: object, required: [id, tabla, problema], properties: { id: { type: string }, tabla: { type: string, enum: [inmuebles, hogares] }, problema: { type: string }, campos: { type: object, additionalProperties: { type: string } } } } }
+    AdminKpis:
+      type: object
+      required: [calidad, edicion]
+      properties:
+        calidad: { $ref: '#/components/schemas/ReporteCalidad' }
+        edicion: { type: object, properties: { id: { type: string, format: uuid }, estado: { type: string }, ultimaCarga: { type: string, format: date-time }, methodId: { type: string } } }
+        pendiente: { type: object, nullable: true, description: Edición en revisión pendiente de aceptar o rechazar, properties: { id: { type: string, format: uuid }, estado: { type: string }, creadaEn: { type: string, format: date-time } } }
+        inmueblesPorNivel: { $ref: '#/components/schemas/ConteoNivel' }
+        imputadosPct: { type: number }
+    Visita:
+      type: object
+      required: [id, id_inmueble, estado, prioridad, motivo]
+      properties:
+        id: { type: string }
+        id_inmueble: { type: string }
+        estado: { type: string, enum: [pendiente, realizada] }
+        prioridad: { type: integer }
+        motivo: { type: string }
+        nivel: { $ref: '#/components/schemas/Nivel' }
+        barrio: { type: string }
+        direccion_aprox: { type: string }
+        lon: { type: number }
+        lat: { type: number }
+    MetaReduccion:
+      type: object
+      description: Meta de reducción del plan vigente (resultado proyectado, no una medición).
+      required: [criticosAntes, criticosDespues, criticosQueBajan, personasQueBajan, vulnerablesCriticoAntes, vulnerablesCriticoDespues, procedencia]
+      properties:
+        criticosAntes: { type: integer }
+        criticosDespues: { type: integer }
+        criticosQueBajan: { type: integer }
+        personasQueBajan: { type: integer }
+        vulnerablesCriticoAntes: { $ref: '#/components/schemas/Vulnerables' }
+        vulnerablesCriticoDespues: { $ref: '#/components/schemas/Vulnerables' }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    AlertaLluvia:
+      type: object
+      required: [id_zona, nombre_zona, id_estacion, umbral_mm_h, pico_mm_h, fechaPico, superaciones, activa, procedencia]
+      properties:
+        id_zona: { type: string }
+        nombre_zona: { type: string }
+        id_estacion: { type: string }
+        umbral_mm_h: { type: number }
+        pico_mm_h: { type: number }
+        fechaPico: { type: string, description: "Fecha-hora local (America/Bogota) de la última superación" }
+        superaciones: { type: integer }
+        activa: { type: boolean }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    NotificacionNueva:
+      type: object
+      required: [id_zona, canal, tipo]
+      properties:
+        id_zona: { type: string }
+        canal: { type: string, enum: [sms, whatsapp] }
+        tipo: { type: string, enum: [alerta_zona, mensaje_hogares] }
+    Notificacion:
+      type: object
+      description: Siempre con procedencia simulacion_notificacion en modo simulación (SimulationProvider).
+      required: [id, id_zona, nombre_zona, canal, tipo, mensaje, estado, hogaresTotal, hogaresElegibles, creadaEn, procedencia]
+      properties:
+        id: { type: string }
+        id_zona: { type: string }
+        nombre_zona: { type: string }
+        canal: { type: string, enum: [sms, whatsapp] }
+        tipo: { type: string, enum: [alerta_zona, mensaje_hogares] }
+        mensaje: { type: string, description: Plantilla determinista generada por el backend. }
+        estado: { type: string, enum: [borrador, aprobada, enviada_simulada, fallida] }
+        hogaresTotal: { type: integer }
+        hogaresElegibles: { type: integer, description: "Hogares con acepta_notificaciones = true" }
+        creadaEn: { type: string, format: date-time }
+        aprobadaEn: { type: string, format: date-time, nullable: true }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    FamiliaFicha:
+      type: object
+      description: Ficha del hogar autenticado; sin puntaje técnico ni datos de otros hogares.
+      required: [nivel, queHacer, barrio, nombre_zona, tipo_amenaza, aceptaNotificaciones, procedencia]
+      properties:
+        nivel: { $ref: '#/components/schemas/Nivel' }
+        queHacer: { type: array, items: { type: string } }
+        barrio: { type: string }
+        nombre_zona: { type: string }
+        tipo_amenaza: { $ref: '#/components/schemas/Amenaza' }
+        aceptaNotificaciones: { type: boolean }
+        actualizadaEn: { type: string, format: date-time }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    PlanZona:
+      type: object
+      properties:
+        id_zona: { type: string }
+        nombre_zona: { type: string }
+        tipo_amenaza: { $ref: '#/components/schemas/Amenaza' }
+        prioridad: { type: integer }
+        indicePrioridad: { type: number }
+        medida: { type: string, enum: [mitigar, reubicar, vigilar_controlar, comunicar] }
+        regla: { type: string }
+        inmuebles: { type: integer }
+        personas: { type: integer }
+        meta: { type: object, properties: { criticosAntes: { type: integer }, criticosDespues: { type: integer }, personasQueBajan: { type: integer } } }
+security:
+  - session: []
+paths:
+  /me:
+    get:
+      tags: [usuarios]
+      summary: Sesión actual (cualquier usuario autenticado)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Sesion' } } } }, '401': { description: Sin sesión } }
+  /config:
+    get:
+      tags: [ingestas]
+      security: []
+      summary: Configuración pública de la app (modo simulación/producción, método vigente)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Config' } } } } }
+  /inmuebles/{id}/simulacion:
+    post:
+      tags: [riesgo]
+      x-roles: [admin, planificador]
+      summary: What-if de un inmueble sin persistir (UX doc 28); lo calcula el Risk Engine
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/SimulacionInmuebleRequest' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SimulacionInmuebleResultado' } } } } }
+  /alertas:
+    get:
+      tags: [plan]
+      x-roles: [admin, planificador]
+      summary: Alertas por lluvia (lluvia horaria de la estación frente al umbral de la zona)
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AlertaLluvia' } } } } } }
+  /capas/estaciones-lluvia:
+    get:
+      tags: [plan]
+      x-roles: [admin, planificador, campo]
+      summary: Estaciones pluviométricas como puntos
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CapaPuntos' } } } } }
+  /capas/eventos-historicos:
+    get:
+      tags: [plan]
+      x-roles: [admin, planificador, campo]
+      summary: Eventos históricos como puntos
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CapaPuntos' } } } } }
+  /ingestas:
+    post:
+      tags: [ingestas]
+      x-roles: [admin]
+      summary: Subir inmuebles.csv, hogares.csv y zonas_amenaza.geojson; lanza el pipeline Python
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                inmuebles: { type: string, format: binary }
+                hogares: { type: string, format: binary }
+                zonas: { type: string, format: binary }
+      responses:
+        '202': { description: Ingesta creada en estado borrador, content: { application/json: { schema: { $ref: '#/components/schemas/Ingesta' } } } }
+        '403': { description: Rol no permitido }
+    get:
+      tags: [ingestas]
+      x-roles: [admin]
+      summary: Listar ingestas
+      responses: { '200': { description: "OK" } }
+  /ingestas/{id}:
+    get:
+      tags: [ingestas]
+      x-roles: [admin]
+      summary: Estado y reporte de calidad (totales)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Ingesta' } } } } }
+  /ingestas/{id}/errores:
+    get:
+      tags: [ingestas]
+      x-roles: [admin]
+      summary: Detalle de los registros con error (inmuebles y hogares marcados, campos mínimos)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ErroresIngesta' } } } } }
+  /ingestas/{id}/publicar:
+    post:
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      tags: [ingestas]
+      x-roles: [admin]
+      summary: Publicar la edición (reemplaza la vigente). Nunca se bloquea.
+      description: |
+        Simulación: basta `confirmar=true` (modal «¿Desea reemplazar los datos existentes?»).
+        Producción: `justificacion` obligatoria si el reporte tiene problemas graves; se audita y se conserva la edición anterior para restaurarla.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [confirmar], properties: { confirmar: { type: boolean }, justificacion: { type: string } } }
+      responses: { '200': { description: "Edición publicada" }, '422': { description: "Falta justificación en modo producción" } }
+  /ingestas/{id}/rechazar:
+    post:
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      tags: [ingestas]
+      x-roles: [admin]
+      summary: Rechazar la edición con motivo
+      requestBody: { content: { application/json: { schema: { type: object, required: [motivo], properties: { motivo: { type: string } } } } } }
+      responses: { '200': { description: "OK" } }
+  /admin/kpis:
+    get:
+      tags: [ingestas]
+      x-roles: [admin]
+      summary: Dashboard del admin (calidad, riesgo, operación, plataforma, notificaciones)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminKpis' } } } } }
+  /inmuebles:
+    get:
+      tags: [riesgo]
+      x-roles: [admin, planificador, campo]
+      summary: Inmuebles como GeoJSON con puntaje y nivel; filtros
+      parameters:
+        - { name: localidad, in: query, schema: { type: string } }
+        - { name: barrio, in: query, schema: { type: string } }
+        - { name: zona, in: query, schema: { type: string } }
+        - { name: amenaza, in: query, schema: { type: string, enum: [inundacion, deslizamiento, incendio_forestal] } }
+        - { name: nivel, in: query, schema: { $ref: '#/components/schemas/Nivel' } }
+        - { name: limite, in: query, schema: { type: integer, default: 100 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses: { '200': { description: "FeatureCollection GeoJSON (WGS84) con `nextCursor`; el rol campo solo recibe su zona asignada", content: { application/json: { schema: { $ref: '#/components/schemas/InmuebleCollection' } } } } }
+  /inmuebles/{id}:
+    get:
+      tags: [riesgo]
+      x-roles: [admin, planificador, campo]
+      summary: Ficha del inmueble con explicación por variable y banderas
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/InmuebleFicha' } } } } }
+  /resultados.csv:
+    get:
+      tags: [riesgo]
+      x-roles: [admin, planificador]
+      summary: Archivo de resultados del entregable 2 (id_inmueble, puntaje, nivel, posicion)
+      responses: { '200': { description: "text/csv" } }
+  /zonas:
+    get:
+      tags: [plan]
+      x-roles: [admin, planificador, campo]
+      summary: Zonas y cauces como GeoJSON con umbral de lluvia
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ZonasCollection' } } } } }
+  /plan:
+    get:
+      tags: [plan]
+      x-roles: [admin, planificador, campo]
+      summary: Plan por zona ordenado por prioridad
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PlanZona' } } } } } }
+  /simulaciones:
+    post:
+      tags: [plan]
+      x-roles: [admin, planificador]
+      summary: Recalcular el puntaje con medidas aplicadas (antes/después y meta de reducción)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                zonas: { type: array, items: { type: string } }
+                coeficientes: { type: object, description: Supuestos editables (p. ej. A×0.6, VF×0.5) }
+      responses: { '200': { description: "Antes/después, críticos que bajan, personas, población vulnerable", content: { application/json: { schema: { $ref: '#/components/schemas/SimulacionPlanResultado' } } } } }
+  /indicadores:
+    get:
+      tags: [plan]
+      x-roles: [admin, planificador, campo]
+      summary: Inmuebles y personas por nivel; menores de 5, adultos mayores y discapacidad en crítico
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Indicadores' } } } } }
+  /publico/agregados:
+    get:
+      tags: [publico]
+      security: []
+      summary: Agregados por zona o barrio (celdas pequeñas suprimidas); sin ids ni hogares
+      parameters: [{ name: nivelTerritorial, in: query, schema: { type: string, enum: [zona, barrio] } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicoAgregados' } } } } }
+  /usuarios:
+    get:
+      tags: [usuarios]
+      x-roles: [admin]
+      summary: Listar usuarios
+      responses: { '200': { description: "OK" } }
+    post:
+      tags: [usuarios]
+      x-roles: [admin]
+      summary: Crear usuario con rol (admin, planificador, campo)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { email: { type: string }, rol: { $ref: '#/components/schemas/Rol' } } } } } }
+      responses: { '201': { description: "Creado" } }
+  /usuarios/{id}/desactivar:
+    post:
+      tags: [usuarios]
+      x-roles: [admin]
+      summary: Soft delete. Un admin no desactiva a otro admin.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: "Desactivado" }, '403': { description: "Intento sobre otro admin" } }
+  /usuarios/{id}/restaurar:
+    post:
+      tags: [usuarios]
+      x-roles: [admin]
+      summary: Restaurar un usuario desactivado
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: "OK" } }
+  /campo/{usuarioId}/zona:
+    put:
+      tags: [usuarios]
+      x-roles: [planificador]
+      summary: Asignar zona a un usuario de campo
+      parameters: [{ name: usuarioId, in: path, required: true, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { id_zona: { type: string } } } } } }
+      responses: { '200': { description: "OK" } }
+  /visitas:
+    get:
+      tags: [usuarios]
+      x-roles: [admin, planificador, campo]
+      summary: Visitas de la zona (campo solo ve la suya)
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Visita' } } } } } }
+    post:
+      tags: [usuarios]
+      x-roles: [campo]
+      summary: Registrar visita (bonus)
+      responses: { '201': { description: "Creada" } }
+  /hogares/{id}/invitacion:
+    post:
+      tags: [usuarios]
+      x-roles: [planificador]
+      summary: Generar enlace de invitación de familia (UUID v7, caducidad 7 días) y su código QR
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '201': { description: "Enlace y QR (el token solo se muestra una vez; se guarda su hash)" } }
+  /invitaciones/{token}/registro:
+    post:
+      tags: [usuarios]
+      security: []
+      summary: Registro de una persona de la familia con el enlace; crea usuario con rol familia vinculado al hogar
+      parameters: [{ name: token, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '201': { description: "Creado" }, '410': { description: "Enlace caducado o revocado" } }
+  /familia/ficha:
+    get:
+      tags: [riesgo]
+      x-roles: [familia]
+      summary: Ficha de mi hogar (nivel y qué hacer)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamiliaFicha' } } } } }
+  /familia/consentimiento:
+    put:
+      tags: [usuarios]
+      x-roles: [familia]
+      summary: Actualizar mi consentimiento de notificaciones (acepta_notificaciones)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [acepta], properties: { acepta: { type: boolean } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamiliaFicha' } } } } }
+  /notificaciones:
+    get:
+      tags: [notificaciones]
+      x-roles: [admin, planificador]
+      summary: Listar notificaciones (borradores y envíos simulados)
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Notificacion' } } } } } }
+    post:
+      tags: [notificaciones]
+      x-roles: [planificador]
+      summary: Borrador de alerta (zona, canal, plantilla); solo hogares con acepta_notificaciones=true para mensajes dirigidos
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NotificacionNueva' } } } }
+      responses: { '201': { description: "Vista previa con conteos", content: { application/json: { schema: { $ref: '#/components/schemas/Notificacion' } } } } }
+  /notificaciones/{id}/aprobar:
+    post:
+      tags: [notificaciones]
+      x-roles: [planificador]
+      summary: Aprobar y enviar vía NotificationProvider (SimulationProvider en simulación; Twilio con números de prueba)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '202': { description: "En cola (simulada)", content: { application/json: { schema: { $ref: '#/components/schemas/Notificacion' } } } } }

@@ -1,0 +1,30 @@
+/* Tokens semánticos expuestos como variables CSS para CSS Modules. Valores inyectados por <ThemeVars />. */
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--pv-background);
+  color: var(--pv-text);
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+}
+:focus-visible {
+  outline: 2px solid var(--pv-action);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}

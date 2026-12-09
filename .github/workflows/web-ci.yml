@@ -1,0 +1,49 @@
+name: web-ci
+on:
+  push:
+    paths: ['web/**', 'docs/contracts/openapi.yaml', '.github/workflows/web-ci.yml']
+  pull_request:
+    paths: ['web/**', 'docs/contracts/openapi.yaml', '.github/workflows/web-ci.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Instalación reproducible (lockfile congelado)
+        run: pnpm install --frozen-lockfile
+      - name: Tipos desde OpenAPI
+        run: pnpm gen:api
+      - name: Type checking
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Formato
+        run: pnpm format:check
+      - name: Pruebas unitarias y de componentes
+        run: pnpm test
+      - name: Build de producción
+        run: pnpm build
+      - name: Navegador para E2E
+        run: pnpm exec playwright install --with-deps chromium
+      - name: E2E de flujos críticos (MSW con fixtures del sample)
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report
