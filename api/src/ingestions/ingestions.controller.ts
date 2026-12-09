@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, UploadedFiles, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, UploadedFiles, UseInterceptors } from "@nestjs/common";
 import { FileFieldsInterceptor } from "@nestjs/platform-express";
 import { Roles, Session, UserSession } from "@thallesp/nestjs-better-auth";
 import { ingestionError } from "./ingestion.errors.js";
@@ -68,6 +68,18 @@ export class IngestionsController {
   @HttpCode(200)
   restore(@Param("ingestionId", ParseUUIDPipe) id: string, @Session() s: UserSession) {
     return this.svc.restore(id, s.user.id);
+  }
+
+  @Post("ingestions/:ingestionId/risk-preview")
+  @HttpCode(200)
+  riskPreview(@Param("ingestionId", ParseUUIDPipe) id: string, @Session() s: UserSession) {
+    return this.svc.riskPreview(id, s.user.id);
+  }
+
+  @Delete("ingestions/:ingestionId")
+  @HttpCode(204)
+  async remove(@Param("ingestionId", ParseUUIDPipe) id: string, @Session() s: UserSession): Promise<void> {
+    await this.svc.remove(id, s.user.id);
   }
 
   @Get("admin/kpis")
