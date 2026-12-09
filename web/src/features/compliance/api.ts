@@ -95,8 +95,7 @@ export function useAssignZone() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ userId, zoneId }: { userId: string; zoneId: string }) =>
-      (await api.PUT('/users/{userId}/zone', { params: { path: { userId } }, body: { zoneId } }))
-        .data!,
+      (await api.PUT('/users/{userId}/zone', { params: { path: { userId } }, body: { zoneId } })).data!,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['field-assignments'] }),
   });
 }
@@ -166,8 +165,7 @@ export function useConsentPolicy() {
 export function useRecordConsent() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: ConsentRecordRequest) =>
-      (await api.POST('/consent/records', { body })).data!,
+    mutationFn: async (body: ConsentRecordRequest) => (await api.POST('/consent/records', { body })).data!,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['property-consents'] }),
   });
 }

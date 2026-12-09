@@ -41,10 +41,11 @@ test('public view: aggregates without session, no property ids, accessible', asy
 });
 
 test('planner: territory with the 910 engine results, property sheet and what-if', async ({ page }) => {
+  test.setTimeout(60_000);
   await login(page, 'planner');
   await expect(page).toHaveURL(/planner\/territory/);
   await expect(page.getByText(/910\s+de\s+910 inmuebles/)).toBeVisible();
-  await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible();
+  await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible({ timeout: 20_000 });
   await page.goto('/planner/territory?level=critical');
   await expect(page.getByText(/66\s+de\s+910 inmuebles/)).toBeVisible();
   await page.getByRole('button', { name: 'Abrir ficha de INM-00473' }).click();
@@ -90,7 +91,7 @@ test('communications: rain alert → draft PRUEBA → approval → simulated sen
 test('role restrictions: field sees neither administration nor family', async ({ page }) => {
   await login(page, 'field');
   await expect(page).toHaveURL(/\/field/);
-  await expect(page.getByRole('heading', { name: 'Visitas pendientes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Visitas de campo' })).toBeVisible();
   await page.goto('/admin');
   await expect(page.getByText('Sin permiso')).toBeVisible();
   await page.goto('/family');

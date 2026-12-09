@@ -39,8 +39,8 @@ export function ReductionTargetView({
           hint={`${formatInt(target.propertiesLoweredByMitigation)} por mitigación · ${formatInt(target.propertiesLoweredByRelocation)} por reubicación`}
         />
         <Stat
-          label="Personas que bajan de nivel"
-          value={formatInt(target.peopleLowered)}
+          label="Personas que salen de riesgo crítico"
+          value={formatInt(target.criticalPeopleLowered)}
           hint={
             target.criticalPeopleBefore != null
               ? `En crítico: ${formatInt(target.criticalPeopleBefore)} → ${formatInt(target.criticalPeopleAfter)}`

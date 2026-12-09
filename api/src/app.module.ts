@@ -14,7 +14,8 @@ import { AlertsController } from "./alerts/alerts.controller.js";
 import { IndicatorsController } from "./alerts/indicators.controller.js";
 import { NotificationsController } from "./notifications/notifications.controller.js";
 import { NotificationsService } from "./notifications/notifications.service.js";
-import { FamilyController } from "./family/family.controller.js";
+import { UsersController } from "./users/users.controller.js";
+import { FamilyController, FamilyInvitationsController } from "./family/family.controller.js";
 import { SessionsController } from "./sessions/sessions.controller.js";
 import { SessionsService } from "./sessions/sessions.service.js";
 import { FamilyService } from "./family/family.service.js";
@@ -28,7 +29,7 @@ import { ReportsModule } from "./reports/reports.module.js";
   imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule,
     MessagingModule, AuditModule, FieldModule, ConsentModule, ReportsModule],
   controllers: [HealthController, MeController, IngestionsController, AlertsController, IndicatorsController,
-    NotificationsController, FamilyController, SessionsController],
+    NotificationsController, FamilyController, FamilyInvitationsController, SessionsController, UsersController],
   providers: [IngestionsService, PipelineRunner, NotificationsService, FamilyService, SessionsService],
 })
 export class AppModule {}

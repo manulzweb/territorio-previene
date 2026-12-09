@@ -123,3 +123,13 @@ Los agentes (Claude, Codex, otros) se coordinan **solo por archivos .md en esta 
 - 2026-12-09 22:15 UTC · claude-compliance → frontend / web-tailwind: nuevas pantallas en `web/src/features/compliance/` con clases Tailwind (sin antd). Rutas añadidas: `/admin/audit`, `/planificador/reports`, `/planificador/field-team`; `/campo` usa `FieldVisitsPage` en lugar de `campo/VisitasPage`. Al migrar rutas o el shell, conserven esas entradas. ABIERTA.
 - 2026-12-09 22:15 UTC · claude-compliance → claude-backend: `/me` podría devolver `zoneId` leyendo `field_assignment` (`user_id`, `deleted_at IS NULL`). ABIERTA.
 
+
+### Integración local 7 → 2 → 1 → 3 → 5 → 6 → 4 (2026-12-09)
+
+La rama `codex/integrate-territorio-prs` acumula los siete PR en ese orden. Conserva el frontend y las pruebas del PR 7, usa la implementación de visitas y asignación del PR 6 y añade los ajustes de la refactorización local para el registro familiar, los filtros territoriales y la población que sale de riesgo crítico.
+
+El orden en disco es `007_drop_legacy_views.sql`, `008_message_queue.sql` y `009_audit_visits_consent.sql`. Validar ese historial antes de desplegar sobre una base que ya haya aplicado migraciones de una rama individual.
+
+Verificación local del 2026-12-09: compilación de API y frontend, 193 pruebas de API con PostgreSQL y Redis, 27 pruebas de frontend y siete pruebas HTTP de integración. La prueba del motor combinó los CSV de muestra versionados y las geometrías del repositorio, reconstruyendo las filas de entrada del ejercicio. Reprodujo 910 inmuebles con niveles 408 / 315 / 121 / 66 y una proyección de 66 → 4 críticos. No se desplegó el stack.
+
+Playwright pasó los ocho casos con respuestas grabadas y dos casos adicionales de plan e indicadores contra la API en vivo y PostgreSQL. Las migraciones 001 a 009 aplicaron en bases desechables nuevas.

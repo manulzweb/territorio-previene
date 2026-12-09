@@ -3,7 +3,7 @@ import { PageContainer } from '@/app/Shell';
 import { formatDateTime } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
-import type { FamilyProfile, NotificationChannel, RiskLevel } from '@/lib/api/types';
+import type { FamilyProfile, RiskLevel } from '@/lib/api/types';
 import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
 import { Button } from '@/ui/Button';
 import { cx } from '@/ui/cx';
@@ -23,8 +23,7 @@ const LEVEL_RING: Record<RiskLevel, string> = {
   high: 'border-risk-high/60 text-orange-200',
   critical: 'border-risk-critical/70 text-rose-200',
 };
-/** `email` is accepted by the message queue (migration 007); the consent endpoint is being extended to it. */
-type ConsentChannel = NotificationChannel | 'email';
+type ConsentChannel = FamilyProfile['consents'][number]['channel'];
 const CHANNELS: { id: ConsentChannel; label: string }[] = [
   { id: 'sms', label: 'SMS' },
   { id: 'whatsapp', label: 'WhatsApp' },
@@ -36,9 +35,7 @@ export default function FamilyPage() {
   const q = useQuery(queries.familyProfile());
   const consent = useMutation({
     mutationFn: async (b: { channel: ConsentChannel; accepted: boolean }): Promise<FamilyProfile> =>
-      unwrap(
-        await api.POST('/family/consent', { body: b as { channel: NotificationChannel; accepted: boolean } }),
-      ),
+      unwrap(await api.POST('/family/consent', { body: b })),
     onSuccess: (data) => qc.setQueryData(queries.familyProfile().queryKey, data),
   });
   return (
@@ -100,8 +97,7 @@ export default function FamilyPage() {
               </p>
               <ul className="space-y-2">
                 {CHANNELS.map((c) => {
-                  const accepted =
-                    f.consents.find((x) => (x.channel as ConsentChannel) === c.id)?.accepted ?? false;
+                  const accepted = f.consents.find((x) => x.channel === c.id)?.accepted ?? false;
                   return (
                     <li
                       key={c.id}

@@ -23,4 +23,3 @@ import type { RiskLevel } from "../risk-copy.js";
 export const EMAIL_HTML: Record<RiskLevel, string> = ${JSON.stringify(templates, null, 2)};
 `;
 }
-

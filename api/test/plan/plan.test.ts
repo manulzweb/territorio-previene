@@ -164,10 +164,14 @@ describe("plan by zone", () => {
     expect(za?.target.vulnerableCriticalAfter).toEqual({ childrenUnder5: 0, olderAdults: 0, peopleWithDisability: 0 });
   });
   it("propertiesLowered also counts high properties that drop a level (criticalLowered does not)", () => {
-    const z = buildPlan(edition([property("C", "Z", CRITICAL), property("H", "Z", HIGH)])).zones[0];
-    expect(z.target.criticalLowered).toBe(1);
-    expect(z.target.propertiesLowered).toBe(2);
-    expect(z.target.peopleLowered).toBe(8);
+    const plan = buildPlan(edition([
+      property("C", "Z", CRITICAL), property("H", "Z", HIGH), property("L", "Z", LOW, { people: 3 }),
+    ]));
+    expect(plan.zones[0].target).toMatchObject({
+      criticalLowered: 1, criticalPeopleLowered: 4, propertiesLowered: 2, peopleLowered: 8,
+    });
+    expect(plan.summary.target.criticalPeopleLowered).toBe(4);
+    expect(plan.peopleByLevelBefore).toEqual({ low: 3, medium: 0, high: 4, critical: 4 });
   });
   it("A2 mitigated with poor condition: 68.4 → 28.08; the relocated one keeps physical risk", () => {
     const za = buildPlan(ed).zones.find((z) => z.zoneId === "ZA");

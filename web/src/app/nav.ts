@@ -38,7 +38,12 @@ export const NAV: NavItem[] = [
   },
   { to: '/admin/audit', label: 'Auditoría', hint: 'Bitácora de operaciones', roles: ['admin'] },
   { to: '/planner/reports', label: 'Reportes', hint: 'Reportes PDF por zona', roles: ['planner', 'admin'] },
-  { to: '/planner/field-team', label: 'Equipo de campo', hint: 'Asignación de zonas', roles: ['planner', 'admin'] },
+  {
+    to: '/planner/field-team',
+    label: 'Equipo de campo',
+    hint: 'Asignación de zonas',
+    roles: ['planner', 'admin'],
+  },
   { to: '/field', label: 'Visitas', hint: 'Inmuebles por visitar', roles: ['field'] },
   { to: '/field/map', label: 'Mapa de campo', hint: 'Riesgo por inmueble', roles: ['field'] },
   { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', roles: ['family'] },

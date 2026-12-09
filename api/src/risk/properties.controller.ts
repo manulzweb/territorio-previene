@@ -1,28 +1,33 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { Roles } from '@thallesp/nestjs-better-auth';
+import { Body, Controller, Get, Header, HttpCode, Inject, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { Roles, Session, type UserSession } from '@thallesp/nestjs-better-auth';
+import type { Pool } from "pg";
+import { PG_POOL } from "../db/db.module.js";
+import { zoneForFieldUser } from "../field/assigned-zone.js";
 import { RiskService } from './risk.service.js';
 import type { PropertyCollection, PropertyDetail } from './property.presenter.js';
 import type { PropertySimulationResult } from './risk-api.mapper.js';
 
 /**
  * Risk routes of contract v1.0.0 (tag `risk`). Roles follow each operation's `x-roles`; anonymous (`public`) never reaches them.
- * TODO(field zone): the contract limits `field` to its assigned zone; the auth layer does not expose the assignment yet
- * (`PUT /users/{userId}/zone`, claude-backend), so `field` currently reads every zone.
  */
 @Controller('api')
 export class PropertiesController {
-  constructor(private readonly risk: RiskService) {}
+  constructor(private readonly risk: RiskService, @Inject(PG_POOL) private readonly pool: Pool) {}
 
   @Roles(['admin', 'planner', 'field'])
   @Get('properties')
-  list(@Query() query: Record<string, unknown>): Promise<PropertyCollection> {
-    return this.risk.listProperties(query);
+  async list(@Query() query: Record<string, unknown>, @Session() session: UserSession): Promise<PropertyCollection> {
+    const zoneId = await zoneForFieldUser(this.pool, session.user);
+    return this.risk.listProperties(zoneId ? { ...query, zoneId } : query);
   }
 
   @Roles(['admin', 'planner', 'field'])
   @Get('properties/:propertyId')
-  detail(@Param('propertyId') propertyId: string): Promise<PropertyDetail> {
-    return this.risk.getProperty(propertyId);
+  async detail(@Param('propertyId') propertyId: string, @Session() session: UserSession): Promise<PropertyDetail> {
+    const zoneId = await zoneForFieldUser(this.pool, session.user);
+    const property = await this.risk.getProperty(propertyId);
+    if (zoneId && property.zoneId !== zoneId) throw new NotFoundException("Inmueble no encontrado");
+    return property;
   }
 
   @Roles(['admin', 'planner'])

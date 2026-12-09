@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { ConflictException, Inject, Injectable, Logger, NotFoundException, type OnApplicationShutdown,
+import { ConflictException, Inject, Injectable, Logger, NotFoundException, Optional, type OnApplicationShutdown,
   type OnModuleInit } from "@nestjs/common";
+import { ConsentService } from "../consent/consent.service.js";
 import { LEVEL_COPY, RISK_LEVELS, type RiskLevel } from "./risk-copy.js";
 import { type DispatchRecord, MESSAGE_STORE, type MessageFilter, type MessageRecord,
   type MessageStore } from "./message-store.js";
@@ -42,6 +43,7 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
     @Inject(MESSAGE_STORE) private readonly store: MessageStore,
     @Inject(MESSAGE_QUEUE) private readonly queue: MessageQueue,
     @Inject(MESSAGE_PROVIDER) private readonly provider: MessageProvider,
+    @Optional() private readonly consent?: ConsentService,
   ) {}
 
   onModuleInit() {
@@ -72,7 +74,11 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
 
     const minRank = RISK_LEVELS.indexOf(input.minLevel ?? "low");
     const inScope = audience.candidates.filter((c) => RISK_LEVELS.indexOf(c.riskLevel) >= minRank);
-    const eligible = inScope.filter((c) => c.eligible);
+    let eligible = inScope.filter((c) => c.eligible);
+    if (this.consent && process.env.CONSENT_STRICT === "true") {
+      const decisions = await this.consent.check(eligible);
+      eligible = eligible.filter((_, index) => decisions[index]?.allowed === true);
+    }
     const now = new Date();
     const dispatch: DispatchRecord = {
       id: randomUUID(), ingestionId: audience.ingestionId, zoneId, zoneName: audience.zoneName,
@@ -107,7 +113,9 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
   async process(job: MessageJob, attempt: { number: number; final: boolean }) {
     const message = await this.store.beginAttempt(job.messageId);
     if (!message) return; // Sent, cancelled or deleted meanwhile: nothing to do.
-    if (!(await this.store.consentStillValid(message))) {
+    if (!(await this.store.consentStillValid(message))
+      || (this.consent && process.env.CONSENT_STRICT === "true"
+        && !(await this.consent.canMessage(message.householdId, message.channel)))) {
       await this.store.cancel(message.id, "consent_withdrawn");
       return;
     }

@@ -122,6 +122,8 @@ export interface ReductionTarget {
   criticalAfter: number;
   /** Critical properties that leave the critical level. */
   criticalLowered: number;
+  /** Residents of properties that leave the critical level. */
+  criticalPeopleLowered: number;
   /** Properties that drop at least one level. */
   propertiesLowered: number;
   /** People living in `propertiesLowered`. */
@@ -242,10 +244,11 @@ export interface PlanResult {
   /** Over every property of the selected zones, not only those in the plan. */
   levelCountsBefore: LevelCounts;
   levelCountsAfter: LevelCounts;
+  peopleByLevelBefore: LevelCounts;
   changes: PropertyLevelChange[];
 }
 
-export interface PlanSimulationResult extends Omit<PlanResult, "zones"> {
+export interface PlanSimulationResult extends Omit<PlanResult, "zones" | "peopleByLevelBefore"> {
   label: "hypothetical_simulation";
   zones: PlanZone[];
 }

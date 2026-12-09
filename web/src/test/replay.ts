@@ -135,6 +135,8 @@ export function replay(state: ReplayState, method: string, url: URL, body: unkno
     case 'POST /api/notifications/:id/approve':
       state.notifications = [notificationApproved];
       return { status: 202, body: notificationApproved };
+    case 'GET /api/field/assignment':
+      return { status: 200, body: { zoneId: null } };
     case 'GET /api/visits':
       return err(403, 'FORBIDDEN', 'La cuenta de campo no tiene zona asignada');
     case 'GET /api/family/profile':

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatScore } from '@/config/format';
 import type { PropertyFeature } from '@/lib/api/types';
 import { HAZARD_LABEL } from '@/lib/labels';
@@ -8,7 +8,7 @@ import { EmptyState } from '@/ui/states';
 
 const PAGE = 200;
 
-/** Ranked list (engine rank). Rendering is capped for performance; filters narrow it down. */
+/** Render the ranked list progressively without excluding lower-ranked properties. */
 export function PriorityList({
   items,
   selectedId,
@@ -19,9 +19,14 @@ export function PriorityList({
   onSelect: (id: string) => void;
 }) {
   const selectedRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => selectedRef.current?.scrollIntoView({ block: 'nearest' }), [selectedId]);
+  const [pageSize, setPageSize] = useState(PAGE);
+  const selectedIndex = items.findIndex(({ properties }) => properties.propertyId === selectedId);
+  const limit = Math.max(pageSize, selectedIndex + 1);
+  useEffect(() => {
+    selectedRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
   if (!items.length) return <EmptyState title="Sin inmuebles con estos filtros" />;
-  const shown = items.slice(0, PAGE);
+  const shown = items.slice(0, limit);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <ol aria-label="Ranking de inmuebles por puntaje" className="divide-y divide-ink-800">
@@ -67,10 +72,14 @@ export function PriorityList({
           );
         })}
       </ol>
-      {items.length > PAGE && (
-        <p className="px-4 py-3 text-center text-xs text-ink-400">
-          Se muestran los primeros {PAGE} de {items.length}. Use los filtros para acotar.
-        </p>
+      {items.length > limit && (
+        <button
+          type="button"
+          className="w-full px-4 py-3 text-center text-xs text-accent-300 hover:underline"
+          onClick={() => setPageSize(limit + PAGE)}
+        >
+          Mostrar más inmuebles ({shown.length} de {items.length})
+        </button>
       )}
     </div>
   );

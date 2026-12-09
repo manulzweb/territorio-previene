@@ -94,6 +94,8 @@ export const territorySearchSchema = z.object({
   level: z.enum(['low', 'medium', 'high', 'critical']).optional().catch(undefined),
   hazardType: z.enum(['flood', 'landslide', 'wildfire']).optional().catch(undefined),
   zoneId: z.string().optional().catch(undefined),
+  locality: z.string().optional().catch(undefined),
+  neighborhood: z.string().optional().catch(undefined),
   sel: z.string().optional().catch(undefined),
 });
 export type TerritorySearch = z.infer<typeof territorySearchSchema>;
@@ -246,6 +248,53 @@ const familyIndex = createRoute({
   component: lazyRouteComponent(() => import('@/features/family/FamilyPage')),
 });
 
+const familyInvitation = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/family/invitation',
+  component: lazyRouteComponent(() => import('@/features/family/InvitationPage')),
+});
+const legacyFamily = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/familia',
+  beforeLoad: ({ location }) => {
+    const hash = location.hash;
+    throw redirect({ to: hash ? '/family/invitation' : '/family', hash, replace: true });
+  },
+});
+
+const legacyRoutes = [
+  ['/publico', '/public'],
+  ['/planificador/territorio', '/planner/territory'],
+  ['/planificador/plan', '/planner/plan'],
+  ['/planificador/simulacion', '/planner/simulation'],
+  ['/planificador/indicadores', '/planner/indicators'],
+  ['/planificador/comunicaciones', '/planner/communications'],
+  ['/campo', '/field'],
+  ['/campo/mapa', '/field/map'],
+] as const;
+
+const legacyMapSearch = z
+  .object({
+    localidad: z.string().optional().catch(undefined),
+    barrio: z.string().optional().catch(undefined),
+    zona: z.string().optional().catch(undefined),
+    nivel: z.enum(['bajo', 'medio', 'alto', 'critico']).optional().catch(undefined),
+    amenaza: z.enum(['inundacion', 'deslizamiento', 'incendio_forestal']).optional().catch(undefined),
+    sel: z.string().optional().catch(undefined),
+  })
+  .transform(({ localidad, barrio, zona, nivel, amenaza, sel }): TerritorySearch => ({
+    locality: localidad,
+    neighborhood: barrio,
+    zoneId: zona,
+    level: nivel
+      ? ({ bajo: 'low', medio: 'medium', alto: 'high', critico: 'critical' } as const)[nivel]
+      : undefined,
+    hazardType: amenaza
+      ? ({ inundacion: 'flood', deslizamiento: 'landslide', incendio_forestal: 'wildfire' } as const)[amenaza]
+      : undefined,
+    sel,
+  }));
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -264,6 +313,21 @@ const routeTree = rootRoute.addChildren([
   accountRoute.addChildren([accountSessions]),
   fieldRoute.addChildren([fieldIndex, fieldMap]),
   familyRoute.addChildren([familyIndex]),
+  familyInvitation,
+  legacyFamily,
+  ...legacyRoutes.map(([path, to]) =>
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path,
+      beforeLoad: ({ location }) => {
+        const search =
+          to === '/planner/territory' || to === '/field/map'
+            ? legacyMapSearch.parse(location.search)
+            : undefined;
+        throw redirect({ to, search, replace: true });
+      },
+    }),
+  ),
 ]);
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {

@@ -61,13 +61,15 @@ function addVulnerable(a: VulnerablePeople, b: VulnerablePeople): VulnerablePeop
 /** Zone reduction target: properties and people that drop a level, and critical before/after. */
 export function computeTarget(properties: PropertyRisk[], sims: Map<string, PropertySimulation>): ReductionTarget {
   const criticalBefore = properties.filter((p) => p.level === "critical");
-  const criticalAfter = properties.filter((p) => sims.get(p.propertyId)?.levelAfter === "critical");
+  const criticalAfter = properties.filter((p) => (sims.get(p.propertyId)?.levelAfter ?? p.level) === "critical");
   const lowered = properties.filter((p) => sims.get(p.propertyId)?.levelDrops === true);
+  const leftCritical = lowered.filter((p) => p.level === "critical");
   const byRelocation = lowered.filter((p) => sims.get(p.propertyId)?.physicalRiskPersists === true);
   return {
     criticalBefore: criticalBefore.length,
     criticalAfter: criticalAfter.length,
-    criticalLowered: criticalBefore.filter((p) => sims.get(p.propertyId)?.levelAfter !== "critical").length,
+    criticalLowered: leftCritical.length,
+    criticalPeopleLowered: leftCritical.reduce((sum, property) => sum + property.people, 0),
     propertiesLowered: lowered.length,
     peopleLowered: lowered.reduce((s, p) => s + p.people, 0),
     propertiesLoweredByMitigation: lowered.length - byRelocation.length,
@@ -82,7 +84,7 @@ export function computeTarget(properties: PropertyRisk[], sims: Map<string, Prop
 
 export function sumTargets(targets: ReductionTarget[]): ReductionTarget {
   const empty: ReductionTarget = {
-    criticalBefore: 0, criticalAfter: 0, criticalLowered: 0, propertiesLowered: 0, peopleLowered: 0,
+    criticalBefore: 0, criticalAfter: 0, criticalLowered: 0, criticalPeopleLowered: 0, propertiesLowered: 0, peopleLowered: 0,
     propertiesLoweredByMitigation: 0, propertiesLoweredByRelocation: 0, criticalPeopleBefore: 0, criticalPeopleAfter: 0,
     vulnerableCriticalBefore: { ...NO_VULNERABLE }, vulnerableCriticalAfter: { ...NO_VULNERABLE }, provenance: "projected_scenario",
   };
@@ -90,6 +92,7 @@ export function sumTargets(targets: ReductionTarget[]): ReductionTarget {
     criticalBefore: s.criticalBefore + t.criticalBefore,
     criticalAfter: s.criticalAfter + t.criticalAfter,
     criticalLowered: s.criticalLowered + t.criticalLowered,
+    criticalPeopleLowered: s.criticalPeopleLowered + t.criticalPeopleLowered,
     propertiesLowered: s.propertiesLowered + t.propertiesLowered,
     peopleLowered: s.peopleLowered + t.peopleLowered,
     propertiesLoweredByMitigation: s.propertiesLoweredByMitigation + t.propertiesLoweredByMitigation,
@@ -240,6 +243,10 @@ export function buildPlan(e: RiskEdition, options: PlanOptions = {}, base: PlanC
 
   const levelCountsBefore = emptyCounts();
   const levelCountsAfter = emptyCounts();
+  const peopleByLevelBefore = emptyCounts();
+  for (const { zone } of selected) {
+    for (const property of byZone.get(zone.zoneId) ?? []) peopleByLevelBefore[property.level] += property.people;
+  }
   const changes: PropertyLevelChange[] = [];
   for (const s of selected.flatMap((c) => c.sims)) {
     levelCountsBefore[s.levelBefore]++;
@@ -272,6 +279,7 @@ export function buildPlan(e: RiskEdition, options: PlanOptions = {}, base: PlanC
     },
     levelCountsBefore,
     levelCountsAfter,
+    peopleByLevelBefore,
     changes,
   };
 }

@@ -88,9 +88,11 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
       (x) =>
         (!search.level || x.properties.level === search.level) &&
         (!search.hazardType || x.properties.hazardType === search.hazardType) &&
-        (!search.zoneId || x.properties.zoneId === search.zoneId),
+        (!search.zoneId || x.properties.zoneId === search.zoneId) &&
+        (!search.locality || x.properties.locality === search.locality) &&
+        (!search.neighborhood || x.properties.neighborhood === search.neighborhood),
     );
-  }, [all.data, search.level, search.hazardType, search.zoneId]);
+  }, [all.data, search.level, search.hazardType, search.zoneId, search.locality, search.neighborhood]);
 
   const ranked = useMemo(
     () => [...filtered].sort((a, b) => a.properties.rank - b.properties.rank),
@@ -98,17 +100,29 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   );
   const counts = useMemo(() => countLevels(filtered), [filtered]);
 
-  const zoneOptions = useMemo(
-    () =>
-      (zones.data?.features ?? [])
-        .filter((z) => z.properties.element === 'zone')
-        .map((z) => ({
-          value: z.properties.zoneId,
-          label: `${z.properties.zoneId} · ${z.properties.zoneName}`,
-        }))
-        .sort((a, b) => a.value.localeCompare(b.value)),
-    [zones.data],
-  );
+  const zoneOptions = useMemo(() => {
+    const options = new Map<string, string>();
+    for (const { properties } of zones.data?.features ?? []) {
+      if (properties.element === 'zone') options.set(properties.zoneId, properties.zoneName);
+    }
+    return [...options]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([value, name]) => ({ value, label: name ? `${value} · ${name}` : value }));
+  }, [zones.data]);
+
+  const placeOptions = useMemo(() => {
+    const localities = new Set<string>();
+    const neighborhoods = new Set<string>();
+    for (const { properties } of all.data?.features ?? []) {
+      if (properties.locality) localities.add(properties.locality);
+      if (properties.neighborhood && (!search.locality || properties.locality === search.locality)) {
+        neighborhoods.add(properties.neighborhood);
+      }
+    }
+    const options = (values: Set<string>) =>
+      [...values].sort((a, b) => a.localeCompare(b, 'es')).map((value) => ({ value, label: value }));
+    return { localities: options(localities), neighborhoods: options(neighborhoods) };
+  }, [all.data, search.locality]);
 
   const fit = useMemo(() => {
     if (search.zoneId) {
@@ -144,7 +158,9 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   if (all.isPending) return <LoadingState label="Cargando inmuebles calculados por el motor…" />;
   if (all.error || !all.data) return <ErrorState error={all.error} onRetry={() => void all.refetch()} />;
 
-  const hasFilters = Boolean(search.level || search.hazardType || search.zoneId);
+  const hasFilters = Boolean(
+    search.level || search.hazardType || search.zoneId || search.locality || search.neighborhood,
+  );
 
   return (
     <div className="flex h-full min-h-[640px] flex-col lg:flex-row">
@@ -153,9 +169,11 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
         className="flex shrink-0 flex-col border-ink-700/80 bg-ink-950/70 lg:w-[22rem] lg:border-r"
       >
         <div className="space-y-4 border-b border-ink-700/70 p-4">
-          <div className="space-y-1.5">
-            <p className="eyebrow">Territorio</p>
-            <h1 className="text-lg font-semibold tracking-tight">Riesgo por inmueble</h1>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="eyebrow">Territorio</p>
+              <h1 className="text-lg font-semibold tracking-tight">Riesgo por inmueble</h1>
+            </div>
             <ProvenanceTag provenance={all.data.provenance} methodId={all.data.methodId} />
           </div>
           <div className="flex gap-2">
@@ -173,6 +191,22 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
                 label: HAZARD_LABEL[h],
               }))}
               onChange={(hazardType) => onSearchChange({ ...search, hazardType, sel: undefined })}
+            />
+          </div>
+          <div className="flex gap-2">
+            <Select
+              label="Localidad"
+              value={search.locality}
+              options={placeOptions.localities}
+              onChange={(locality) =>
+                onSearchChange({ ...search, locality, neighborhood: undefined, sel: undefined })
+              }
+            />
+            <Select
+              label="Barrio"
+              value={search.neighborhood}
+              options={placeOptions.neighborhoods}
+              onChange={(neighborhood) => onSearchChange({ ...search, neighborhood, sel: undefined })}
             />
           </div>
           <Select
@@ -224,7 +258,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
                 select((info.object as PropertyFeature).properties.propertyId);
             }}
             fitBounds={fit}
-            fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}`}
+            fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
           >
             {zones.data && (
               <>

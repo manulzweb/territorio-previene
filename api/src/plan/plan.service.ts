@@ -120,7 +120,7 @@ export class PlanService {
       options.workQuantities = quantities;
     }
 
-    const plan = buildPlan(e, options);
-    return { ...plan, label: "hypothetical_simulation", zones: plan.zones.map(withoutDetails) };
+    const { peopleByLevelBefore: _peopleByLevelBefore, zones, ...result } = buildPlan(e, options);
+    return { ...result, label: "hypothetical_simulation", zones: zones.map(withoutDetails) };
   }
 }

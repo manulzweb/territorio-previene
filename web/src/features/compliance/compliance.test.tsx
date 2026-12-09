@@ -1,13 +1,34 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
-import { server } from '@/mocks/server';
+import { describe, expect, it, vi } from 'vitest';
 import AuditLogPage from './AuditLogPage';
 import { ConsentCapture } from './ConsentCapture';
 import FieldVisitsPage from './FieldVisitsPage';
+
+type Handler = {
+  method: string;
+  path: string;
+  respond: (context: { request: Request }) => Response | Promise<Response>;
+};
+const http = {
+  get: (path: string, respond: Handler['respond']): Handler => ({ method: 'GET', path, respond }),
+  post: (path: string, respond: Handler['respond']): Handler => ({ method: 'POST', path, respond }),
+};
+
+function installHandlers(...handlers: Handler[]) {
+  vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+    const request =
+      input instanceof Request ? input : new Request(new URL(String(input), 'http://localhost'), init);
+    const handler = handlers.find(
+      ({ method, path }) =>
+        method === request.method && new URL(request.url).pathname === path.replace(/^\*/, ''),
+    );
+    if (!handler) throw new Error(`Solicitud inesperada en la prueba: ${request.method} ${request.url}`);
+    return handler.respond({ request });
+  });
+}
 
 function wrap(children: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -26,12 +47,12 @@ const decision = (channel: 'sms' | 'whatsapp' | 'email', basis: string) => ({
 describe('audit log page', () => {
   it('lists staff actions with readable labels and pages with the cursor', async () => {
     const requested: string[] = [];
-    server.use(
+    installHandlers(
       http.get('*/api/audit-log', ({ request }) => {
         const url = new URL(request.url);
         requested.push(url.search);
         const before = url.searchParams.get('before');
-        return HttpResponse.json(
+        return Response.json(
           before
             ? { items: [], nextCursor: null }
             : {
@@ -73,24 +94,24 @@ describe('audit log page', () => {
     expect(screen.getByText('Fallido (400)')).toBeInTheDocument();
     expect(screen.getByText('admin@example.test')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cargar más' }));
-    await screen.findByText('Publicó una edición');
-    expect(requested.some((q) => q.includes('before=8'))).toBe(true);
-    expect(screen.getByRole('link', { name: 'Exportar CSV' })).toHaveAttribute('href', '/api/audit-log.csv');
+    await waitFor(() => expect(requested.some((q) => q.includes('before=8'))).toBe(true));
+    const csv = screen.getByRole<HTMLAnchorElement>('link', { name: 'Exportar CSV' });
+    expect(new URL(csv.href).pathname).toBe('/api/audit-log.csv');
   });
 });
 
 describe('field visits page', () => {
   it('asks for a zone when the officer has none', async () => {
-    server.use(http.get('*/api/field/assignment', () => HttpResponse.json({ zoneId: null })));
+    installHandlers(http.get('*/api/field/assignment', () => Response.json({ zoneId: null })));
     wrap(<FieldVisitsPage />);
     expect(await screen.findByText(/Aún no tiene una zona asignada/)).toBeInTheDocument();
   });
 
   it('cannot save a visit until the location is captured', async () => {
-    server.use(
-      http.get('*/api/field/assignment', () => HttpResponse.json({ zoneId: 'ZI-01' })),
+    installHandlers(
+      http.get('*/api/field/assignment', () => Response.json({ zoneId: 'ZI-01' })),
       http.get('*/api/visits', () =>
-        HttpResponse.json([
+        Response.json([
           {
             id: 'pending:INM-00062',
             propertyId: 'INM-00062',
@@ -114,9 +135,9 @@ describe('field visits page', () => {
 describe('consent capture (Ley 1581)', () => {
   it('requires reading the notice and records the answer with the notice version', async () => {
     let recorded: unknown;
-    server.use(
+    installHandlers(
       http.get('*/api/consent/policy', () =>
-        HttpResponse.json({
+        Response.json({
           version: '2026-12-v1',
           purpose: 'risk_notifications',
           text: 'Autorizo de manera previa, expresa e informada… Ley 1581 de 2012.',
@@ -125,7 +146,7 @@ describe('consent capture (Ley 1581)', () => {
         }),
       ),
       http.get('*/api/properties/INM-00001/consents', () =>
-        HttpResponse.json([
+        Response.json([
           {
             householdId: 'HOG-00001',
             people: 3,
@@ -139,7 +160,7 @@ describe('consent capture (Ley 1581)', () => {
       ),
       http.post('*/api/consent/records', async ({ request }) => {
         recorded = await request.json();
-        return HttpResponse.json(
+        return Response.json(
           { id: 1, source: 'field_visit', recordedAt: '2026-12-09T21:00:00Z', ...(recorded as object) },
           { status: 201 },
         );

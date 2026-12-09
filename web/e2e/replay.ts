@@ -20,7 +20,9 @@ async function installReplay(page: Page): Promise<ReplayState> {
     });
   });
   // Base map tiles are not part of the checks.
-  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+  await page.route(/https:\/\/(?:tile\.openstreetmap\.org|[a-c]\.basemaps\.cartocdn\.com)\//, (route) =>
+    route.abort(),
+  );
   return state;
 }
 

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { ConsentModule } from "../consent/consent.module.js";
 import { BullMqMessageQueue } from "./bullmq.queue.js";
 import { InMemoryMessageQueue } from "./memory.queue.js";
 import { MESSAGE_QUEUE, queueSettingsFromEnv } from "./message-queue.port.js";
@@ -13,6 +14,7 @@ import { providerFromEnv } from "./providers.js";
  * feature/security-hardening) with an in-memory fallback for local runs, simulated providers and branded templates.
  */
 @Module({
+  imports: [ConsentModule],
   controllers: [MessagesController],
   providers: [
     MessagesService,

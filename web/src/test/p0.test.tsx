@@ -20,7 +20,9 @@ describe('P-01 reduction target in Indicators', () => {
     expect(within(section).getByText('Críticos que bajan de nivel').parentElement).toHaveTextContent(
       String(t.criticalLowered),
     );
-    expect(within(section).getByText('Personas que bajan de nivel').parentElement).toHaveTextContent('1.402');
+    expect(within(section).getByText('Personas que salen de riesgo crítico').parentElement).toHaveTextContent(
+      '625',
+    );
     // Official sample: 408 / 315 / 121 / 66
     const levels = screen.getByRole('region', { name: 'Inmuebles por nivel' });
     for (const n of ['408', '315', '121', '66']) expect(levels).toHaveTextContent(n);

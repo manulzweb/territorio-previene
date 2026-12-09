@@ -1,11 +1,13 @@
 import type { RiskLevel } from "../plan/types.js";
 import { randomUUID } from "node:crypto";
-import { ForbiddenException, GoneException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, GoneException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 import { PG_POOL } from "../db/db.module.js";
-import type { Channel } from "../notifications/notification-provider.js";
+import QRCode from "qrcode";
+import { auth } from "../auth/auth.js";
 import { createInvitationToken, hashInvitation } from "./invitation.js";
 
+type Channel = "sms" | "whatsapp" | "email";
 type HazardType = "flood" | "landslide" | "wildfire";
 interface HouseholdKey { ingestion_id: string; household_id: string }
 interface ProfileRow {
@@ -30,13 +32,39 @@ export class FamilyService {
 
   async issueInvitation(householdId: string, actor: string) {
     const token = createInvitationToken();
+    const frontendOrigin = (process.env.TRUSTED_ORIGINS ?? "http://localhost:5173").split(",")[0].trim();
+    const url = new URL(`/family/invitation#invitation=${token}`, frontendOrigin).toString();
+    const qrSvg = await QRCode.toString(url, { type: "svg" });
     const { rows: [record] } = await this.pool.query<{ expires_at: Date }>(`INSERT INTO family_invitation
       (token_hash, ingestion_id, household_id, created_by)
       SELECT $1,h.ingestion_id,h.household_id,$3 FROM household h JOIN ingestion e ON e.id=h.ingestion_id
       WHERE h.household_id=$2 AND h.deleted_at IS NULL AND e.status='published' AND e.deleted_at IS NULL
       RETURNING expires_at`, [hashInvitation(token), householdId, actor]);
     if (!record) throw new NotFoundException("Hogar no disponible");
-    return { url: `/familia#invitation=${token}`, expiresAt: record.expires_at.toISOString() };
+    return { url, qrSvg, expiresAt: record.expires_at.toISOString() };
+  }
+
+  async signup(token: string, email: string, password: string, name: string) {
+    const hash = hashInvitation(token);
+    if (!hash) throw new GoneException("Enlace de familia inválido o agotado");
+    const { password: credentials } = await auth.$context;
+    const passwordHash = await credentials.hash(password);
+    const id = randomUUID();
+    return this.inTransaction(async (client) => {
+      // The account and the single-use link must commit together, including on duplicate email.
+      const household = await this.consumeInvitation(client, hash);
+      const { rowCount } = await client.query(`
+        INSERT INTO "user" (id, email, name, role, "emailVerified", "createdAt", "updatedAt")
+        VALUES ($1,$2,$3,'family',false,now(),now()) ON CONFLICT (email) DO NOTHING
+      `, [id, email, name]);
+      if (!rowCount) throw new ConflictException("No se pudo registrar la cuenta con ese correo");
+      await client.query(`
+        INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
+        VALUES ($1,$2,'credential',$2,$3,now(),now())
+      `, [randomUUID(), id, passwordHash]);
+      await this.linkFamily(client, id, household);
+      return { id, email, role: "family" as const, zoneId: null };
+    });
   }
 
   async revokeInvitations(householdId: string, actor: string) {
@@ -92,7 +120,7 @@ export class FamilyService {
         JOIN risk_result r ON r.ingestion_id=p.ingestion_id AND r.property_id=p.property_id
           AND r.method_id=$3 AND r.deleted_at IS NULL
         LEFT JOIN LATERAL (
-          SELECT min(feature #>> '{properties,zoneName}') AS zone_name FROM zone_feature
+          SELECT min(COALESCE(feature #>> '{properties,zoneName}', feature #>> '{properties,nombre_zona}')) AS zone_name FROM zone_feature
           WHERE ingestion_id=p.ingestion_id AND zone_id=p.zone_id AND deleted_at IS NULL
         ) z ON true
         LEFT JOIN LATERAL (
@@ -110,7 +138,7 @@ export class FamilyService {
         level: profile.level, neighborhood: profile.neighborhood, zoneName: profile.zone_name, hazardType: profile.hazard_type,
         whatToDo: ["Identifica la ruta de evacuación y el punto de encuentro de tu barrio.", recommendations[profile.hazard_type]],
         acceptsNotifications: profile.accepts_notifications, updatedAt: profile.updated_at.toISOString(),
-        consents: profile.consents.filter(({ channel }) => channel === "sms" || channel === "whatsapp"),
+        consents: profile.consents.filter(({ channel }) => channel === "sms" || channel === "whatsapp" || channel === "email"),
         provenance: "calculated" as const,
       };
     });
@@ -129,6 +157,12 @@ export class FamilyService {
     if (!hash) throw new GoneException({ code: "INVITATION_EXPIRED", message: "Enlace de familia inválido o agotado" });
     const previous = await client.query("SELECT 1 FROM family_link WHERE user_id=$1", [user]);
     if (previous.rowCount) throw new ForbiddenException("La vinculación de familia ya no está vigente");
+    const household = await this.consumeInvitation(client, hash);
+    await this.linkFamily(client, user, household);
+    return household;
+  }
+
+  private async consumeInvitation(client: PoolClient, hash: string): Promise<HouseholdKey> {
     const { rows: [invitation] } = await client.query<HouseholdKey>(`UPDATE family_invitation i
       SET remaining_uses=i.remaining_uses-1 FROM household h, ingestion e
       WHERE i.token_hash=$1 AND i.deleted_at IS NULL AND i.expires_at>now() AND i.remaining_uses>0
@@ -136,9 +170,12 @@ export class FamilyService {
         AND e.id=i.ingestion_id AND e.status='published' AND e.deleted_at IS NULL
       RETURNING i.ingestion_id,i.household_id`, [hash]);
     if (!invitation) throw new GoneException({ code: "INVITATION_EXPIRED", message: "Enlace de familia inválido o agotado" });
-    await client.query("INSERT INTO family_link (user_id, ingestion_id, household_id) VALUES ($1,$2,$3)",
-      [user, invitation.ingestion_id, invitation.household_id]);
     return invitation;
+  }
+
+  private async linkFamily(client: PoolClient, user: string, household: HouseholdKey) {
+    await client.query("INSERT INTO family_link (user_id, ingestion_id, household_id) VALUES ($1,$2,$3)",
+      [user, household.ingestion_id, household.household_id]);
   }
 
   private async inTransaction<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> {

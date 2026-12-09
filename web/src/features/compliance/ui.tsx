@@ -84,7 +84,11 @@ export function Notice({
 }
 
 export function ErrorNotice({ error }: { error: unknown }) {
-  return <Notice tone="error">{error instanceof Error ? error.message : "No se pudo completar la operación."}</Notice>;
+  return (
+    <Notice tone="error">
+      {error instanceof Error ? error.message : 'No se pudo completar la operación.'}
+    </Notice>
+  );
 }
 
 export function Loading({ label = 'Cargando…' }: { label?: string }) {

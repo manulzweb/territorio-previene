@@ -6,3 +6,4 @@ playwright-report
 test-results
 public/maplibre
 src/test/fixtures/*.json
+proxy-headers.inc

@@ -17,18 +17,14 @@ process.env.PIPELINE_SRC ??= join(__dirname, "../../pipeline/src");
 const { AppModule } = require("../../dist/src/app.module.js");
 const { auth } = require("../../dist/src/auth/auth.js");
 
-const SAMPLE = join(__dirname, "../../../web/scripts/sample");
+const SAMPLE = process.env.SAMPLE_DIR;
+assert.ok(SAMPLE, "Set SAMPLE_DIR to the challenge CSV and GeoJSON files");
 const ZONE = "ZI-01";
 const db = new Pool({ connectionString: process.env.DATABASE_URL });
 const users = {};
 const password = "local-test-only-not-reused";
 let app;
 let http;
-
-/** The repo only ships the cleaned sample: undo the "Sin dato" imputation so the pipeline marks it again. */
-async function rawProperties() {
-  return Buffer.from((await readFile(join(SAMPLE, "inmuebles_limpios.csv"), "utf8")).replaceAll(",Sin dato,", ",,"));
-}
 
 const as = (role, method, path) => http[method](`/api${path}`).set("Cookie", users[role].cookie);
 
@@ -43,8 +39,8 @@ before(async () => {
     users[role] = { id: user.id, cookie: login.headers["set-cookie"][0].split(";")[0] };
   }
   const upload = await as("admin", "post", "/ingestions")
-    .attach("properties", await rawProperties(), "inmuebles.csv")
-    .attach("households", await readFile(join(SAMPLE, "hogares_limpios.csv")), "hogares.csv")
+    .attach("properties", await readFile(join(SAMPLE, "inmuebles.csv")), "inmuebles.csv")
+    .attach("households", await readFile(join(SAMPLE, "hogares.csv")), "hogares.csv")
     .attach("zones", await readFile(join(SAMPLE, "zonas_amenaza.geojson")), "zonas_amenaza.geojson")
     .expect(202);
   const published = await as("admin", "post", `/ingestions/${upload.body.id}/publish`).send({ confirm: true }).expect(200);
@@ -239,4 +235,37 @@ test("PDF reports per zone and for all zones (admin and planner only)", async ()
   const { body } = await as("admin", "get", "/audit-log?action=reports.").expect(200);
   assert.deepEqual(body.items.map((i) => i.action).sort(), ["reports.all_zones_pdf", "reports.zone_pdf", "reports.zone_pdf"]);
   assert.equal(body.items.find((i) => i.details.status === 404).outcome, "failure");
+});
+
+test("published sample uses OFICIAL-1 and the base plan projects 66 to 4 critical properties", async () => {
+  const { body: indicators } = await as("planner", "get", "/indicators").expect(200);
+  assert.deepEqual(indicators.propertiesByLevel, { low: 408, medium: 315, high: 121, critical: 66 });
+  const { body: simulation } = await as("planner", "post", "/simulations").send({}).expect(200);
+  assert.equal(simulation.summary.target.criticalBefore, 66);
+  assert.equal(simulation.summary.target.criticalAfter, 4);
+  assert.ok(simulation.summary.target.criticalPeopleLowered > 0);
+});
+
+test("QR signup links a family and email consent is written to the ledger", async () => {
+  const { rows: [household] } = await db.query(
+    "SELECT household_id FROM household h JOIN ingestion i ON i.id=h.ingestion_id WHERE i.status='published' ORDER BY household_id LIMIT 1",
+  );
+  const { body: invitation } = await as("planner", "post", `/households/${household.household_id}/invitation`).expect(201);
+  assert.match(invitation.qrSvg, /<svg/);
+  const token = new URLSearchParams(new URL(invitation.url).hash.slice(1)).get("invitation");
+  const signup = `/api/invitations/${token}/signup`;
+  const email = "qr-family@example.test";
+  await http.post(signup).send({ email, password }).expect(201);
+  await http.post(signup).send({ email: "other-family@example.test", password }).expect(410);
+  // The five staff fixtures already used their own IP bucket. Simulate a different client for this family.
+  const login = await http.post("/api/auth/sign-in/email").set("X-Real-IP", "192.0.2.10")
+    .send({ email, password }).expect(200);
+  const cookie = login.headers["set-cookie"][0].split(";")[0];
+  await http.get("/api/family/profile").set("Cookie", cookie).expect(200);
+  const { body: profile } = await http.post("/api/family/consent").set("Cookie", cookie)
+    .send({ channel: "email", accepted: true }).expect(200);
+  assert.ok(profile.consents.some((consent) => consent.channel === "email" && consent.accepted));
+  const { body: decisions } = await as("planner", "post", "/consent/check")
+    .send({ items: [{ householdId: household.household_id, channel: "email" }] }).expect(200);
+  assert.equal(decisions.decisions[0].allowed, true);
 });
