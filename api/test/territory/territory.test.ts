@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toLevelMap } from "../../src/territory/pg-risk-level.adapter.js";
 import {
-  GROUPED_UNIT_CODE, maskCount, maskedShare, MIN_PUBLIC_CELL, neighborhoodCode, NO_NEIGHBORHOOD_CODE,
+  GROUPED_UNIT_CODE, MIN_PUBLIC_CELL, neighborhoodCode, NO_NEIGHBORHOOD_CODE,
 } from "../../src/territory/public-aggregates.js";
 import {
   highCriticalShare, levelDistribution, medianLevel, mergePolygons, toZoneFeatureProps, zoneStats,
@@ -222,6 +222,67 @@ describe("GET /public/aggregates", () => {
     expect(Object.fromEntries(hood.units.map((u) => [u.code, u.propertyCount]))).toEqual({ "nbh-centro": 10, "nbh-norte": 5, grouped: 5 });
   });
 
+  it("H-1: neighborhood view with a whole zone suppressed discloses neither its polygon nor its levels", async () => {
+    // Z1: Centro 10, Norte 10. Z22: Centro 2 critical + Norte 2 critical (zone of 4: suppressed, group < 5 dropped).
+    const { svc } = publicService([
+      ["Z1", "Centro", "low", 10], ["Z1", "Norte", "low", 5], ["Z1", "Norte", "high", 5],
+      ["Z22", "Centro", "critical", 2], ["Z22", "Norte", "critical", 2],
+    ]);
+    const zone = await svc.publicAggregates("zone");
+    const hood = await svc.publicAggregates("neighborhood");
+    expect(zone.units.map((u) => u.code)).toEqual(["Z1"]);
+    expect(hood.units.map((u) => [u.code, u.propertyCount])).toEqual([["nbh-centro", 10], ["nbh-norte", 10]]);
+    const z22 = JSON.stringify(feature("Z22").geometry?.coordinates);
+    for (const u of hood.units) {
+      expect(u.geometry).toEqual(feature("Z1").geometry);
+      expect(JSON.stringify(u.geometry)).not.toContain(z22);
+    }
+    // The 4 critical Z22 properties are not in any published distribution.
+    expect(hood.units.map((u) => u.propertiesByLevel.critical)).toEqual([null, null]);
+    expect(hood.units[0]).toMatchObject({ level: "low", highCriticalShare: null });
+    const total = (r: typeof zone) => r.units.reduce((s, u) => s + u.propertyCount, 0);
+    expect(total(hood)).toBe(total(zone));
+  });
+
+  it("H-1: level distributions and shares cannot be differenced to isolate one property", async () => {
+    // Centro: 5 low + 5 high in Z1, and 4 low + 1 critical in Z2. Z1 holds only Centro. Before the fix:
+    // round(share × count) for Centro (0.4 × 15 = 6) minus Z1 (0.5 × 10 = 5) = 1 high/critical in Centro ∩ Z2.
+    const { svc } = publicService([
+      ["Z1", "Centro", "low", 5], ["Z1", "Centro", "high", 5],
+      ["Z2", "Centro", "low", 4], ["Z2", "Centro", "critical", 1], ["Z2", "Sur", "low", 5],
+    ]);
+    const zone = await svc.publicAggregates("zone");
+    const hood = await svc.publicAggregates("neighborhood");
+    const z1 = zone.units.find((u) => u.code === "Z1")!;
+    const centro = hood.units.find((u) => u.code === "nbh-centro")!;
+    const implied = (u: typeof z1) => Math.round((u.highCriticalShare ?? 0) * u.propertyCount);
+    expect(implied(centro) - implied(z1)).not.toBe(1);
+    expect(implied(centro) - implied(z1)).toBeLessThanOrEqual(0);
+    // Every published figure is a multiple of 5 and units are additive over the same rounded cells.
+    for (const u of [...zone.units, ...hood.units]) {
+      expect(u.propertyCount % MIN_PUBLIC_CELL).toBe(0);
+      for (const v of Object.values(u.propertiesByLevel)) if (v !== null) expect(v % MIN_PUBLIC_CELL).toBe(0);
+    }
+    expect(centro.propertiesByLevel.critical).toBeNull();
+    const sum = (r: typeof zone) => r.units.reduce((s, u) => s + u.propertyCount, 0);
+    expect(sum(zone)).toBe(sum(hood));
+  });
+
+  it("H-1: per-level differences between any two units are sums of rounded cells (multiples of 5)", async () => {
+    const { svc } = publicService([
+      ["ZA", "Centro", "low", 7], ["ZA", "Centro", "critical", 6], ["ZA", "Norte", "high", 8], ["ZA", "Norte", "low", 3],
+      ["ZB", "Centro", "medium", 9], ["ZB", "Centro", "critical", 2], ["ZB", "Norte", "low", 12], ["ZC", "Sur", "critical", 3],
+    ]);
+    const units = [...(await svc.publicAggregates("zone")).units, ...(await svc.publicAggregates("neighborhood")).units];
+    for (const a of units) for (const b of units) {
+      for (const l of ["low", "medium", "high", "critical"] as const) {
+        const x = a.propertiesByLevel[l];
+        const y = b.propertiesByLevel[l];
+        if (x !== null && y !== null && x !== y) expect(Math.abs(x - y)).toBeGreaterThanOrEqual(MIN_PUBLIC_CELL);
+      }
+    }
+  });
+
   it("drops the grouped unit when it has fewer than 5 properties", async () => {
     const { svc } = publicService([["ZA", "Centro", "low", 5], ["ZB", "Centro", "critical", 4]]);
     const zone = await svc.publicAggregates("zone");
@@ -238,13 +299,15 @@ describe("GET /public/aggregates", () => {
   it("M-1: counts 1–4 and near-total counts are masked, others rounded to 5", async () => {
     const { svc } = publicService([["ZA", "Centro", "low", 11], ["ZA", "Centro", "medium", 3], ["ZA", "Centro", "high", 2], ["ZA", "Centro", "critical", 6]]);
     const [unit] = (await svc.publicAggregates("zone")).units;
+    // Rounded cell: low 10, medium 5, high 0, critical 5. Medium (exact 3) and high (exact 2) stay masked.
     expect(unit.propertiesByLevel).toEqual({ low: 10, medium: null, high: null, critical: 5 });
-    expect(unit.highCriticalShare).toBe(0.4); // 8 / 22 = 0.36
-    expect(unit.level).toBe("medium"); // upper median of 11 low, 3 medium, 2 high, 6 critical
-    expect(maskCount(12, 30)).toBe(10);
-    expect(maskCount(4, 30)).toBeNull();
-    expect(maskCount(27, 30)).toBeNull();
-    expect(maskedShare(5, 9)).toBeNull();
+    expect(unit.highCriticalShare).toBe(0.3); // rounded 5 / 20 (exact 8 / 22 is never published)
+    expect(unit.level).toBe("medium"); // upper median of the rounded distribution
+    // Near-total counts are masked too: 27 low + 3 high → low has a complement < 5.
+    const { svc: near } = publicService([["ZA", "Centro", "low", 27], ["ZA", "Centro", "high", 3]]);
+    const [n] = (await near.publicAggregates("zone")).units;
+    expect(n.propertiesByLevel).toEqual({ low: null, medium: null, high: null, critical: null });
+    expect(n.highCriticalShare).toBeNull();
   });
 
   it("L-2: neighborhood codes are unique and deterministic", async () => {

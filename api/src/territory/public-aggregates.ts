@@ -1,19 +1,21 @@
-import { levelDistribution, medianLevel, mergePolygons } from "./territory.aggregation.js";
+import { emptyLevelCounts, levelDistribution, medianLevel, mergePolygons } from "./territory.aggregation.js";
 import {
-  type Geometry, type MaskedLevelCounts, type PropertyRecord, type PublicUnit, RISK_LEVELS, type RiskLevel, type TerritorialLevel,
+  type Geometry, type LevelCounts, type MaskedLevelCounts, type PropertyRecord, type PublicUnit, RISK_LEVELS, type RiskLevel, type TerritorialLevel,
 } from "./territory.types.js";
 
 /**
- * Public (anonymous) aggregates with statistical disclosure control. Rules (log claude-read-api, for DECISIONS.md):
- * 1. k = 5 is applied to the neighborhood × zone CROSS-TAB, not per view: properties in cells with fewer than 5
- *    properties go to one `grouped` unit, identical in both views; zone and neighborhood units are sums of whole
- *    cells with ≥ 5 properties. Round each eligible cell count to a multiple of 5 before summing it in either view.
- *    Both views use the same rounded cells, and published count differences are multiples of 5 (audit H-1).
- * 2. If the `grouped` unit has fewer than 5 properties it is dropped. Its geometry is always null (M-2).
- * 3. Per-level counts are published only when the count AND its complement (propertyCount − count) are ≥ 5, rounded
- *    to the nearest multiple of 5; otherwise null ("fewer than 5 or too concentrated"). Same rule for the
- *    high+critical share (rounded to 0.1). Homogeneous units (e.g. 5/5 critical) get no exact distribution (M-1).
- * 4. `level` (required by the contract) is the upper median level (see `medianLevel`).
+ * Public (anonymous) aggregates with statistical disclosure control (audit H-1, M-1, M-2). Rules:
+ * 1. Small-cell suppression on the neighborhood × zone CROSS-TAB, not per view: cells with fewer than k = 5
+ *    properties go to one `grouped` unit, identical in both views. If `grouped` has fewer than 5 it is dropped.
+ * 2. Consistent rounding: each published cell (and the `grouped` block) contributes its property count and its
+ *    per-level counts rounded to a multiple of 5. Every unit figure (propertyCount, propertiesByLevel,
+ *    highCriticalShare, level) is computed ONLY from the sum of those rounded cell figures, so subtracting a
+ *    neighborhood from a zone (or any combination of units of both views) yields sums of rounded cells: the
+ *    attacker never gets a figure below the rounding base nor an exact count for one property.
+ * 3. A per-level count or the high+critical share is published only when the part AND its complement are ≥ 5
+ *    in both the exact and the rounded unit totals; otherwise null (M-1, homogeneous units reveal only `level`).
+ * 4. `level` (required by the contract) is the upper median of the rounded distribution (see `medianLevel`).
+ * 5. Geometry: only hazard-zone polygons of zones with a published cell; `grouped`/`no-zone` have none (M-2).
  */
 export const MIN_PUBLIC_CELL = 5;
 export const GROUPED_UNIT_CODE = "grouped";
@@ -44,39 +46,68 @@ export function neighborhoodCode(name: string | null): string {
 
 const zoneCodeOf = (p: PropertyRecord) => p.zoneId ?? NO_ZONE_CODE;
 
-/** Count published only if it and its complement are ≥ k; rounded to a multiple of k. */
-export function maskCount(count: number, total: number): number | null {
-  if (count < MIN_PUBLIC_CELL || total - count < MIN_PUBLIC_CELL) return null;
-  return Math.round(count / MIN_PUBLIC_CELL) * MIN_PUBLIC_CELL;
+const roundToBase = (count: number) => Math.round(count / MIN_PUBLIC_CELL) * MIN_PUBLIC_CELL;
+
+/** Published contribution of one cross-tab cell (or of the `grouped` block): every figure rounded to base k. */
+interface CellFigures {
+  propertyCount: number;
+  rounded: LevelCounts;
+  exact: LevelCounts;
 }
 
-export function maskedShare(part: number, total: number): number | null {
-  if (part < MIN_PUBLIC_CELL || total - part < MIN_PUBLIC_CELL) return null;
-  return Math.round((part / total) * 10) / 10;
-}
-
-const roundPublicCount = (count: number) => Math.round(count / MIN_PUBLIC_CELL) * MIN_PUBLIC_CELL;
-
-function toPublicUnit(code: string, name: string, members: readonly PropertyRecord[], geometry: Geometry | null,
-  levels: ReadonlyMap<string, RiskLevel>, propertyCount: number): PublicUnit {
+function cellFigures(members: readonly PropertyRecord[], levels: ReadonlyMap<string, RiskLevel>): CellFigures {
   const exact = levelDistribution(members, levels);
-  const scored = RISK_LEVELS.reduce((sum, l) => sum + exact[l], 0);
+  const rounded = emptyLevelCounts();
+  for (const l of RISK_LEVELS) rounded[l] = roundToBase(exact[l]);
+  return { propertyCount: roundToBase(members.length), rounded, exact };
+}
+
+const sumLevels = (counts: LevelCounts) => RISK_LEVELS.reduce((sum, l) => sum + counts[l], 0);
+
+/**
+ * A part is published only if it and its complement are ≥ k both in the exact and in the rounded unit totals.
+ * The published value is always the rounded (cell-additive) one.
+ */
+function publishable(exactPart: number, exactTotal: number, roundedPart: number, roundedTotal: number): boolean {
+  return exactPart >= MIN_PUBLIC_CELL && exactTotal - exactPart >= MIN_PUBLIC_CELL
+    && roundedPart >= MIN_PUBLIC_CELL && roundedTotal - roundedPart >= MIN_PUBLIC_CELL;
+}
+
+/** Unit figures are sums of cell figures, so any difference between units equals a sum of rounded cells (H-1). */
+function toPublicUnit(code: string, name: string, cells: readonly CellFigures[], geometry: Geometry | null): PublicUnit {
+  const exact = emptyLevelCounts();
+  const rounded = emptyLevelCounts();
+  let propertyCount = 0;
+  for (const c of cells) {
+    propertyCount += c.propertyCount;
+    for (const l of RISK_LEVELS) {
+      exact[l] += c.exact[l];
+      rounded[l] += c.rounded[l];
+    }
+  }
+  const exactScored = sumLevels(exact);
+  const roundedScored = sumLevels(rounded);
   const masked: MaskedLevelCounts = { low: null, medium: null, high: null, critical: null };
-  for (const l of RISK_LEVELS) masked[l] = maskCount(exact[l], scored);
+  for (const l of RISK_LEVELS) {
+    if (publishable(exact[l], exactScored, rounded[l], roundedScored)) masked[l] = rounded[l];
+  }
+  const roundedHigh = rounded.high + rounded.critical;
+  const share = publishable(exact.high + exact.critical, exactScored, roundedHigh, roundedScored)
+    ? Math.round((roundedHigh / roundedScored) * 10) / 10
+    : null;
   return {
     code,
     name,
-    level: medianLevel(exact) ?? "low",
+    level: medianLevel(roundedScored > 0 ? rounded : exact) ?? "low",
     propertyCount,
     geometry,
     propertiesByLevel: masked,
-    highCriticalShare: maskedShare(exact.high + exact.critical, scored),
+    highCriticalShare: share,
   };
 }
 
 interface UnitAcc {
-  propertyCount: number;
-  members: PropertyRecord[];
+  cells: CellFigures[];
   names: Set<string>;
   zoneCodes: Set<string>;
 }
@@ -105,9 +136,8 @@ export function publicUnits(
     }
     const first = members[0];
     const code = territorialLevel === "zone" ? zoneCodeOf(first) : neighborhoodCode(first.neighborhood);
-    const acc = units.get(code) ?? { propertyCount: 0, members: [], names: new Set<string>(), zoneCodes: new Set<string>() };
-    acc.propertyCount += roundPublicCount(members.length);
-    acc.members.push(...members);
+    const acc = units.get(code) ?? { cells: [], names: new Set<string>(), zoneCodes: new Set<string>() };
+    acc.cells.push(cellFigures(members, levels));
     acc.zoneCodes.add(zoneCodeOf(first));
     for (const m of members) if (m.neighborhood) acc.names.add(m.neighborhood);
     units.set(code, acc);
@@ -117,16 +147,16 @@ export function publicUnits(
     if (territorialLevel === "zone") {
       const zone = zones.get(code);
       const name = zone?.name ?? (code === NO_ZONE_CODE ? NO_ZONE_NAME : code);
-      return toPublicUnit(code, name, acc.members, mergePolygons(zone?.geometries ?? []), levels, acc.propertyCount);
+      return toPublicUnit(code, name, acc.cells, mergePolygons(zone?.geometries ?? []));
     }
     const name = code === NO_NEIGHBORHOOD_CODE ? NO_NEIGHBORHOOD_NAME : [...acc.names].sort((a, b) => a.localeCompare(b, "es"))[0];
     // Only zones where the neighborhood has a published (≥ k) cell; each zone once (no duplicated polygons).
     const geometries = [...acc.zoneCodes].sort().flatMap((z) => zones.get(z)?.geometries ?? []);
-    return toPublicUnit(code, name, acc.members, mergePolygons(geometries), levels, acc.propertyCount);
+    return toPublicUnit(code, name, acc.cells, mergePolygons(geometries));
   });
 
   if (suppressed.length >= MIN_PUBLIC_CELL) {
-    out.push(toPublicUnit(GROUPED_UNIT_CODE, GROUPED_UNIT_NAME, suppressed, null, levels, roundPublicCount(suppressed.length)));
+    out.push(toPublicUnit(GROUPED_UNIT_CODE, GROUPED_UNIT_NAME, [cellFigures(suppressed, levels)], null));
   }
   return out;
 }
