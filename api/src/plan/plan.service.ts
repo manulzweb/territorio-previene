@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseCostReferences } from "./costs.js";
 import { buildPlan, zoneIdsOf } from "./plan.engine.js";
-import { RISK_PORT, RiskUnavailableError, type RiskPort } from "./risk.port.js";
+import { RISK_PORT, RiskProfileMismatchError, RiskUnavailableError, type RiskPort } from "./risk.port.js";
 import { checkConsistency } from "./simulation.js";
 import type {
   CostReference, PlanOptions, PlanResult, PlanSimulationResult, PlanZone, PlanZoneDetail, RiskEdition, RiskFactors, WorkQuantities,
@@ -49,6 +49,7 @@ export class PlanService {
       e = await this.risk.publishedEdition();
     } catch (err) {
       if (err instanceof RiskUnavailableError) throw new ServiceUnavailableException({ code: "RISK_UNAVAILABLE", message: err.message });
+      if (err instanceof RiskProfileMismatchError) throw new ConflictException({ code: "INCONSISTENT_RISK_PROFILE", message: err.message });
       throw err;
     }
     if (!e) throw new ConflictException({ code: "NO_PUBLISHED_EDITION", message: "No hay una edición de datos publicada." });

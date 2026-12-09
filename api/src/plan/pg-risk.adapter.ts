@@ -1,8 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
 import { PG_POOL } from "../db/db.module.js";
-import { OFICIAL_1_CUTS, OFICIAL_1_WEIGHTS } from "./config.js";
-import { type RiskPort, RiskUnavailableError } from "./risk.port.js";
+import { EXPECTED_RISK_REVISION, RISK_METHOD_ID } from "./config.js";
+import { type RiskPort, RiskProfileMismatchError, RiskUnavailableError } from "./risk.port.js";
 import type { PropertyRisk, RiskComponents, RiskEdition, RiskLevel, RiskProfile } from "./types.js";
 import { RISK_LEVELS } from "./types.js";
 
@@ -49,20 +49,48 @@ function componentsOf(propertyId: string, c: Record<string, unknown> | null): Ri
   return { hazard: r.hazard, physicalVulnerability: r.physicalVulnerability, socialVulnerability: r.socialVulnerability, exposure: r.exposure };
 }
 
-/** R_ref is not persisted: derived from uncapped rows (score < 100), where score = 100·R_raw/R_ref. */
-export function deriveRRef(rows: Array<{ score: number; components: RiskComponents }>, w1: number, w2: number): number {
-  const candidates = rows
-    .filter((r) => r.score >= 10 && r.score < 100)
-    .map((r) => (100 * r.components.hazard * (w1 * r.components.physicalVulnerability + w2 * r.components.socialVulnerability) * r.components.exposure) / r.score)
-    .sort((a, b) => a - b);
-  if (candidates.length === 0) throw new RiskUnavailableError("No hay inmuebles suficientes para derivar R_ref del perfil de riesgo.");
-  return candidates[Math.floor(candidates.length / 2)];
+export interface CalibrationRow {
+  revision: string;
+  r_ref: number | string;
+  profile: Record<string, unknown> | null;
+}
+
+/**
+ * Builds the plan's RiskProfile from the Risk Engine's stored calibration (`risk_calibration`, 002_risk.sql).
+ * `profile` = `{w1, w2, rRef, cortes: {medio, alto, critico}}` (engine snapshot; English `cuts` also accepted).
+ * The table's `r_ref` column wins over `profile.rRef`. Nothing falls back to hard-coded values.
+ */
+export function profileFromCalibration(row: CalibrationRow, methodId: string, expectedRevision: string): RiskProfile {
+  if (row.revision !== expectedRevision) {
+    throw new RiskProfileMismatchError(`La calibración guardada es de la revisión ${row.revision}; el plan espera ${expectedRevision}.`);
+  }
+  const p = row.profile ?? {};
+  const rawCuts = (p.cuts ?? p.cortes) as Record<string, unknown> | undefined;
+  const values = {
+    w1: num(p.w1),
+    w2: num(p.w2),
+    rRef: num(row.r_ref),
+    medium: num(rawCuts?.medium ?? rawCuts?.medio),
+    high: num(rawCuts?.high ?? rawCuts?.alto),
+    critical: num(rawCuts?.critical ?? rawCuts?.critico),
+  };
+  const missing = Object.entries(values).filter(([, v]) => v === null).map(([k]) => k);
+  if (missing.length > 0 || values.rRef === 0) {
+    throw new RiskUnavailableError(`Calibración de riesgo incompleta (${missing.length > 0 ? missing.join(", ") : "rRef = 0"}).`);
+  }
+  return {
+    methodId,
+    w1: values.w1 as number,
+    w2: values.w2 as number,
+    rRef: values.rRef as number,
+    cuts: { medium: values.medium as number, high: values.high as number, critical: values.critical as number },
+  };
 }
 
 /**
  * Postgres adapter: reads `risk_result` (codex-risk) joined with `property` and `household` (claude-backend).
- * Profile weights and cuts come from OFICIAL-1 (docs/sdd/09) until the Risk Engine exposes its own
- * (open request in BOARD.md); `checkConsistency` detects any drift.
+ * Profile (weights, R_ref, cuts) comes from the edition's stored calibration (`risk_calibration`), so the
+ * plan recomputes on the same scale as the engine; `checkConsistency` still guards against drift.
  */
 @Injectable()
 export class PgRiskAdapter implements RiskPort {
@@ -74,10 +102,16 @@ export class PgRiskAdapter implements RiskPort {
     );
     const ingestionId = published.rows[0]?.id;
     if (!ingestionId) return null;
-    const methodId = process.env.RISK_METHOD_ID ?? "OFICIAL-1";
+    const methodId = RISK_METHOD_ID;
 
     let rows: Row[];
+    let calibration: CalibrationRow | undefined;
     try {
+      calibration = (await this.pool.query<CalibrationRow>(
+        `SELECT revision, r_ref, profile FROM risk_calibration
+          WHERE ingestion_id = $1 AND method_id = $2 AND deleted_at IS NULL`,
+        [ingestionId, methodId],
+      )).rows[0];
       rows = (await this.pool.query<Row>(
         `SELECT r.property_id, r.score, r.level, r.components, r.flags,
                 p.zone_id, p.hazard_type, p.people_count, p.is_imputed, p.new_construction_unvisited, p.data
@@ -88,10 +122,14 @@ export class PgRiskAdapter implements RiskPort {
       )).rows;
     } catch (e) {
       if ((e as { code?: string }).code === "42P01") {
-        throw new RiskUnavailableError("La tabla risk_result no existe: el Risk Engine aún no está desplegado.");
+        throw new RiskUnavailableError("Las tablas del Risk Engine (risk_calibration, risk_result) no existen todavía.");
       }
       throw e;
     }
+    if (!calibration) {
+      throw new RiskUnavailableError(`La edición ${ingestionId} no tiene calibración de riesgo para ${methodId}.`);
+    }
+    const profile = profileFromCalibration(calibration, methodId, EXPECTED_RISK_REVISION);
     if (rows.length === 0) {
       throw new RiskUnavailableError(`La edición ${ingestionId} no tiene riesgo calculado para ${methodId}.`);
     }
@@ -144,8 +182,6 @@ export class PgRiskAdapter implements RiskPort {
       };
     });
 
-    const { w1, w2 } = OFICIAL_1_WEIGHTS;
-    const profile: RiskProfile = { methodId, w1, w2, rRef: deriveRRef(properties, w1, w2), cuts: { ...OFICIAL_1_CUTS } };
     return { ingestionId, profile, properties, zoneNames };
   }
 }

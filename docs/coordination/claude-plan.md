@@ -47,3 +47,10 @@ Contra `NAMING.md` y `openapi.yaml` v1.0.0. Worktree `.worktrees/plan-english` (
 - Pruebas: `tsc` sin errores y 41/41 en `vitest` (módulo plan aislado).
 - **Rompe imports de codex-api-bonus** hasta que migre: `src/alertas/indicadores.controller.ts` (`ResultadoPlan`, `VulnerablesCriticos` de `plan/tipos.js`, `plan.plan()`) y `src/familia/familia.service.ts` (`Nivel`). Equivalentes: `PlanResult`, `VulnerablePeople`, `RiskLevel` de `plan/types.js`. Para `/indicators` conviene usar `PlanResult.levelCountsBefore` (cuenta todos los inmuebles; `details` solo trae los que tienen medida).
 - `develop` queda con la versión en español hasta el merge.
+
+## 2026-12-09 · Calibración guardada del Risk Engine (`feature/plan-english`)
+- `pg-risk.adapter.ts` ya no deriva R_ref ni usa pesos/cortes del doc 09: lee `SELECT revision, r_ref, profile FROM risk_calibration WHERE ingestion_id=$1 AND method_id=$2 AND deleted_at IS NULL` (`002_risk.sql` de `feature/risk-engine-v1.1`). Pesos `w1, w2` y cortes `cortes{medio,alto,critico}` (o `cuts`) del `profile`; R_ref de la columna `r_ref`.
+- Sin fila de calibración o snapshot incompleto → 503 `RISK_UNAVAILABLE`. `revision` distinta de `RISK_PROFILE_REVISION` (por defecto `1.1.0-sdd09`) → 409 `INCONSISTENT_RISK_PROFILE`. `checkConsistency` se mantiene como salvaguarda.
+- Eliminados `deriveRRef` y las constantes `OFICIAL_1_*`. Variables de entorno: `RISK_METHOD_ID` (def. `OFICIAL-1`), `RISK_PROFILE_REVISION`.
+- Pruebas: 52/52 (`tsc` sin errores).
+- Dependencia: el adaptador lee tablas en inglés (`ingestion`, `property`, `household`, `zone_feature`); hoy `001_*.sql` y el motor aún usan `ingesta/inmueble/hogar` hasta la migración de claude-backend.

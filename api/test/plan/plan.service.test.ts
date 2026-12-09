@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PlanService } from "../../src/plan/plan.service.js";
-import { RiskUnavailableError, type RiskPort } from "../../src/plan/risk.port.js";
+import { RiskProfileMismatchError, RiskUnavailableError, type RiskPort } from "../../src/plan/risk.port.js";
 import type { RiskEdition } from "../../src/plan/types.js";
 import { CRITICAL, HIGH, edition, property } from "./fixtures.js";
 
@@ -20,6 +20,12 @@ describe("PlanService", () => {
     const err = await service(port).plan().catch((e: unknown) => e);
     expect(err).toMatchObject({ status: 503 });
     expect(body(err)).toMatchObject({ code: "RISK_UNAVAILABLE" });
+  });
+  it("returns 409 INCONSISTENT_RISK_PROFILE when the stored calibration has another revision", async () => {
+    const port: RiskPort = { publishedEdition: async () => { throw new RiskProfileMismatchError("other revision"); } };
+    const err = await service(port).plan().catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 409 });
+    expect(body(err)).toMatchObject({ code: "INCONSISTENT_RISK_PROFILE" });
   });
   it("returns 409 INCONSISTENT_RISK_PROFILE when the profile does not reproduce stored scores", async () => {
     const bad = edition([{ ...property("A", "ZA", CRITICAL), score: 10 }]);

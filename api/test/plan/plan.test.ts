@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PLAN_1_CONFIG } from "../../src/plan/config.js";
 import { costZone, parseCostReferences, sumCosts } from "../../src/plan/costs.js";
-import { deriveRRef } from "../../src/plan/pg-risk.adapter.js";
+import { profileFromCalibration } from "../../src/plan/pg-risk.adapter.js";
+import { RiskProfileMismatchError, RiskUnavailableError } from "../../src/plan/risk.port.js";
 import { buildPlan, priorityIndex } from "../../src/plan/plan.engine.js";
 import { assignZoneMeasures } from "../../src/plan/rules.js";
 import { applyEffects, checkConsistency, levelOf, scoreOf } from "../../src/plan/simulation.js";
@@ -33,9 +34,25 @@ describe("formula and levels (same as OFICIAL-1)", () => {
     expect(checkConsistency(edition([p]))).toEqual([]);
     expect(checkConsistency(edition([{ ...p, score: 50 }]))).toHaveLength(1);
   });
-  it("deriveRRef recovers R_ref ignoring capped rows", () => {
-    const rows = [property("a", "Z", CRITICAL), property("b", "Z", MEDIUM), property("c", "Z", { hazard: 1, physicalVulnerability: 1, socialVulnerability: 1, exposure: 1 })];
-    expect(deriveRRef(rows, 0.6, 0.4)).toBeCloseTo(1, 10);
+});
+
+describe("profile from the Risk Engine's stored calibration (risk_calibration)", () => {
+  const engineSnapshot = { methodId: "OFICIAL-1", revision: "1.1.0-sdd09", w1: 0.6, w2: 0.4, rRef: 0.11, eRef: 11, maxEventosZona: 15, cortes: { medio: 20, alto: 40, critico: 60 } };
+  const row = { revision: "1.1.0-sdd09", r_ref: 0.4974842222222219, profile: engineSnapshot };
+
+  it("reads weights and cuts from the snapshot and R_ref from the r_ref column", () => {
+    expect(profileFromCalibration(row, "OFICIAL-1", "1.1.0-sdd09")).toEqual({
+      methodId: "OFICIAL-1", w1: 0.6, w2: 0.4, rRef: 0.4974842222222219, cuts: { medium: 20, high: 40, critical: 60 },
+    });
+  });
+  it("also accepts English cuts and numeric strings from pg", () => {
+    const p = profileFromCalibration({ revision: "r", r_ref: "0.5", profile: { w1: "0.7", w2: 0.3, cuts: { medium: 25, high: 45, critical: 65 } } }, "M", "r");
+    expect(p).toMatchObject({ w1: 0.7, w2: 0.3, rRef: 0.5, cuts: { medium: 25, high: 45, critical: 65 } });
+  });
+  it("rejects another revision (409 upstream) and incomplete snapshots (503 upstream); no fallback values", () => {
+    expect(() => profileFromCalibration({ ...row, revision: "1.0.0-draft" }, "OFICIAL-1", "1.1.0-sdd09")).toThrow(RiskProfileMismatchError);
+    expect(() => profileFromCalibration({ ...row, profile: { w1: 0.6, w2: 0.4 } }, "OFICIAL-1", "1.1.0-sdd09")).toThrow(RiskUnavailableError);
+    expect(() => profileFromCalibration({ ...row, r_ref: 0 }, "OFICIAL-1", "1.1.0-sdd09")).toThrow(RiskUnavailableError);
   });
 });
 

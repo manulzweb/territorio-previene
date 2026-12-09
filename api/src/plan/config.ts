@@ -19,9 +19,12 @@ export const PLAN_1_CONFIG: PlanConfig = {
   sensitivity: 0.2,
 };
 
-/** OFICIAL-1 initial profile (docs/sdd/09). Only used while the Risk Engine does not expose its own. */
-export const OFICIAL_1_WEIGHTS = { w1: 0.6, w2: 0.4 } as const;
-export const OFICIAL_1_CUTS = { medium: 20, high: 40, critical: 60 } as const;
+/**
+ * Risk method and profile revision the plan was built against. The weights, R_ref and cuts themselves are
+ * read from the Risk Engine's stored calibration (`risk_calibration`), never from here.
+ */
+export const RISK_METHOD_ID = process.env.RISK_METHOD_ID ?? "OFICIAL-1";
+export const EXPECTED_RISK_REVISION = process.env.RISK_PROFILE_REVISION ?? "1.1.0-sdd09";
 
 /**
  * Source categorical values (Spanish, kept as-is in the data; NAMING.md §8.5) mapped to internal keys.
