@@ -14,10 +14,11 @@ import { NotificacionesController } from "./notificaciones/notificaciones.contro
 import { NotificacionesService } from "./notificaciones/notificaciones.service.js";
 import { FamiliaController } from "./familia/familia.controller.js";
 import { FamiliaService } from "./familia/familia.service.js";
+import { TerritoryModule } from "./territory/territory.module.js";
 import { RiskModule } from "./risk/risk.module.js";
 
 @Module({
-  imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule],
+  imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule],
   controllers: [HealthController, MeController, IngestionsController, AlertasController, IndicadoresController,
     NotificacionesController, FamiliaController],
   providers: [IngestionsService, PipelineRunner, NotificacionesService, FamiliaService],
