@@ -438,3 +438,16 @@ Rutas de la SPA (URLs que ve la persona usuaria) pueden seguir en español; los 
 4. El estado inicial de una ingesta es `in_review` (lo que hace el backend); `draft` se conserva en el enum.
 5. Rutas nuevas en el contrato que ya existían en código: `/health`, `/ingestions/{id}/restore`, `/plan/summary`, `/plan.csv`, `/plan/{zoneId}`.
 6. `PUT /campo/{usuarioId}/zona` pasa a `PUT /users/{userId}/zone`.
+
+## 12. Nombres internos de `api/src/plan/` (claude-plan, 2026-12-09)
+| Antes (código) | v1.0.0 |
+|---|---|
+| `InmuebleRiesgo` / `EdicionRiesgo` / `PerfilRiesgo` (cortes `{medio,alto,critico}`) | `PropertyRisk` / `RiskEdition` / `RiskProfile` (`cuts {medium,high,critical}`) |
+| `ConfigPlan` / `CONFIG_PLAN_1` | `PlanConfig` / `PLAN_1_CONFIG` |
+| `AsignacionInmueble` / `Efecto` | `MeasureAssignment` / `Effect` |
+| `ResultadoSimulacionInmueble` | `PropertySimulation` |
+| `CostoReferencia` / `CantidadesObra` / `OpcionesPlan` | `CostReference` / `WorkQuantities` / `PlanOptions` |
+| `RiesgoPort` / `RIESGO_PORT` / `RiesgoNoDisponibleError` / `edicionVigente()` | `RiskPort` / `RISK_PORT` / `RiskUnavailableError` / `publishedEdition()` |
+| `construirPlan` / `asignarMedidasZona` / `motivoNoMitigable` / `verificarConsistencia` / `derivarRRef` | `buildPlan` / `assignZoneMeasures` / `nonMitigableReason` / `checkConsistency` / `deriveRRef` |
+| `PgRiesgoAdapter` | `PgRiskAdapter` |
+| env `COSTOS_REFERENCIA_CSV` | `COST_REFERENCES_CSV` |

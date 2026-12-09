@@ -25,7 +25,7 @@ export class AlertasController {
           AND z.id_zona IS NOT NULL AND z.feature #>> '{properties,elemento}' = 'zona'
           AND jsonb_typeof(z.feature #> '{properties,umbral_lluvia_mm_h}') = 'number'`),
     ]);
-    const opciones = { columns: true, bom: true, skip_empty_lines: true };
+    const opciones = { columns: true as const, bom: true, skip_empty_lines: true };
     const mediciones = parse<Omit<Medicion, "lluvia_mm"> & { lluvia_mm: string }>(lluvia, opciones)
       .map((fila) => ({ ...fila, lluvia_mm: Number(fila.lluvia_mm) }));
     return resumirLluvia(zonas, parse<Estacion>(estaciones, opciones), mediciones);
