@@ -1,0 +1,14 @@
+# Pinned runtime dependencies of the data quality pipeline (audit M-09).
+# Resolved for CPython 3.11 (node:22-slim / Debian bookworm). Regenerate when pyproject.toml changes and
+# check with: pip-audit -r api/pipeline/requirements.lock
+certifi==2026.11.20
+geopandas==1.2.1
+numpy==2.2.6
+packaging==26.4
+pandas==2.3.2
+pyogrio==0.13.0
+pyproj==3.7.1
+python-dateutil==4.0.0
+pytz==2026.6
+shapely==2.1.2
+tzdata==2026.6

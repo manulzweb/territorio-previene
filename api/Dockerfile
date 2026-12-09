@@ -13,7 +13,8 @@ ENV NODE_ENV=production
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv python3-pip \
     && rm -rf /var/lib/apt/lists/*
 # Pipeline de limpieza (Python): D-026 / D-028
-RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir "pandas>=2" "geopandas>=0.14" "shapely>=2"
+COPY api/pipeline/requirements.lock /opt/pipeline/requirements.lock
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --only-binary=:all: -r /opt/pipeline/requirements.lock
 COPY api/pipeline/src /opt/pipeline/src
 ENV PIPELINE_PYTHON=/opt/venv/bin/python PIPELINE_SRC=/opt/pipeline/src
 WORKDIR /app
@@ -22,5 +23,7 @@ RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY api/sql ./sql
 COPY api/data ./data
+# Runs as the unprivileged `node` user (audit M-08); the pipeline only writes to the OS temp dir.
+USER node
 EXPOSE 3000
 CMD ["node", "dist/src/main.js"]

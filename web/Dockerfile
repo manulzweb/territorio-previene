@@ -8,7 +8,9 @@ COPY docs/contracts /repo/docs/contracts
 COPY web/ ./
 RUN pnpm build
 
-FROM nginx:1.27-alpine
+# Runs as a non-root user and listens on 8080 (audit M-08).
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY web/proxy-headers.inc /etc/nginx/conf.d/proxy-headers.inc
 COPY --from=build /repo/web/dist /usr/share/nginx/html
-EXPOSE 80
+EXPOSE 8080
