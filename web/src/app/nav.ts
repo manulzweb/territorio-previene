@@ -9,7 +9,7 @@ export interface NavItem {
 
 /** Navigation per role (D-029). The backend enforces the same matrix (`x-roles`). */
 export const NAV: NavItem[] = [
-  { to: '/admin', label: 'Datos y calidad', hint: 'Cargar, validar y publicar ediciones', roles: ['admin'] },
+  { to: '/admin', label: 'Datos y calidad', hint: 'Calidad y edición vigente', roles: ['admin'] },
   {
     to: '/planner/territory',
     label: 'Territorio',
@@ -33,6 +33,19 @@ export const NAV: NavItem[] = [
   { to: '/field', label: 'Visitas', hint: 'Inmuebles por visitar', roles: ['field'] },
   { to: '/field/map', label: 'Mapa de campo', hint: 'Riesgo por inmueble', roles: ['field'] },
   { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', roles: ['family'] },
+  { to: '/admin/messages', label: 'Mensajes', hint: 'Cola de correo, SMS y WhatsApp', roles: ['admin'] },
+  {
+    to: '/admin/sessions',
+    label: 'Sesiones activas',
+    hint: 'Dispositivos de todos los usuarios',
+    roles: ['admin'],
+  },
+  {
+    to: '/account/sessions',
+    label: 'Mis sesiones',
+    hint: 'Dispositivos con su cuenta',
+    roles: ['admin', 'planner', 'field', 'family'],
+  },
   {
     to: '/public',
     label: 'Consulta pública',

@@ -10,7 +10,7 @@ import { navFor } from './nav';
 
 function Brand() {
   return (
-    <Link to="/" className="flex items-center gap-2.5" aria-label="PrevIA, inicio">
+    <Link to="/" className="flex items-center gap-2.5">
       <span className="relative grid size-7 place-items-center rounded-md border border-accent-500/50 bg-accent-500/10">
         <span className="size-2 rotate-45 border border-accent-300" />
       </span>

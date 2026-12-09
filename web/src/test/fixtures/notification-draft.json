@@ -1,14 +1,1 @@
-{
-  "id": "d2778174-9c1f-4dd5-ac38-029ecce0b074",
-  "zoneId": "ZD-01",
-  "zoneName": "Ladera Alto Bonito",
-  "channel": "sms",
-  "type": "zone_alert",
-  "message": "PRUEBA · SIMULADO. Alerta preventiva para Ladera Alto Bonito. Sigue las indicaciones oficiales de prevención.",
-  "status": "draft",
-  "householdsTotal": 94,
-  "householdsEligible": 10,
-  "createdAt": "2026-12-09T21:58:59.564Z",
-  "approvedAt": null,
-  "provenance": "notification_simulation"
-}
+{"id": "d2778174-9c1f-4dd5-ac38-029ecce0b074", "zoneId": "ZD-01", "zoneName": "Ladera Alto Bonito", "channel": "sms", "type": "zone_alert", "message": "PRUEBA · SIMULADO. Alerta preventiva para Ladera Alto Bonito. Sigue las indicaciones oficiales de prevención.", "status": "draft", "householdsTotal": 94, "householdsEligible": 10, "createdAt": "2026-12-09T21:58:59.564Z", "approvedAt": null, "provenance": "notification_simulation"}

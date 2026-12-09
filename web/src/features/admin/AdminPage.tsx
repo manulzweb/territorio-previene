@@ -104,7 +104,15 @@ export default function AdminPage() {
       <PageHeader
         eyebrow="Administración"
         title="Calidad de datos y publicación"
-        description="Cargue los archivos del reto, revise el reporte del Data Quality Pipeline y publique la edición para que el motor calcule el riesgo."
+        description="Estado de la edición vigente y reporte del Data Quality Pipeline. La carga, validación y publicación de ediciones están en «Carga de datos»."
+        actions={
+          <a
+            href={INGESTIONS_PATH}
+            className="inline-flex h-10 items-center rounded-lg bg-accent-400 px-4 text-sm font-medium text-ink-950 hover:bg-accent-300"
+          >
+            Carga de datos →
+          </a>
+        }
       />
       <QueryBoundary query={kpis}>
         {(k) => {

@@ -4,7 +4,7 @@ Actualizado: 2026-12-09. Leyenda: `[x]` hecho y verificado · `[~]` en curso o h
 **Regla (BOARD.md):** cada agente marca su casilla al terminar, con enlace a lo creado o a la prueba que lo demuestra. «Verificado» = probado ejecutándolo, no solo escrito.
 
 ## 1. Entregables oficiales del reto
-- [~] **1 Prototipo funcional** · claude-backend / frontend · API corre (`api/`); falta frontend y empaquetado probado en Docker · [`api/README.md`](../../api/README.md)
+- [~] **1 Prototipo funcional** · claude-backend / frontend · API y frontend (Tailwind, datos reales, 5 roles) verificados juntos sin Docker; falta empaquetado probado en Docker · [`api/README.md`](../../api/README.md)
 - [~] **2 Modelo de riesgo + `resultados_riesgo.csv`** · codex-risk · modelo especificado en [`09-risk-engine.md`](09-risk-engine.md); falta implementarlo y generar el CSV (T04/T05)
 - [ ] **3 Plan de prevención por zona con meta (inmuebles y personas)** · por asignar · reglas en [`10-intervention-optimizer.md`](10-intervention-optimizer.md) (T06/T07)
 - [~] **4 Documento de integración (≤ 3 págs.)** · claude-backend · borrador en [`25-documento-integracion.md`](25-documento-integracion.md); falta exportar y revisar (T14)
@@ -12,10 +12,10 @@ Actualizado: 2026-12-09. Leyenda: `[x]` hecho y verificado · `[~]` en curso o h
 
 ## 2. Alcance obligatorio (RF-01 a RF-08)
 - [x] RF-01 Cargar y limpiar el sample · verificado: 915→910 (5 duplicados, 3 coordenadas, 6 barrios, 37 vacíos, 41 construcciones 2026) · [`api/pipeline/`](../../api/pipeline/), [`api/src/ingestas/`](../../api/src/ingestas/)
-- [ ] RF-02 Mapa con zonas, cauces e inmuebles por nivel (T09) · frontend
+- [x] RF-02 Mapa con zonas, cauces e inmuebles por nivel (T09) · frontend · verificado con la API real y E2E · [`web/src/features/territory/`](../../web/src/features/territory/)
 - [ ] RF-03 Puntaje 0–100 y nivel explicable (T04) · codex-risk
-- [ ] RF-04 Lista priorizada con filtros (T10, T08)
-- [ ] RF-05 Explicación por inmueble (T04, T10)
+- [x] RF-04 Lista priorizada con filtros (T10, T08) · frontend verificado: 910 → 66 críticos con filtro · [`PriorityList.tsx`](../../web/src/features/territory/PriorityList.tsx)
+- [x] RF-05 Explicación por inmueble (T04, T10) · ficha con componentes, aportes y variables · [`PropertyPanel.tsx`](../../web/src/features/territory/PropertyPanel.tsx)
 - [ ] RF-06 Plan por zona: medida, orden, regla, cobertura (T06/T07)
 - [ ] RF-07 Indicadores y meta de reducción (T06/T11)
 - [~] RF-08 Privacidad y roles · RBAC con 5 roles verificado; falta vista pública agregada · [`api/src/auth/roles.ts`](../../api/src/auth/roles.ts)
@@ -33,11 +33,11 @@ Actualizado: 2026-12-09. Leyenda: `[x]` hecho y verificado · `[~]` en curso o h
 - [ ] T06b Simulación what-if por inmueble · codex-risk
 - [ ] T07 Plan por zona exportable · por asignar
 - [ ] T08 API de lectura (inmuebles, riesgo, zonas, plan, indicadores) · codex-risk (inmuebles/riesgo) + por asignar (plan)
-- [ ] T09 Mapa interactivo · frontend
-- [ ] T10 Lista priorizada, filtros y ficha con simulador · frontend
-- [ ] T11 Panel de plan, simulación e indicadores · frontend
-- [~] T12 Vista del Data Quality Pipeline en la UI · frontend · el reporte ya lo entrega la API (`GET /api/ingestas/:id`)
-- [~] T12b Validación de edición + dashboard del admin · API hecha; falta la vista · frontend
+- [x] T09 Mapa interactivo · frontend · MapLibre + deck.gl con datos reales · E2E `web/e2e/flows.spec.ts`
+- [x] T10 Lista priorizada, filtros y ficha con simulador · frontend · what-if real (`POST /properties/{id}/simulation`)
+- [x] T11 Panel de plan, simulación e indicadores · frontend · `POST /simulations` real: 66 → 4 críticos · [`web/src/features/plan/`](../../web/src/features/plan/)
+- [x] T12 Vista del Data Quality Pipeline en la UI · frontend · [`AdminPage.tsx`](../../web/src/features/admin/AdminPage.tsx)
+- [~] T12b Validación de edición + dashboard del admin · dashboard y reporte de calidad hechos en `web/src/features/admin/`; el flujo de carga y publicación está en el PR #4 (`/admin/ingestions`) · frontend
 - [ ] T13 QA E2E y guion del pitch
 - [~] T14 Documento de integración, viabilidad y README de ejecución · borradores en `25` y `26`
 ### P1
