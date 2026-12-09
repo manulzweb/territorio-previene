@@ -1,57 +1,59 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "@thallesp/nestjs-better-auth";
-import { PlanService, sinDetalle, type SolicitudSimulacion } from "./plan.service.js";
-import type { PlanZona, ResultadoPlan } from "./tipos.js";
+import { csvCell } from "./csv.js";
+import { MEASURE_LABEL } from "./plan.engine.js";
+import { PlanService, withoutDetails, type PlanSimulationRequest } from "./plan.service.js";
+import type { PlanSimulationResult, PlanSummary, PlanZone, PlanZoneDetail } from "./types.js";
 
-function celda(v: string | number): string {
-  const t = String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-}
+/**
+ * Deliverable 3 header (data file required by the challenge, kept in Spanish like results.csv; NAMING.md §8.6).
+ */
+export const PLAN_CSV_HEADER = [
+  "prioridad", "id_zona", "medida_principal", "inmuebles", "personas", "indice_prioridad",
+  "criticos_antes", "criticos_despues", "criticos_que_bajan", "personas_que_bajan", "regla",
+];
 
-/** Plan por zona (T06). Lectura: admin, planificador, campo. TODO: `campo` solo su zona cuando exista la asignación. */
-@Roles(["admin", "planificador", "campo"])
+/** Plan by zone (T06). Read: admin, planner, field. TODO: `field` only sees its zone once assignment exists. */
+@Roles(["admin", "planner", "field"])
 @Controller("api")
 export class PlanController {
   constructor(private readonly svc: PlanService) {}
 
-  /** Plan por zona ordenado por prioridad (contrato `PlanZona` de openapi.yaml). */
+  /** listPlanZones: plan by zone ordered by priority, without per-property detail. */
   @Get("plan")
-  async plan(): Promise<PlanZona[]> {
-    return (await this.svc.plan()).zonas.map(sinDetalle);
+  async listPlanZones(): Promise<PlanZone[]> {
+    return (await this.svc.plan()).zones.map(withoutDetails);
   }
 
-  /** Meta global, supuestos y costo total del plan. */
-  @Get("plan/resumen")
-  async resumen(): Promise<Omit<ResultadoPlan, "zonas">> {
-    const { zonas: _zonas, ...resto } = await this.svc.plan();
-    return resto;
+  /** getPlanSummary: global target, sensitivity, assumptions and total cost. */
+  @Get("plan/summary")
+  async getPlanSummary(): Promise<PlanSummary> {
+    return (await this.svc.plan()).summary;
   }
 
-  /** Entregable 3: plan por zona exportable. */
+  /** downloadPlanCsv: deliverable 3, one row per zone. */
   @Get("plan.csv")
   @Header("Content-Type", "text/csv; charset=utf-8")
-  async csv(): Promise<string> {
-    const { zonas } = await this.svc.plan();
-    const cab = ["prioridad", "id_zona", "medida_principal", "inmuebles", "personas", "indice_prioridad", "criticos_antes", "criticos_despues", "inmuebles_que_bajan", "personas_que_bajan", "regla"];
-    const filas = zonas.map((z) => [
-      z.prioridad, z.id_zona, z.medida, z.inmuebles, z.personas, z.indicePrioridad.toFixed(2),
-      z.meta.criticosAntes, z.meta.criticosDespues, z.meta.inmueblesQueBajan, z.meta.personasQueBajan, z.regla,
-    ].map(celda).join(","));
-    return [cab.join(","), ...filas].join("\n") + "\n";
+  async downloadPlanCsv(): Promise<string> {
+    const { zones } = await this.svc.plan();
+    const rows = zones.map((z) => [
+      z.priority, z.zoneId, MEASURE_LABEL[z.measure], z.propertyCount, z.peopleCount, z.priorityIndex.toFixed(2),
+      z.target.criticalBefore, z.target.criticalAfter, z.target.criticalLowered, z.target.peopleLowered, z.rule,
+    ].map(csvCell).join(","));
+    return [PLAN_CSV_HEADER.join(","), ...rows].join("\n") + "\n";
   }
 
-  /** Detalle de una zona: cada inmueble con su medida, regla, orden y puntaje antes/después. */
-  @Get("plan/:idZona")
-  async zona(@Param("idZona") idZona: string) {
-    return (await this.svc.zona(idZona)).zona;
+  /** getPlanZone: zone plan with per-property detail (measure, rules, order, score before/after). */
+  @Get("plan/:zoneId")
+  async getPlanZone(@Param("zoneId") zoneId: string): Promise<PlanZoneDetail> {
+    return this.svc.zone(zoneId);
   }
 
-  /** Recalcula con medidas y supuestos editables (A×0.6, VF×0.5); no persiste. */
-  @Roles(["admin", "planificador"])
-  @Post("simulaciones")
+  /** simulatePlan: recompute with editable assumptions (hazard ×0.6, physical vulnerability ×0.5); not persisted. */
+  @Roles(["admin", "planner"])
+  @Post("simulations")
   @HttpCode(200)
-  async simular(@Body() body: SolicitudSimulacion) {
-    const r = await this.svc.simular(body ?? {});
-    return { ...r, etiqueta: "simulacion_hipotetica", zonas: r.zonas.map(sinDetalle) };
+  async simulatePlan(@Body() body: PlanSimulationRequest): Promise<PlanSimulationResult> {
+    return this.svc.simulate(body ?? {});
   }
 }
