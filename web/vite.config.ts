@@ -17,7 +17,8 @@ export default defineConfig(({ mode }) => {
     },
     preview: { proxy: { '/api': { target: apiTarget, changeOrigin: false } } },
     build: {
-      sourcemap: true,
+      // Maps are generated for error tracking but not referenced from the bundle (audit L-02).
+      sourcemap: 'hidden',
       target: 'es2022',
       rollupOptions: {
         output: {
@@ -38,6 +39,7 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.{ts,tsx}'],
       exclude: ['src/**/*.live.test.ts'],
       css: false,
+      env: { VITE_API_BASE_URL: 'http://localhost/api' },
     },
   };
 });

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Territorio Previene API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Single API contract (v1.0.0, English). Merges contract 0.4.0 (frontend branch) with the routes the
     backend already implements (ingestions/restore, plan summary/detail/CSV, rain alerts).
@@ -26,6 +26,7 @@ tags:
   - { name: users, description: "Users, roles, field zones, family invitations" }
   - { name: family, description: "Household view for the family role" }
   - { name: notifications, description: "Bonus P1" }
+  - { name: messages, description: "Outbound message queue (BullMQ), email/SMS templates and admin dashboard" }
   - { name: system, description: "Health and configuration" }
 
 security:
@@ -635,6 +636,39 @@ components:
         provenance: { $ref: '#/components/schemas/Provenance' }
 
     # ---------- Users, field, family ----------
+    # ---------- Sessions (Redis-backed, Better Auth) ----------
+    DeviceSession:
+      type: object
+      description: An active login (device). The session token is never returned.
+      required: [id, createdAt, updatedAt, expiresAt, ipAddress, userAgent]
+      properties:
+        id: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, description: Last activity (rolling refresh every 15 min) }
+        expiresAt: { type: string, format: date-time }
+        ipAddress: { type: string, nullable: true }
+        userAgent: { type: string, nullable: true }
+    MyDeviceSession:
+      allOf:
+        - $ref: '#/components/schemas/DeviceSession'
+        - type: object
+          required: [current]
+          properties:
+            current: { type: boolean, description: The session that made this request }
+    AdminDeviceSession:
+      allOf:
+        - $ref: '#/components/schemas/DeviceSession'
+        - type: object
+          required: [user]
+          properties:
+            user:
+              type: object
+              required: [id, email, name, role]
+              properties:
+                id: { type: string }
+                email: { type: string }
+                name: { type: string, nullable: true }
+                role: { type: string, nullable: true }
     User:
       type: object
       required: [id, email, role, active]
@@ -1048,6 +1082,60 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicAggregates' } } } } }
 
   # ---------- Users and field ----------
+  # ---------- Sessions ----------
+  /me/sessions:
+    get:
+      tags: [users]
+      operationId: listMySessions
+      summary: Active sessions (devices) of the current user
+      description: Any authenticated user. A revoked device stops working server-side at once; its 5-minute session cookie cache can still answer until it expires.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/MyDeviceSession' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/sessions/revoke-all:
+    post:
+      tags: [users]
+      operationId: revokeAllMySessions
+      summary: Log out of all devices, this one included (clears this browser's session cookies)
+      responses:
+        '204': { description: All sessions revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /admin/sessions:
+    get:
+      tags: [users]
+      operationId: listActiveSessions
+      x-roles: [admin]
+      summary: Active sessions of every user (at most 1000, most recent activity first)
+      parameters:
+        - { name: userId, in: query, schema: { type: string }, description: Only this user's sessions }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdminDeviceSession' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/sessions/{sessionId}/revoke:
+    post:
+      tags: [users]
+      operationId: revokeSession
+      x-roles: [admin]
+      summary: Revoke one session. Audited. An admin cannot revoke another admin's sessions (403, D-029).
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{userId}/sessions/revoke:
+    post:
+      tags: [users]
+      operationId: revokeUserSessions
+      x-roles: [admin]
+      summary: Log a user out of all devices. Audited. Not allowed on another admin (403, D-029).
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /users:
     get:
       tags: [users]
@@ -1179,3 +1267,108 @@ paths:
       responses:
         '202': { description: Queued (simulated), content: { application/json: { schema: { $ref: '#/components/schemas/Notification' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  # --- messages (feature/message-queue, appended) ---
+  /messages/dispatch:
+    post:
+      tags: [messages]
+      operationId: dispatchMessages
+      x-roles: [admin, planner]
+      summary: Queue one message per consenting household x channel of a zone (Ley 1581 checked twice, at queue and send time)
+      description: Give zoneId or the id of an approved notification. Critical properties get priority 1. Simulated providers only in APP_MODE=simulation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channels]
+              properties:
+                zoneId: { type: string, example: ZD-02 }
+                notificationId: { type: string, format: uuid }
+                channels: { type: array, minItems: 1, items: { type: string, enum: [email, sms, whatsapp] } }
+                minLevel: { type: string, enum: [low, medium, high, critical], description: Only properties at or above this level }
+      responses:
+        '202':
+          description: Dispatch stored and jobs queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  zoneId: { type: string }
+                  zoneName: { type: string }
+                  channels: { type: array, items: { type: string } }
+                  notificationId: { type: string, format: uuid, nullable: true }
+                  simulated: { type: boolean }
+                  householdsTotal: { type: integer }
+                  messagesQueued: { type: integer }
+                  skippedWithoutConsent: { type: integer }
+                  byLevel: { type: object, additionalProperties: { type: integer } }
+                  createdAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /messages/dashboard:
+    get:
+      tags: [messages]
+      operationId: getMessagesDashboard
+      x-roles: [admin, planner]
+      summary: Pending, sent and failed totals, counts by channel and level, live queue counters and recent dispatches
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /messages:
+    get:
+      tags: [messages]
+      operationId: listMessages
+      x-roles: [admin, planner]
+      summary: Outbox page (masked recipients only), ordered by priority
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [queued, sending, sent, sent_simulated, failed, cancelled] } }
+        - { name: channel, in: query, schema: { type: string, enum: [email, sms, whatsapp] } }
+        - { name: dispatchId, in: query, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: "{ items, total, limit, offset }", content: { application/json: { schema: { type: object } } } }
+  /messages/{messageId}:
+    get:
+      tags: [messages]
+      operationId: getMessage
+      x-roles: [admin, planner]
+      summary: One message with its rendered HTML (email)
+      parameters: [{ name: messageId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /messages/{messageId}/retry:
+    post:
+      tags: [messages]
+      operationId: retryMessage
+      x-roles: [admin]
+      summary: Queue a failed message again
+      parameters: [{ name: messageId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '202': { description: Queued again, content: { application/json: { schema: { type: object } } } }
+        '409': { description: Only failed messages can be retried }
+  /messages/templates:
+    get:
+      tags: [messages]
+      operationId: listMessageTemplates
+      x-roles: [admin, planner]
+      summary: Email, SMS and WhatsApp templates per risk level (subject, length, SMS segments)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object } } } }
+  /messages/templates/{channel}/{level}/preview:
+    get:
+      tags: [messages]
+      operationId: previewMessageTemplate
+      x-roles: [admin, planner]
+      summary: Render a template with sample data (html for email; text and GSM-7 segments for SMS)
+      parameters:
+        - { name: channel, in: path, required: true, schema: { type: string, enum: [email, sms, whatsapp] } }
+        - { name: level, in: path, required: true, schema: { type: string, enum: [low, medium, high, critical] } }
+        - { name: zoneName, in: query, schema: { type: string, maxLength: 60 } }
+      responses:
+        '200': { description: "{ version, channel, level, templateId, subject, text, html, segments }", content: { application/json: { schema: { type: object } } } }

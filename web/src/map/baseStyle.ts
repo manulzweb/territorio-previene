@@ -2,8 +2,9 @@ import type { StyleSpecification } from 'maplibre-gl';
 import { env } from '@/config/env';
 
 /**
- * Base map: configurable style URL; otherwise a dark raster basemap (CARTO, OSM data) that keeps
- * the risk colours as the only saturated hues on screen. Review tile usage terms for production.
+ * Base map: configurable style URL; otherwise OSM raster tiles rendered dark (brightness range inverted,
+ * desaturated) so the risk colours stay the only saturated hues. The nginx CSP only allows
+ * tile.openstreetmap.org; review the OSM tile usage policy for production.
  */
 export function resolveMapStyle(): string | StyleSpecification {
   if (env.VITE_MAP_STYLE_URL) return env.VITE_MAP_STYLE_URL;
@@ -12,10 +13,10 @@ export function resolveMapStyle(): string | StyleSpecification {
     sources: {
       base: {
         type: 'raster',
-        tiles: ['a', 'b', 'c'].map((s) => `https://${s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png`),
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
         tileSize: 256,
         maxzoom: 19,
-        attribution: env.VITE_MAP_ATTRIBUTION || '© OpenStreetMap contributors © CARTO',
+        attribution: env.VITE_MAP_ATTRIBUTION || '© OpenStreetMap contributors',
       },
     },
     layers: [
@@ -24,7 +25,14 @@ export function resolveMapStyle(): string | StyleSpecification {
         id: 'base',
         type: 'raster',
         source: 'base',
-        paint: { 'raster-opacity': 0.9, 'raster-saturation': -0.3 },
+        paint: {
+          // min > max inverts luminance: light OSM cartography becomes a dark basemap.
+          'raster-brightness-min': 0.92,
+          'raster-brightness-max': 0.06,
+          'raster-saturation': -0.85,
+          'raster-contrast': 0.1,
+          'raster-opacity': 0.95,
+        },
       },
     ],
   };

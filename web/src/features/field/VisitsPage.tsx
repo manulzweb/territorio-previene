@@ -11,7 +11,9 @@ import { EmptyState, ErrorState, LoadingState } from '@/ui/states';
 
 export default function VisitsPage() {
   const q = useQuery(queries.visits());
-  const forbidden = q.error instanceof ApiError && q.error.status === 403;
+  // 403 today; 409 FIELD_ZONE_NOT_ASSIGNED once field assignments land (feature/audit-reports-field).
+  const forbidden =
+    q.error instanceof ApiError && (q.error.status === 403 || q.error.code === 'FIELD_ZONE_NOT_ASSIGNED');
   return (
     <PageContainer>
       <PageHeader

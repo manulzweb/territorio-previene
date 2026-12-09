@@ -10,7 +10,7 @@ import { navFor } from './nav';
 
 function Brand() {
   return (
-    <Link to="/" className="flex items-center gap-2.5" aria-label="PrevIA, inicio">
+    <Link to="/" className="flex items-center gap-2.5">
       <span className="relative grid size-7 place-items-center rounded-md border border-accent-500/50 bg-accent-500/10">
         <span className="size-2 rotate-45 border border-accent-300" />
       </span>
@@ -101,7 +101,7 @@ export function Shell({ session, fullBleed }: { session: Session | null | undefi
                 <li key={n.to}>
                   <Link
                     to={n.to}
-                    activeOptions={{ exact: n.to === '/field' }}
+                    activeOptions={{ exact: n.to === '/field' || n.to === '/admin' }}
                     className="group flex flex-col rounded-lg border border-transparent px-3 py-2 whitespace-nowrap text-ink-300 transition-colors hover:bg-ink-850 hover:text-ink-100 data-[status=active]:border-ink-600 data-[status=active]:bg-ink-850 data-[status=active]:text-ink-100"
                   >
                     <span className="flex items-center gap-2 text-sm font-medium">

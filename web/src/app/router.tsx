@@ -159,6 +159,36 @@ const adminIngestions = createRoute({
   component: lazyRouteComponent(() => import('@/features/admin/ingestions/IngestionsPage')),
 });
 
+const adminSessions = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/sessions',
+  component: lazyRouteComponent(() => import('@/features/sessions/ActiveSessionsPage')),
+});
+
+const adminMessages = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/messages',
+  component: lazyRouteComponent(() => import('@/features/messages/MessagesPage')),
+});
+
+// Account (any signed-in role)
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account',
+  beforeLoad: async ({ context }) => ({
+    session: await requireRole(context.queryClient, ['admin', 'planner', 'field', 'family']),
+  }),
+  component: function Account() {
+    const { session } = accountRoute.useRouteContext();
+    return <Shell session={session} />;
+  },
+});
+const accountSessions = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/sessions',
+  component: lazyRouteComponent(() => import('@/features/sessions/MySessionsPage')),
+});
+
 // Field
 const fieldRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -211,7 +241,8 @@ const routeTree = rootRoute.addChildren([
     indicatorsRoute,
     communicationsRoute,
   ]),
-  adminRoute.addChildren([adminIndex, adminIngestions]),
+  adminRoute.addChildren([adminIndex, adminIngestions, adminSessions, adminMessages]),
+  accountRoute.addChildren([accountSessions]),
   fieldRoute.addChildren([fieldIndex, fieldMap]),
   familyRoute.addChildren([familyIndex]),
 ]);

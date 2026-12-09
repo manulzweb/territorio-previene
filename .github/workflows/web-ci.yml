@@ -40,7 +40,7 @@ jobs:
         run: pnpm build
       - name: Navegador para E2E
         run: pnpm exec playwright install --with-deps chromium
-      - name: E2E de flujos críticos (MSW con fixtures del sample)
+      - name: E2E de flujos críticos (respuestas grabadas del motor OFICIAL-1)
         run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -14,7 +14,6 @@ import {
 import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
 import { boundsOf } from '@/map/geo';
 import { HazardZoneLayer, propertyRiskLayer, scenarioLayer } from '@/map/layers';
-import { Legend } from '@/map/Legend';
 import { Button } from '@/ui/Button';
 import { cx } from '@/ui/cx';
 import { PageHeader } from '@/ui/PageHeader';
@@ -122,13 +121,10 @@ function ScenarioMap({ result }: { result: PlanSimulationResult }) {
           {zones.data && <HazardZoneLayer zones={zones.data} visible />}
         </MapView>
       </Suspense>
-      <div className="panel absolute bottom-8 left-3 w-52 space-y-2 p-3">
-        <p className="text-[11px] text-ink-300">
-          Anillo blanco: inmuebles que <strong className="text-ink-100">cambian de nivel</strong> (color =
-          nivel proyectado).
-        </p>
-        <Legend showHazards={false} />
-      </div>
+      <p className="panel absolute top-2 left-2 max-w-[15rem] px-2.5 py-1.5 text-[11px] text-ink-300">
+        Anillo blanco: inmuebles que <strong className="text-ink-100">cambian de nivel</strong>; el color es
+        el nivel proyectado.
+      </p>
     </div>
   );
 }
@@ -153,7 +149,7 @@ function Result({ r }: { r: PlanSimulationResult }) {
                 <thead>
                   <tr>
                     <th className={table.th}>Escenario</th>
-                    <th className={`${table.th} text-right`}>A × / VF ×</th>
+                    <th className={`${table.th} text-right`}>Coef. A / VF</th>
                     <th className={`${table.th} text-right`}>Críticos después</th>
                     <th className={`${table.th} text-right`}>Personas que bajan</th>
                   </tr>
