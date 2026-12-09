@@ -15,7 +15,8 @@ export default defineConfig(({ mode }) => {
       proxy: { '/api': { target: apiTarget, changeOrigin: true } },
     },
     build: {
-      sourcemap: true,
+      // Maps are generated for error tracking but not referenced from the bundle (audit L-02).
+      sourcemap: 'hidden',
       target: 'es2022',
       rollupOptions: {
         output: {
