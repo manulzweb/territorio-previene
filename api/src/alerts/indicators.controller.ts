@@ -18,7 +18,7 @@ export function indicatorsFromPlan(plan: PlanResult, peopleByLevel: LevelCounts)
 
 @UseFilters(BonusHttpErrorsFilter)
 @Controller("api/indicators")
-@Roles(["admin", "planner", "planificador", "field", "campo"])
+@Roles(["admin", "planner", "field"])
 export class IndicatorsController {
   constructor(private readonly plan: PlanService, @Inject(PG_POOL) private readonly pool: Pool) {}
 

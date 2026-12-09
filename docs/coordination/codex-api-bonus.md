@@ -28,7 +28,7 @@ La primera implementación se incorporó a la instantánea `56abfc2` de `develop
 - `GET /api/family/profile` y `POST /api/family/consent` requieren una sesión de familia. El acceso inicial vincula hogar y sesión con `X-Family-Invitation`. Se conserva el hash de UUID v7 durante un periodo de validez de siete días, con un uso y revocación. La ficha incluye nivel, recomendaciones y consentimiento por canal. La emisión, revocación y anonimización están en `FamilyService`; queda pendiente su integración con el alta pública, QR y consola administrativa.
 - La migración `api/sql/003_bonus.sql` registra `family_invitation`, `family_link`, `family_consent` y `notification`. Las consultas a las tablas compartidas conservan el esquema de la instantánea de `develop` hasta que sus dueños migren la ingesta, los roles y el riesgo.
 
-Desde `api/`, ejecutar `npm ci`, `npm run build` y `npm test`. Para e2e, configurar `DATABASE_URL` hacia un PostgreSQL desechable, aplicar `npm run auth:migrate` y ejecutar `node --test test/bonus/bonus.e2e.cjs` con `BONOS_TEST_DB_DESECHABLE=1`. La suite siembra un resultado de riesgo para aislar la dependencia de T04.
+Desde `api/`, ejecutar `npm ci`, `npm run build` y `npm test`. Para e2e, configurar `DATABASE_URL` hacia un PostgreSQL desechable, aplicar `npm run auth:migrate` y ejecutar `node --test test/bonus/bonus.e2e.cjs` con `BONUS_TEST_DISPOSABLE_DB=1`. La suite siembra un resultado de riesgo para aislar la dependencia de T04.
 
 Se usa simulación por defecto. Twilio se activa solo con `APP_MODE=production` y `NOTIFICATION_PROVIDER=twilio`. Requiere las credenciales del proveedor, `TWILIO_FROM_SMS` o `TWILIO_FROM_WHATSAPP` y `TWILIO_TEST_NUMBERS_SMS` o `TWILIO_TEST_NUMBERS_WHATSAPP` con los números de prueba autorizados y con consentimiento del canal correspondiente. La solicitud de aprobación nunca recibe destinos.
 
@@ -42,3 +42,10 @@ Se usa simulación por defecto. Twilio se activa solo con `APP_MODE=production` 
 
 - El controlador de indicadores importa los tipos de plan/types.js. Usa levelCountsBefore y summary.target de PlanResult. Los conteos de personas se agrupan en PostgreSQL con la misma edición y método del plan.
 - Esta integración requiere feature/plan-english y las tablas risk_result y property del adaptador en inglés. La ficha familiar conserva su tipo de lectura local porque su consulta aún usa el esquema de riesgo anterior.
+
+## 2026-12-09 · Migración a nombres en inglés (rama `feature/alerts-english-naming`)
+- `alerts`, `notifications` y `family` ya leen y escriben las tablas en inglés (`ingestion`, `property`, `household`, `zone_feature`, `audit_log`) con valores en inglés (`published`, `flood`, `zone`...). `sql/007_drop_legacy_views.sql` elimina las vistas temporales de `005`.
+- Roles en `@Roles` solo en inglés (`004` ya migró los valores guardados).
+- `BonusHttpErrorsFilter` conserva el `code` del contrato que traiga el error y ya no traduce los códigos en español del plan.
+- Pruebas `test/bonus/*` en inglés; variable `BONUS_TEST_DISPOSABLE_DB=1`. La columna `canal_contacto_preferido` de `household.data` es dato de entrada del reto y no se renombra (NAMING.md §8).
+- Verificado: `vitest` 118 OK, e2e 5/5 contra Postgres 15 nuevo y migración 007 sobre una base que ya tenía 005.

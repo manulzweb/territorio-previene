@@ -6,11 +6,6 @@ const codes: Partial<Record<number, string>> = {
   409: "CONFLICT", 410: "INVITATION_EXPIRED", 503: "RISK_UNAVAILABLE",
 };
 
-const planCodes: Record<string, string> = {
-  SIN_EDICION_PUBLICADA: "NO_PUBLISHED_EDITION",
-  PERFIL_RIESGO_INCONSISTENTE: "INCONSISTENT_RISK_PROFILE",
-  RIESGO_NO_DISPONIBLE: "RISK_UNAVAILABLE",
-};
 
 @Catch(HttpException)
 export class BonusHttpErrorsFilter implements ExceptionFilter {
@@ -19,9 +14,9 @@ export class BonusHttpErrorsFilter implements ExceptionFilter {
     const original = exception.getResponse();
     const response = host.switchToHttp().getResponse<Response>();
     const body = typeof original === "string" ? { message: original } : original as Record<string, unknown>;
-    const legacyCode = typeof body.codigo === "string" ? planCodes[body.codigo] : undefined;
-    const code = legacyCode ?? codes[status];
-    const message = body.message ?? body.mensaje;
+    // Errors that already carry a contract code (e.g. the plan module's) keep it.
+    const code = typeof body.code === "string" ? body.code : codes[status];
+    const message = body.message;
     response.status(status).json(code ? { code, message: typeof message === "string" ? message : exception.message } : original);
   }
 }

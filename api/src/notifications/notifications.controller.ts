@@ -9,11 +9,11 @@ export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @Get()
-  @Roles(["admin", "planner", "planificador"])
+  @Roles(["admin", "planner"])
   list() { return this.notifications.list(); }
 
   @Post()
-  @Roles(["planner", "planificador"])
+  @Roles(["planner"])
   create(@Body() body: Record<string, unknown> | undefined) {
     const { zoneId, channel, type } = body ?? {};
     if (typeof zoneId !== "string" || !zoneId.trim() || (channel !== "sms" && channel !== "whatsapp")
@@ -25,7 +25,7 @@ export class NotificationsController {
 
   @Post(":notificationId/approve")
   @HttpCode(202)
-  @Roles(["planner", "planificador"])
+  @Roles(["planner"])
   approve(@Param("notificationId", ParseUUIDPipe) id: string, @Session() session: UserSession) {
     return this.notifications.approve(id, session.user.id);
   }
