@@ -65,3 +65,37 @@ test('admin: calidad de datos y publicación con confirmación (modo simulación
   await page.getByRole('button', { name: 'Revisar y publicar' }).click();
   await expect(page.getByText('¿Desea reemplazar los datos existentes?')).toBeVisible();
 });
+
+test('indicadores: la meta de reducción es visible sin simular', async ({ page }) => {
+  await login(page, 'planificador@demo.test');
+  await page.goto('/planificador/indicadores');
+  const meta = page.getByRole('region', { name: 'Meta de reducción' });
+  await expect(meta.getByText('Críticos que bajan de nivel')).toBeVisible();
+  await expect(meta).toContainText('Escenario proyectado');
+});
+
+test('comunicaciones: alerta por lluvia → borrador PRUEBA → aprobación → envío simulado', async ({
+  page,
+}) => {
+  await login(page, 'planificador@demo.test');
+  await page.goto('/planificador/comunicaciones');
+  await page.getByRole('button', { name: 'Preparar alerta' }).first().click();
+  await page.getByRole('button', { name: /Crear borrador/ }).click();
+  await expect(page.getByLabel('Vista previa del mensaje')).toContainText('PRUEBA');
+  await page.getByRole('button', { name: /Continuar a la aprobación/ }).click();
+  await page.getByRole('button', { name: /Aprobar y enviar/ }).click();
+  await expect(page.getByText(/Envío simulado registrado/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).first().click();
+  await expect(page.getByRole('cell', { name: 'Enviada (simulada)' })).toBeVisible();
+});
+
+test('familia: ficha con nivel y qué hacer, imprimible, sin datos técnicos', async ({ page }) => {
+  await login(page, 'familia@demo.test');
+  await expect(page.getByRole('heading', { name: 'Ficha para la familia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Qué hacer' })).toBeVisible();
+  const res = await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze();
+  expect(res.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual([]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('button', { name: 'Imprimir ficha' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Ficha para la familia' })).toBeVisible();
+});

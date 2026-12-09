@@ -22,3 +22,7 @@ export type ConteoNivel = S['ConteoNivel'];
 export type Procedencia = S['Procedencia'];
 export type Amenaza = S['Amenaza'];
 export type InmuebleFeature = InmuebleCollection['features'][number];
+export type AlertaLluvia = S['AlertaLluvia'];
+export type Notificacion = S['Notificacion'];
+export type FamiliaFicha = S['FamiliaFicha'];
+export type MetaReduccion = S['MetaReduccion'];

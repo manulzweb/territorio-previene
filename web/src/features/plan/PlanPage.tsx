@@ -1,4 +1,7 @@
+import { Link } from '@tanstack/react-router';
 import { Alert, Descriptions, Space, Table, Tag, Typography } from 'antd';
+import { hazard } from '@/theme/tokens';
+import { ZonaInmuebles } from './ZonaInmuebles';
 import type { PlanZona } from '@/shared/api/types';
 import { ProvenanceTag } from '@/shared/ui/ProvenanceTag';
 import { QueryBoundary } from '@/shared/ui/states';
@@ -43,7 +46,31 @@ export default function PlanPage() {
             scroll={{ x: 'max-content' }}
             columns={[
               { title: 'Orden', dataIndex: 'prioridad', width: 72 },
-              { title: 'Zona', render: (_, r) => `${r.id_zona}${'nombre_zona' in r ? '' : ''}` },
+              {
+                title: 'Zona',
+                render: (_, r) => (
+                  <Space orientation="vertical" size={0}>
+                    <strong>{r.id_zona}</strong>
+                    <span>{r.nombre_zona}</span>
+                  </Space>
+                ),
+              },
+              {
+                title: 'Amenaza',
+                render: (_, r) => (r.tipo_amenaza ? <Tag>{hazard[r.tipo_amenaza].label}</Tag> : '—'),
+              },
+              {
+                title: 'Mapa',
+                render: (_, r) => (
+                  <Link
+                    to="/planificador/territorio"
+                    search={{ zona: r.id_zona }}
+                    aria-label={`Ver la zona ${r.id_zona} en el mapa`}
+                  >
+                    Ver en el mapa
+                  </Link>
+                ),
+              },
               {
                 title: 'Medida',
                 render: (_, r) => <Tag color="blue">{r.medida ? MEDIDA[r.medida] : '—'}</Tag>,
@@ -58,12 +85,15 @@ export default function PlanPage() {
             ]}
             expandable={{
               expandedRowRender: (r) => (
-                <Descriptions size="small" column={1}>
-                  <Descriptions.Item label="Regla">{r.regla}</Descriptions.Item>
-                  <Descriptions.Item label="Personas que bajan de nivel">
-                    {formatInt(r.meta?.personasQueBajan ?? 0)}
-                  </Descriptions.Item>
-                </Descriptions>
+                <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                  <Descriptions size="small" column={1}>
+                    <Descriptions.Item label="Regla">{r.regla}</Descriptions.Item>
+                    <Descriptions.Item label="Personas que bajan de nivel">
+                      {formatInt(r.meta?.personasQueBajan ?? 0)}
+                    </Descriptions.Item>
+                  </Descriptions>
+                  <ZonaInmuebles idZona={r.id_zona ?? ''} />
+                </Space>
               ),
             }}
           />

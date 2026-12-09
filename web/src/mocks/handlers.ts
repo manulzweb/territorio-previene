@@ -19,6 +19,9 @@ import errores from './data/errores.json';
 import visitas from './data/visitas.json';
 import estaciones from './data/estaciones.json';
 import eventos from './data/eventos.json';
+import alertas from './data/alertas.json';
+import comunicaciones from './data/comunicaciones_zonas.json';
+import familiaFichaJson from './data/familia_ficha.json';
 import { getMockUser, MOCK_PASSWORD, MOCK_USERS, setMockUser } from './session';
 
 type Ficha = { ficha: InmuebleFicha; simulaciones: Record<string, SimulacionInmueble> };
@@ -28,6 +31,18 @@ const simZonas = simulacionZonas as unknown as Record<string, SimulacionPlan>;
 type Visita = components['schemas']['Visita'] & { id_zona?: string };
 const sumC = (a: Record<string, number>, b: Record<string, number>) =>
   Object.fromEntries(Object.keys(a).map((k) => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
+
+type Notif = components['schemas']['Notificacion'];
+let notifs: Notif[] = [];
+let familia = familiaFichaJson as unknown as components['schemas']['FamiliaFicha'];
+const elig = comunicaciones as Record<string, { hogaresTotal: number; hogaresElegibles: number }>;
+/** Reinicia el estado en memoria del mock (pruebas). */
+export function resetMockState() {
+  notifs = [];
+  familia = familiaFichaJson as unknown as components['schemas']['FamiliaFicha'];
+}
+const zonaNombre = (id: string) =>
+  (plan as { id_zona: string; nombre_zona: string }[]).find((p) => p.id_zona === id)?.nombre_zona ?? id;
 
 const forbid = () => HttpResponse.json({ codigo: 'FORBIDDEN', mensaje: 'Rol no permitido' }, { status: 403 });
 const unauth = () => HttpResponse.json({ codigo: 'UNAUTHORIZED', mensaje: 'Sin sesión' }, { status: 401 });
@@ -160,6 +175,63 @@ export const handlers: HttpHandler[] = [
         },
       );
       return HttpResponse.json(out);
+    })(),
+  ),
+  http.get(
+    '*/api/alertas',
+    guard(STAFF2, () => HttpResponse.json(alertas)),
+  ),
+  http.get(
+    '*/api/notificaciones',
+    guard(STAFF2, () => HttpResponse.json(notifs)),
+  ),
+  http.post('*/api/notificaciones', async ({ request }) =>
+    guard(['planificador'], async () => {
+      const b = (await request.json()) as { id_zona: string; canal: Notif['canal']; tipo: Notif['tipo'] };
+      const e = elig[b.id_zona];
+      if (!e) return HttpResponse.json({ mensaje: 'Zona desconocida' }, { status: 422 });
+      const nombre = zonaNombre(b.id_zona);
+      const n: Notif = {
+        id: `NOT-${String(notifs.length + 1).padStart(4, '0')}`,
+        id_zona: b.id_zona,
+        nombre_zona: nombre,
+        canal: b.canal,
+        tipo: b.tipo,
+        mensaje:
+          b.tipo === 'alerta_zona'
+            ? `PRUEBA · PrevIA: alerta en ${nombre}. La lluvia superó el umbral de la zona. Siga las indicaciones de las autoridades.`
+            : `PRUEBA · PrevIA: recomendaciones para su hogar en ${nombre}. Conozca su ruta de evacuación.`,
+        estado: 'borrador',
+        hogaresTotal: e.hogaresTotal,
+        // Mensajes dirigidos: solo hogares con acepta_notificaciones = true (D-025). La alerta de zona es general.
+        hogaresElegibles: e.hogaresElegibles,
+        creadaEn: new Date().toISOString(),
+        aprobadaEn: null,
+        procedencia: 'simulacion_notificacion',
+      };
+      notifs = [n, ...notifs];
+      return HttpResponse.json(n, { status: 201 });
+    })(),
+  ),
+  http.post('*/api/notificaciones/:id/aprobar', ({ params }) =>
+    guard(['planificador'], () => {
+      const i = notifs.findIndex((n) => n.id === params.id);
+      const cur = notifs[i];
+      if (!cur) return HttpResponse.json({ mensaje: 'No encontrada' }, { status: 404 });
+      const upd: Notif = { ...cur, estado: 'enviada_simulada', aprobadaEn: new Date().toISOString() };
+      notifs = notifs.map((n, k) => (k === i ? upd : n));
+      return HttpResponse.json(upd, { status: 202 });
+    })(),
+  ),
+  http.get(
+    '*/api/familia/ficha',
+    guard(['familia'], () => HttpResponse.json(familia)),
+  ),
+  http.put('*/api/familia/consentimiento', async ({ request }) =>
+    guard(['familia'], async () => {
+      const b = (await request.json()) as { acepta: boolean };
+      familia = { ...familia, aceptaNotificaciones: b.acepta };
+      return HttpResponse.json(familia);
     })(),
   ),
   http.get('*/api/publico/agregados', () => HttpResponse.json(publico)),

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Territorio Previene API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Contrato preliminar alineado al reto oficial, D-026 (NestJS + Better Auth + PostgreSQL + Python para limpieza),
     D-029 (5 roles), D-030 (solo soft delete) y D-031 (modo simulación/producción).
@@ -202,6 +202,7 @@ components:
         inmueblesPorNivel: { $ref: '#/components/schemas/ConteoNivel' }
         personasPorNivel: { $ref: '#/components/schemas/ConteoNivel' }
         vulnerablesEnCritico: { $ref: '#/components/schemas/Vulnerables' }
+        metaReduccion: { $ref: '#/components/schemas/MetaReduccion' }
         procedencia: { $ref: '#/components/schemas/Procedencia' }
     SimulacionPlanResultado:
       type: object
@@ -264,10 +265,74 @@ components:
         direccion_aprox: { type: string }
         lon: { type: number }
         lat: { type: number }
+    MetaReduccion:
+      type: object
+      description: Meta de reducción del plan vigente (resultado proyectado, no una medición).
+      required: [criticosAntes, criticosDespues, criticosQueBajan, personasQueBajan, vulnerablesCriticoAntes, vulnerablesCriticoDespues, procedencia]
+      properties:
+        criticosAntes: { type: integer }
+        criticosDespues: { type: integer }
+        criticosQueBajan: { type: integer }
+        personasQueBajan: { type: integer }
+        vulnerablesCriticoAntes: { $ref: '#/components/schemas/Vulnerables' }
+        vulnerablesCriticoDespues: { $ref: '#/components/schemas/Vulnerables' }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    AlertaLluvia:
+      type: object
+      required: [id_zona, nombre_zona, id_estacion, umbral_mm_h, pico_mm_h, fechaPico, superaciones, activa, procedencia]
+      properties:
+        id_zona: { type: string }
+        nombre_zona: { type: string }
+        id_estacion: { type: string }
+        umbral_mm_h: { type: number }
+        pico_mm_h: { type: number }
+        fechaPico: { type: string, description: "Fecha-hora local (America/Bogota) de la última superación" }
+        superaciones: { type: integer }
+        activa: { type: boolean }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    NotificacionNueva:
+      type: object
+      required: [id_zona, canal, tipo]
+      properties:
+        id_zona: { type: string }
+        canal: { type: string, enum: [sms, whatsapp] }
+        tipo: { type: string, enum: [alerta_zona, mensaje_hogares] }
+    Notificacion:
+      type: object
+      description: Siempre con procedencia simulacion_notificacion en modo simulación (SimulationProvider).
+      required: [id, id_zona, nombre_zona, canal, tipo, mensaje, estado, hogaresTotal, hogaresElegibles, creadaEn, procedencia]
+      properties:
+        id: { type: string }
+        id_zona: { type: string }
+        nombre_zona: { type: string }
+        canal: { type: string, enum: [sms, whatsapp] }
+        tipo: { type: string, enum: [alerta_zona, mensaje_hogares] }
+        mensaje: { type: string, description: Plantilla determinista generada por el backend. }
+        estado: { type: string, enum: [borrador, aprobada, enviada_simulada, fallida] }
+        hogaresTotal: { type: integer }
+        hogaresElegibles: { type: integer, description: "Hogares con acepta_notificaciones = true" }
+        creadaEn: { type: string, format: date-time }
+        aprobadaEn: { type: string, format: date-time, nullable: true }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
+    FamiliaFicha:
+      type: object
+      description: Ficha del hogar autenticado; sin puntaje técnico ni datos de otros hogares.
+      required: [nivel, queHacer, barrio, nombre_zona, tipo_amenaza, aceptaNotificaciones, procedencia]
+      properties:
+        nivel: { $ref: '#/components/schemas/Nivel' }
+        queHacer: { type: array, items: { type: string } }
+        barrio: { type: string }
+        nombre_zona: { type: string }
+        tipo_amenaza: { $ref: '#/components/schemas/Amenaza' }
+        aceptaNotificaciones: { type: boolean }
+        actualizadaEn: { type: string, format: date-time }
+        procedencia: { $ref: '#/components/schemas/Procedencia' }
     PlanZona:
       type: object
       properties:
         id_zona: { type: string }
+        nombre_zona: { type: string }
+        tipo_amenaza: { $ref: '#/components/schemas/Amenaza' }
         prioridad: { type: integer }
         indicePrioridad: { type: number }
         medida: { type: string, enum: [mitigar, reubicar, vigilar_controlar, comunicar] }
@@ -297,6 +362,12 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/SimulacionInmuebleRequest' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SimulacionInmuebleResultado' } } } } }
+  /alertas:
+    get:
+      tags: [plan]
+      x-roles: [admin, planificador]
+      summary: Alertas por lluvia (lluvia horaria de la estación frente al umbral de la zona)
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AlertaLluvia' } } } } } }
   /capas/estaciones-lluvia:
     get:
       tags: [plan]
@@ -502,18 +573,31 @@ paths:
     get:
       tags: [riesgo]
       x-roles: [familia]
-      summary: Ficha de mi inmueble (nivel y qué hacer); gestionar mi consentimiento
-      responses: { '200': { description: "OK" } }
+      summary: Ficha de mi hogar (nivel y qué hacer)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamiliaFicha' } } } } }
+  /familia/consentimiento:
+    put:
+      tags: [usuarios]
+      x-roles: [familia]
+      summary: Actualizar mi consentimiento de notificaciones (acepta_notificaciones)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [acepta], properties: { acepta: { type: boolean } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamiliaFicha' } } } } }
   /notificaciones:
+    get:
+      tags: [notificaciones]
+      x-roles: [admin, planificador]
+      summary: Listar notificaciones (borradores y envíos simulados)
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Notificacion' } } } } } }
     post:
       tags: [notificaciones]
       x-roles: [planificador]
       summary: Borrador de alerta (zona, canal, plantilla); solo hogares con acepta_notificaciones=true para mensajes dirigidos
-      responses: { '201': { description: "Vista previa con conteos" } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NotificacionNueva' } } } }
+      responses: { '201': { description: "Vista previa con conteos", content: { application/json: { schema: { $ref: '#/components/schemas/Notificacion' } } } } }
   /notificaciones/{id}/aprobar:
     post:
       tags: [notificaciones]
       x-roles: [planificador]
       summary: Aprobar y enviar vía NotificationProvider (SimulationProvider en simulación; Twilio con números de prueba)
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
-      responses: { '202': { description: "En cola" } }
+      responses: { '202': { description: "En cola (simulada)", content: { application/json: { schema: { $ref: '#/components/schemas/Notificacion' } } } } }

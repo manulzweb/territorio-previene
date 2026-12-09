@@ -242,6 +242,7 @@ def conteo(sel, key):
     return c
 
 crit = [x for x in rows if x["n"] == "critico"]
+META_PLACEHOLDER = None
 dump("indicadores.json", {"procedencia": "calculado",
      "inmueblesPorNivel": conteo(rows, lambda x: 1), "personasPorNivel": conteo(rows, lambda x: int(x["r"].num_personas)),
      "vulnerablesEnCritico": {"menores5": int(sum(x["r"].menores_5 for x in crit)), "adultosMayores": int(sum(x["r"].adultos_mayores for x in crit)),
@@ -250,6 +251,7 @@ dump("indicadores.json", {"procedencia": "calculado",
 # --- plan por zona y simulación ---
 plan, sim_zona = [], {}
 nombre_zona = {ft["properties"]["id_zona"]: ft["properties"]["nombre_zona"] for ft in zonas["features"]}
+tipo_zona = {ft["properties"]["id_zona"]: ft["properties"]["tipo_amenaza"] for ft in zonas["features"]}
 for z in sorted(nombre_zona):
     sel = [x for x in rows if x["r"].id_zona == z]
     s = resumen_cambios(sel, efecto_plan)
@@ -267,13 +269,20 @@ for z in sorted(nombre_zona):
         medida, regla = "vigilar_controlar", "Construcciones nuevas (2026) sin visita técnica u ocupación informal: visita técnica y control de ocupación."
     else:
         medida, regla = "comunicar", "Sin medida física aplicable: comunicar a las familias de inmuebles de nivel medio, alto o crítico."
-    plan.append({"id_zona": z, "nombre_zona": nombre_zona[z], "prioridad": 0, "indicePrioridad": round(ip, 1), "medida": medida, "regla": regla,
+    plan.append({"id_zona": z, "nombre_zona": nombre_zona[z], "tipo_amenaza": tipo_zona[z], "prioridad": 0, "indicePrioridad": round(ip, 1), "medida": medida, "regla": regla,
                  "inmuebles": len(sel), "personas": int(sum(x["r"].num_personas for x in sel)),
                  "meta": {"criticosAntes": s["antes"]["critico"], "criticosDespues": s["despues"]["critico"], "personasQueBajan": s["personasQueBajan"]}})
 plan.sort(key=lambda p: (-p["indicePrioridad"], -p["meta"]["criticosAntes"], -p["personas"]))
 for i, p in enumerate(plan, 1):
     p["prioridad"] = i
 dump("plan.json", plan)
+
+# meta de reducción global (plan completo) para Indicadores
+tot = resumen_cambios(rows, efecto_plan)
+dump("meta_reduccion.json", {"criticosAntes": tot["antes"]["critico"], "criticosDespues": tot["despues"]["critico"],
+     "criticosQueBajan": tot["criticosQueBajan"], "personasQueBajan": tot["personasQueBajan"],
+     "vulnerablesCriticoAntes": tot["vulnerablesCriticoAntes"], "vulnerablesCriticoDespues": tot["vulnerablesCriticoDespues"],
+     "procedencia": "escenario_proyectado"})
 dump("simulacion_zonas.json", sim_zona)
 
 # --- público: agregados por zona (sin ids ni hogares; zonas con < 5 inmuebles se omitirían) ---
@@ -333,3 +342,49 @@ dump("eventos.json", pt(eve, lambda a: {"id_evento": a.id_evento, "fecha": a.fec
 dump("meta.json", {"methodId": METHOD, "rref": RREF, "generado_desde": "scripts/sample (sample oficial limpiado con backend-t02)", "inmuebles": len(rows)})
 print(f"OK {len(rows)} inmuebles; críticos={len(crit)}; Rref={RREF:.4f}")
 print(json.dumps(conteo(rows, lambda x: 1)))
+
+
+# --- meta en indicadores (se añade tras calcular el plan) ---
+ind = json.loads((OUT / "indicadores.json").read_text(encoding="utf-8"))
+ind["metaReduccion"] = json.loads((OUT / "meta_reduccion.json").read_text(encoding="utf-8"))
+dump("indicadores.json", ind)
+
+# --- comunicaciones: elegibilidad por zona (acepta_notificaciones) y alertas por lluvia ---
+zona_de = inm.set_index("id_inmueble").id_zona
+hog["id_zona"] = hog.id_inmueble.map(zona_de)
+elig = {z: {"hogaresTotal": int(len(g)), "hogaresElegibles": int(g.acepta.sum())} for z, g in hog.groupby("id_zona")}
+dump("comunicaciones_zonas.json", elig)
+
+lluvia = pd.read_csv(ROOT / "sample/lluvia_horaria_sep2026.csv")
+umbral = {ft["properties"]["id_zona"]: ft["properties"]["umbral_lluvia_mm_h"] for ft in zonas["features"] if ft["properties"]["umbral_lluvia_mm_h"] is not None}
+ref = pd.to_datetime(lluvia.fecha_hora).max()
+alertas = []
+for e in est.itertuples():
+    ll = lluvia[lluvia.id_estacion == e.id_estacion]
+    for z in [x.strip() for x in e.zonas_cubiertas.split(",")]:
+        if z not in umbral:
+            continue
+        sup = ll[ll.lluvia_mm > umbral[z]]
+        if sup.empty:
+            continue
+        ult = sup.sort_values("fecha_hora").iloc[-1]
+        alertas.append({"id_zona": z, "nombre_zona": nombre_zona[z], "id_estacion": e.id_estacion, "umbral_mm_h": float(umbral[z]),
+                        "pico_mm_h": float(sup.lluvia_mm.max()), "fechaPico": str(ult.fecha_hora), "superaciones": int(len(sup)),
+                        "activa": bool((ref - pd.to_datetime(ult.fecha_hora)).total_seconds() <= 24 * 3600), "procedencia": "sintetico_reto"})
+alertas.sort(key=lambda a: (not a["activa"], -a["pico_mm_h"]))
+dump("alertas.json", alertas)
+
+# --- ficha de familia: hogar de ejemplo (primer inmueble crítico con hogar que acepta notificaciones) ---
+QUE_HACER = {
+    "inundacion": ["Conozca la ruta de evacuación y el punto de encuentro de su barrio.", "Tenga a mano documentos y medicinas en una bolsa lista.", "Si el cauce crece o llueve fuerte, salga a un sitio alto sin esperar."],
+    "deslizamiento": ["Revise grietas en paredes y terreno y avise a las autoridades.", "Evite acumular agua alrededor de la vivienda.", "Si el terreno se mueve o suena, salga de inmediato."],
+    "incendio_forestal": ["Mantenga despejada la vegetación seca alrededor de la vivienda.", "No haga quemas.", "Conozca la ruta de salida y el punto de encuentro."],
+}
+for x in order:
+    r = x["r"]
+    g = hog_by.get(r.id_inmueble)
+    if x["n"] == "critico" and g is not None and bool(g.acepta.any()):
+        dump("familia_ficha.json", {"nivel": x["n"], "queHacer": QUE_HACER[r.tipo_amenaza] + ["Las autoridades pueden visitarla para revisar su vivienda."], "barrio": r.barrio,
+                                   "nombre_zona": nombre_zona[r.id_zona], "tipo_amenaza": r.tipo_amenaza, "aceptaNotificaciones": True,
+                                   "actualizadaEn": "2026-12-09T12:00:00Z", "procedencia": "calculado"})
+        break

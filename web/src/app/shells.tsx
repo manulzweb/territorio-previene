@@ -4,6 +4,7 @@ import {
   CompassOutlined,
   DatabaseOutlined,
   ExperimentOutlined,
+  NotificationOutlined,
   LogoutOutlined,
   MenuOutlined,
   ProfileOutlined,
@@ -24,6 +25,7 @@ function ModeBanner() {
   const { appMode } = useConfig();
   return appMode === 'simulation' ? (
     <Alert
+      className="no-print"
       banner
       type="warning"
       showIcon={false}
@@ -32,6 +34,7 @@ function ModeBanner() {
     />
   ) : (
     <Alert
+      className="no-print"
       banner
       type="error"
       showIcon={false}
@@ -79,12 +82,22 @@ const STAFF_MENU = {
     { key: '/planificador/plan', icon: <ProfileOutlined />, label: 'Plan de prevención' },
     { key: '/planificador/simulacion', icon: <ExperimentOutlined />, label: 'Simulación' },
     { key: '/planificador/indicadores', icon: <BarChartOutlined />, label: 'Indicadores' },
+    {
+      key: '/planificador/comunicaciones',
+      icon: <NotificationOutlined />,
+      label: 'Comunicaciones y alertas',
+    },
   ],
   admin: [
     { key: '/admin', icon: <DatabaseOutlined />, label: 'Calidad de datos' },
     { key: '/planificador/territorio', icon: <CompassOutlined />, label: 'Territorio (lectura)' },
     { key: '/planificador/plan', icon: <ProfileOutlined />, label: 'Plan (lectura)' },
     { key: '/planificador/indicadores', icon: <BarChartOutlined />, label: 'Indicadores' },
+    {
+      key: '/planificador/comunicaciones',
+      icon: <NotificationOutlined />,
+      label: 'Comunicaciones (lectura)',
+    },
   ],
 } as const;
 
@@ -108,6 +121,7 @@ export function StaffShell({ rol, email }: { rol: Rol; email?: string }) {
       <ModeBanner />
       <Layout>
         <Layout.Sider
+          className="no-print"
           collapsible
           collapsed={isCollapsed}
           onCollapse={setCollapsed}
@@ -128,7 +142,10 @@ export function StaffShell({ rol, email }: { rol: Rol; email?: string }) {
           />
         </Layout.Sider>
         <Layout>
-          <Layout.Header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Layout.Header
+            className="no-print"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+          >
             <Brand />
             <UserBar rol={rol} email={email} />
           </Layout.Header>
@@ -151,6 +168,7 @@ export function SimpleShell({ rol, email, nav }: { rol?: Rol; email?: string; na
     <Layout style={{ height: '100%' }}>
       <ModeBanner />
       <Layout.Header
+        className="no-print"
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
       >
         <Space size="large">

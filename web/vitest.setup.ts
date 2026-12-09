@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { cleanup } from '@testing-library/react';
+import { resetMockState } from './src/mocks/handlers';
 import { server } from './src/mocks/server';
 
 // antd usa matchMedia y ResizeObserver; jsdom no los trae.
@@ -28,5 +29,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  resetMockState();
 });
 afterAll(() => server.close());
