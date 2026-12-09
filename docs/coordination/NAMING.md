@@ -438,3 +438,16 @@ Rutas de la SPA (URLs que ve la persona usuaria) pueden seguir en español; los 
 4. El estado inicial de una ingesta es `in_review` (lo que hace el backend); `draft` se conserva en el enum.
 5. Rutas nuevas en el contrato que ya existían en código: `/health`, `/ingestions/{id}/restore`, `/plan/summary`, `/plan.csv`, `/plan/{zoneId}`.
 6. `PUT /campo/{usuarioId}/zona` pasa a `PUT /users/{userId}/zone`.
+
+## 12. Añadidos de `claude-risk-integration` (2026-12-09, risk engine)
+
+| Español (motor / SDD 09) | Inglés | Dónde |
+|---|---|---|
+| `puntajeSinRecorte` | `unclippedScore` (JSON) / `unclipped_score` (SQL) | `risk_result`, `PropertyDetail`, `PropertySimulationResult.unclippedScoreBefore/After` |
+| R_bruto | `rawScore` / `raw_score` | `risk_result` |
+| `puntajeReferencia` | `referenceScore` / `reference_score` | `risk_result`, `PropertyDetail` |
+| `aportes[].componente` | `contributions[].component` (`hazard`, `physicalVulnerability`, `socialVulnerability`, `exposure`) | `risk_result`, `PropertyDetail` |
+| calibración (`rRef`, `eRef`, `maxEventosZona`) | tabla `risk_calibration` (`r_ref`, `e_ref`, `max_zone_events`, `property_count`, `profile`, `calibration`) | `002_risk.sql` |
+| `revision` del perfil | `revision` | `risk_result`, `risk_calibration`, `PropertyDetail` |
+| `calculado_en` | `computed_at` | `risk_result`, `risk_calibration` |
+| términos derivados del motor | `zoneEventHistory` (historial_zona), `noSewerage` (sin_alcantarillado), `noRetainingWall` (sin_muro_contencion), `noMitigationWorks` (sin_obra), `vulnerablePeopleShare` (poblacion_vulnerable), `sisbenGroup` (grupo_sisben), `tenure` (tenencia) | `contributions[].variable`; el resto usa los nombres JSON de §8.1 (`hazardLevel`, `watercourseDistanceM`, `slopePct`, `vegetationDistanceM`, `mainMaterial`, `structuralCondition`, `occupancyType`, `previousEvents`, `people`) |
