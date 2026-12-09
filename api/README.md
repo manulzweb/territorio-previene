@@ -2,19 +2,31 @@
 
 Core de negocio de Territorio Previene (D-026). Roles y permisos: `docs/sdd/27-roles-vistas-rbac.md`.
 
-- **T00 (hecho):** NestJS, Better Auth con plugin `admin` (RBAC de 5 roles: `admin`, `planificador`, `campo`, `familia`; `publico` es el visitante anónimo), sin registro libre, **sin borrado físico** (solo desactivar con `ban`, D-030), un admin no desactiva a otro admin.
-- **T03 (hecho):** ediciones de datos. El admin sube los 3 archivos, NestJS ejecuta el pipeline Python (`api/pipeline/`) y guarda la edición **en revisión** con su reporte en Postgres; luego publica (modal en simulación; en producción justificación obligatoria si hay problemas graves), rechaza con motivo o restaura una edición anterior. Nunca se bloquea la publicación. Detalle de errores solo de inmuebles (nunca hogares). KPIs básicos en `/api/admin/kpis`. Auditoría en la tabla `auditoria`.
-- Pendiente: Risk Engine (T04/T05, `src/risk/`, agente Codex), plan (T06), simulación what-if (T06b), invitación de familia con UUID v7 (P1).
+- **T00 (hecho):** NestJS, Better Auth con plugin `admin` (RBAC de 5 roles: `admin`, `planner`, `field`, `family`; `public` es el visitante anónimo), sin registro libre, **sin borrado físico** (solo desactivar con `ban`, D-030), un admin no desactiva a otro admin.
+- **T03 (hecho):** ediciones de datos. El admin sube los 3 archivos, NestJS ejecuta el pipeline Python (`api/pipeline/`) y guarda la edición **en revisión** con su reporte en Postgres; luego publica (modal en simulación; en producción justificación obligatoria si hay problemas graves), rechaza con motivo o restaura una edición anterior. Nunca se bloquea la publicación. Detalle de errores solo de inmuebles (nunca hogares). Rutas `/api/ingestions` (contrato v1.0.0). Al publicar o restaurar se calcula el riesgo de la edición (`RiskService.computeIngestion`); si falla, la edición queda publicada y la respuesta trae `risk.status = failed`. KPIs en `/api/admin/kpis`. Auditoría en la tabla `audit_log`.
+- Nombres de código, tablas y rutas en inglés: `docs/coordination/NAMING.md`.
 
 ## Arranque local
 ```
 cp .env.example .env            # y completar
 docker compose up -d db         # desde la raíz del repo
 npm ci && npm run build
-npm run auth:migrate            # tablas de Better Auth + sql/*.sql (ediciones, inmuebles, hogares, zonas, auditoría)
+npm run auth:migrate            # Better Auth + migraciones versionadas sql/NNN_*.sql (tabla schema_migration)
 ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run seed:admin
 # El pipeline necesita Python con pandas/geopandas: pip install -e ./pipeline  (o PIPELINE_PYTHON / PIPELINE_SRC)
 npm start                       # http://localhost:3000/api/health
-bash scripts/smoke-rbac.sh      # prueba de humo
+bash scripts/smoke-rbac.sh      # prueba de humo RBAC
+SAMPLE_DIR=... bash scripts/smoke-ingestions.sh   # carga, publica y verifica el riesgo calculado
 ```
 Las rutas de autenticación quedan en `/api/auth/*` (Better Auth) y las del negocio en `/api/*`.
+
+## Migraciones (`sql/`)
+| Archivo | Qué hace |
+|---|---|
+| `001_ingestions.sql` | Esquema en inglés (`ingestion`, `property`, `household`, `zone_feature`, `audit_log`). Si encuentra el esquema viejo en español lo **renombra en su lugar** y traduce estados y amenazas, sin perder datos. |
+| `002_risk.sql` | `risk_calibration`, `risk_result` (motor de riesgo). |
+| `003_bonos.sql` | Familia y notificaciones (codex-api-bonus). |
+| `004_roles_english.sql` | Migra `user.role`: `planificador`→`planner`, `campo`→`field`, `familia`→`family`. |
+| `005_legacy_views.sql` | **Temporal:** vistas con los nombres viejos (`ingesta`, `inmueble`, `hogar`, `zona_elemento`, `auditoria`) para el código aún no migrado. Borrar cuando codex-api-bonus migre. |
+
+Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nombre, checksum). Un cambio en un archivo ya aplicado no se re-ejecuta: se agrega un archivo nuevo.

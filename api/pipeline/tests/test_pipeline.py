@@ -38,3 +38,17 @@ def test_coordenadas_dentro_de_zona_y_joins(res):
     assert p[3]["sin_resolver"] == []
     assert p[4]["sin_forma_canonica"] == []
     assert p[7]["inmuebles_sin_zona_valida"] == [] and p[7]["inmuebles_personas_inconsistentes"] == []
+
+
+def test_quality_report_in_english(res, tmp_path):
+    import json
+
+    from territorio.pipeline.clean import guardar
+
+    guardar(res, tmp_path)
+    rep = json.loads((tmp_path / "quality_report.json").read_text(encoding="utf-8"))
+    assert rep["summary"]["propertiesReceived"] == 915 and rep["summary"]["newConstructions2026Unvisited"] == 30
+    steps = {s["step"]: s for s in rep["steps"]}
+    assert steps[5]["propertiesWithImputedData"] == 37
+    assert steps[7]["propertiesWithoutValidZone"] == [] and steps[7]["propertiesWithInconsistentPeople"] == []
+    assert not (tmp_path / "reporte_calidad.json").exists()

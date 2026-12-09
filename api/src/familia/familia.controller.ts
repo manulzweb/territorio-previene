@@ -3,7 +3,7 @@ import { Roles, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { FamiliaService } from "./familia.service.js";
 
 @Controller("api/familia")
-@Roles(["familia"])
+@Roles(["family"])
 export class FamiliaController {
   constructor(private readonly familia: FamiliaService) {}
 

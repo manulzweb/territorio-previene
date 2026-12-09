@@ -1,11 +1,10 @@
 -- Risk Engine OFICIAL-1 results (T04/T05, docs/sdd/09-risk-engine.md). Soft delete only (D-030). Idempotent.
--- Depends on 001: references `ingesta(id)` until claude-backend recreates it as `ingestion(id)` (NAMING.md §9);
--- at that point only the REFERENCES clauses below change.
+-- Depends on 001 (`ingestion`).
 
 -- Calibration snapshot of one edition and method: what a before/after comparison or a what-if must reuse
 -- so scores stay on the same scale (R_ref, E_ref, max zone events, explanation reference, profile weights/cuts).
 CREATE TABLE IF NOT EXISTS risk_calibration (
-  ingestion_id uuid NOT NULL REFERENCES ingesta(id),
+  ingestion_id uuid NOT NULL REFERENCES ingestion(id),
   method_id text NOT NULL,
   revision text NOT NULL,
   property_count integer NOT NULL CHECK (property_count > 0),
@@ -22,7 +21,7 @@ CREATE TABLE IF NOT EXISTS risk_calibration (
 );
 
 CREATE TABLE IF NOT EXISTS risk_result (
-  ingestion_id uuid NOT NULL REFERENCES ingesta(id),
+  ingestion_id uuid NOT NULL REFERENCES ingestion(id),
   method_id text NOT NULL,
   property_id text NOT NULL,
   revision text NOT NULL,

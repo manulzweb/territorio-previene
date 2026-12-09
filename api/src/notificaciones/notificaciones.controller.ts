@@ -7,11 +7,11 @@ export class NotificacionesController {
   constructor(private readonly notificaciones: NotificacionesService) {}
 
   @Get()
-  @Roles(["admin", "planificador"])
+  @Roles(["admin", "planner"])
   listar() { return this.notificaciones.listar(); }
 
   @Post()
-  @Roles(["planificador"])
+  @Roles(["planner"])
   crear(@Body() body: Record<string, unknown> | undefined) {
     const { id_zona, canal, tipo } = body ?? {};
     if (typeof id_zona !== "string" || !id_zona.trim() || (canal !== "sms" && canal !== "whatsapp")
@@ -23,7 +23,7 @@ export class NotificacionesController {
 
   @Post(":id/aprobar")
   @HttpCode(202)
-  @Roles(["planificador"])
+  @Roles(["planner"])
   aprobar(@Param("id", ParseUUIDPipe) id: string, @Session() sesion: UserSession) {
     return this.notificaciones.aprobar(id, sesion.user.id);
   }

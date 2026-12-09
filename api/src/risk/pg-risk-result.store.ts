@@ -28,8 +28,7 @@ function isCalibration(v: unknown): v is Calibration {
 }
 
 /**
- * Postgres `RiskResultStore` over `risk_calibration` / `risk_result` (002_risk.sql), joined with `inmueble` (001).
- * TODO(claude-backend migration): `inmueble` -> `property` and its Spanish columns -> NAMING.md §9.
+ * Postgres `RiskResultStore` over `risk_calibration` / `risk_result` (002_risk.sql), joined with `property` (001).
  */
 @Injectable()
 export class PgRiskResultStore implements RiskResultStore {
@@ -88,39 +87,39 @@ export class PgRiskResultStore implements RiskResultStore {
 
   async listProperties(ingestionId: string, methodId: string, f: PropertyFilter): Promise<{ rows: ListedProperty[]; total: number }> {
     const where = ['r.ingestion_id = $1', 'r.method_id = $2', 'r.deleted_at IS NULL', 'i.deleted_at IS NULL',
-      'i.latitud IS NOT NULL', 'i.longitud IS NOT NULL'];
+      'i.latitude IS NOT NULL', 'i.longitude IS NOT NULL'];
     const params: unknown[] = [ingestionId, methodId];
     const add = (sql: string, v: unknown): void => { params.push(v); where.push(sql.replace('?', `$${params.length}`)); };
-    if (f.locality !== undefined) add('i.localidad = ?', f.locality);
-    if (f.neighborhood !== undefined) add('i.barrio = ?', f.neighborhood);
-    if (f.zoneId !== undefined) add('i.id_zona = ?', f.zoneId);
-    if (f.hazardType !== undefined) add('i.tipo_amenaza = ANY(?::text[])', HAZARD_STORED[f.hazardType]);
+    if (f.locality !== undefined) add('i.locality = ?', f.locality);
+    if (f.neighborhood !== undefined) add('i.neighborhood = ?', f.neighborhood);
+    if (f.zoneId !== undefined) add('i.zone_id = ?', f.zoneId);
+    if (f.hazardType !== undefined) add('i.hazard_type = ANY(?::text[])', HAZARD_STORED[f.hazardType]);
     if (f.level !== undefined) add('r.level = ?', f.level);
-    const from = 'FROM risk_result r JOIN inmueble i ON i.ingesta_id = r.ingestion_id AND i.id_inmueble = r.property_id';
+    const from = 'FROM risk_result r JOIN property i ON i.ingestion_id = r.ingestion_id AND i.property_id = r.property_id';
     const total = await this.pool.query<{ n: number }>(`SELECT count(*)::int AS n ${from} WHERE ${where.join(' AND ')}`, params);
     if (f.afterRank !== undefined) add('r.rank > ?', f.afterRank);
     params.push(f.limit);
-    const { rows } = await this.pool.query<ResultRow & { id_zona: string | null; barrio: string | null; localidad: string | null;
-      tipo_amenaza: string | null; num_personas: number | null; latitud: number; longitud: number }>(
-      `SELECT ${RESULT_COLUMNS}, i.id_zona, i.barrio, i.localidad, i.tipo_amenaza, i.num_personas, i.latitud, i.longitud
+    const { rows } = await this.pool.query<ResultRow & { zone_id: string | null; neighborhood: string | null; locality: string | null;
+      hazard_type: string | null; people_count: number | null; latitude: number; longitude: number }>(
+      `SELECT ${RESULT_COLUMNS}, i.zone_id, i.neighborhood, i.locality, i.hazard_type, i.people_count, i.latitude, i.longitude
          ${from} WHERE ${where.join(' AND ')} ORDER BY r.rank LIMIT $${params.length}`, params);
     return {
       total: total.rows[0]?.n ?? 0,
       rows: rows.map(r => ({
-        result: toResult(r), zoneId: r.id_zona ?? '', neighborhood: r.barrio ?? '', locality: r.localidad ?? '',
-        hazardType: r.tipo_amenaza, people: r.num_personas ?? 0, latitude: r.latitud, longitude: r.longitud,
+        result: toResult(r), zoneId: r.zone_id ?? '', neighborhood: r.neighborhood ?? '', locality: r.locality ?? '',
+        hazardType: r.hazard_type, people: r.people_count ?? 0, latitude: r.latitude, longitude: r.longitude,
       })),
     };
   }
 
   async getProperty(ingestionId: string, methodId: string, propertyId: string): Promise<PropertyRecord | null> {
-    const { rows } = await this.pool.query<ResultRow & { datos: RowData }>(
-      `SELECT ${RESULT_COLUMNS}, i.datos
-         FROM risk_result r JOIN inmueble i ON i.ingesta_id = r.ingestion_id AND i.id_inmueble = r.property_id
+    const { rows } = await this.pool.query<ResultRow & { data: RowData }>(
+      `SELECT ${RESULT_COLUMNS}, i.data
+         FROM risk_result r JOIN property i ON i.ingestion_id = r.ingestion_id AND i.property_id = r.property_id
         WHERE r.ingestion_id = $1 AND r.method_id = $2 AND r.property_id = $3 AND r.deleted_at IS NULL AND i.deleted_at IS NULL`,
       [ingestionId, methodId, propertyId]);
     const r = rows[0];
-    return r ? { result: toResult(r), data: r.datos } : null;
+    return r ? { result: toResult(r), data: r.data } : null;
   }
 
   async allResults(ingestionId: string, methodId: string): Promise<StoredRiskResult[]> {
