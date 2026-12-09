@@ -1,100 +1,105 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import alertas from '@/mocks/data/alertas.json';
-import comunicaciones from '@/mocks/data/comunicaciones_zonas.json';
-import familia from '@/mocks/data/familia_ficha.json';
-import indicadores from '@/mocks/data/indicadores.json';
-import plan from '@/mocks/data/plan.json';
+import { describe, expect, it } from 'vitest';
+import alerts from './fixtures/alerts.json';
+import family from './fixtures/family-profile.json';
+import indicators from './fixtures/indicators.json';
+import draft from './fixtures/notification-draft.json';
+import planZone from './fixtures/plan.ZI-05.json';
+import plan from './fixtures/plan.json';
 import { renderApp } from './renderApp';
 
-vi.mock('@/features/territorio/components/TerritorioMap', () => ({
-  default: () => <div data-testid="map" />,
-}));
+const T = { timeout: 5000 };
 
-describe('P-01 meta de reducción en Indicadores', () => {
-  it('se muestra sin pulsar «Simular», con cifras del backend y rótulo de escenario proyectado', async () => {
-    renderApp('/planificador/indicadores', 'planificador@demo.test');
-    const section = await screen.findByRole('region', { name: 'Meta de reducción' }, { timeout: 5000 });
-    const m = indicadores.metaReduccion;
+describe('P-01 reduction target in Indicators', () => {
+  it('shows the engine figures without simulating, labelled as projected scenario', async () => {
+    renderApp('/planner/indicators', 'planner');
+    const section = await screen.findByRole('region', { name: 'Meta de reducción' }, T);
+    const t = indicators.reductionTarget;
     expect(section).toHaveTextContent('Escenario proyectado');
-    const stat = within(section).getByText('Críticos que bajan de nivel').closest('.ant-statistic');
-    expect(stat).toHaveTextContent(String(m.criticosQueBajan));
-    expect(
-      within(section).getByText('Personas que bajan de nivel').closest('.ant-statistic'),
-    ).toHaveTextContent(String(m.personasQueBajan));
+    expect(within(section).getByText('Críticos que bajan de nivel').parentElement).toHaveTextContent(
+      String(t.criticalLowered),
+    );
+    expect(within(section).getByText('Personas que bajan de nivel').parentElement).toHaveTextContent('1.402');
+    // Official sample: 408 / 315 / 121 / 66
+    const levels = screen.getByRole('region', { name: 'Inmuebles por nivel' });
+    for (const n of ['408', '315', '121', '66']) expect(levels).toHaveTextContent(n);
   });
 });
 
-describe('P-04 plan por zona completo', () => {
-  it('muestra el nombre de la zona, la amenaza y el enlace al mapa; al expandir lista los inmuebles cubiertos', async () => {
-    renderApp('/planificador/plan', 'planificador@demo.test');
+describe('P-04 full plan by zone', () => {
+  it('shows the zone name, hazard and map link; selecting a zone lists its covered properties', async () => {
+    renderApp('/planner/plan', 'planner');
     const first = plan[0]!;
-    expect(await screen.findByText(first.nombre_zona, undefined, { timeout: 5000 })).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: `Ver la zona ${first.id_zona} en el mapa` });
-    expect(link).toHaveAttribute('href', expect.stringContaining(`zona=${first.id_zona}`));
+    expect(first.zoneId).toBe('ZI-05');
+    expect(await screen.findByText(first.zoneName, undefined, T)).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getAllByRole('button', { name: /expandir fila/i })[0]!);
-    expect(await screen.findByText(`Inmuebles cubiertos en ${first.id_zona}`)).toBeInTheDocument();
-    const mapLink = (await screen.findAllByRole('link', { name: /Ver INM-\d+ en el mapa/ }))[0]!;
-    expect(mapLink).toHaveAttribute('href', expect.stringMatching(/sel=INM-\d+/));
+    await user.click(screen.getByRole('button', { name: `Ver plan de la zona ${first.zoneId}` }));
+    expect(
+      await screen.findByRole('region', { name: `Inmuebles cubiertos en ${first.zoneId}` }, T),
+    ).toBeInTheDocument();
+    const zoneLink = screen.getByRole('link', { name: `Ver la zona ${first.zoneId} en el mapa` });
+    expect(zoneLink).toHaveAttribute('href', expect.stringContaining(`zoneId=${first.zoneId}`));
+    const propertyLinks = screen.getAllByRole('link', { name: /Ver INM-\d+ en el mapa/ });
+    expect(propertyLinks).toHaveLength(planZone.details.length);
+    expect(propertyLinks[0]).toHaveAttribute('href', expect.stringMatching(/sel=INM-\d+/));
   });
 });
 
-describe('P-02 comunicaciones y alertas simuladas', () => {
-  it('lista las alertas por lluvia calculadas y permite crear, previsualizar y aprobar una notificación simulada', async () => {
-    renderApp('/planificador/comunicaciones', 'planificador@demo.test');
-    expect(await screen.findByText(/Modo de prueba/, undefined, { timeout: 5000 })).toBeInTheDocument();
-    expect((await screen.findAllByRole('button', { name: 'Preparar alerta' })).length).toBeGreaterThan(0);
+describe('P-02 rain alerts and simulated notifications', () => {
+  it('lists computed rain alerts and creates, previews and approves a simulated notification', async () => {
+    const { api } = renderApp('/planner/communications', 'planner');
+    expect((await screen.findAllByRole('button', { name: 'Preparar alerta' }, T)).length).toBe(alerts.length);
     const user = userEvent.setup();
     await user.click(screen.getAllByRole('button', { name: 'Preparar alerta' })[0]!);
-    await user.click(await screen.findByRole('button', { name: /Crear borrador/ }));
+    await user.click(await screen.findByRole('button', { name: 'Crear borrador' }));
     const preview = await screen.findByLabelText('Vista previa del mensaje');
     expect(preview).toHaveTextContent('PRUEBA');
-    const zona = alertas[0]!.id_zona as keyof typeof comunicaciones;
-    const e = comunicaciones[zona];
-    expect(
-      screen.getByText(
-        (_, el) =>
-          el?.classList.contains('ant-typography') === true &&
-          el.textContent?.includes(`${e.hogaresElegibles} de ${e.hogaresTotal}`) === true,
-      ),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Continuar a la aprobación/ }));
-    await user.click(await screen.findByRole('button', { name: /Aprobar y enviar/ }));
+    expect(screen.getByText(/hogares de la zona/)).toHaveTextContent(
+      `${draft.householdsEligible} de ${draft.householdsTotal}`,
+    );
+    await user.click(screen.getByRole('button', { name: /Aprobar y enviar/ }));
     expect(await screen.findByText(/Envío simulado registrado/)).toBeInTheDocument();
+    expect(api.calls.some((c) => c.method === 'POST' && c.path === '/api/notifications')).toBe(true);
   });
-  it('el admin ve la sección pero no puede crear, y el servidor responde 403 al intento', async () => {
-    renderApp('/planificador/comunicaciones', 'admin@demo.test');
-    await screen.findByText(/Modo de prueba/, undefined, { timeout: 5000 });
-    expect(screen.queryByRole('button', { name: 'Nueva notificación' })).toBeNull();
-    const res = await fetch(`${window.location.origin}/api/notificaciones`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id_zona: 'ZI-01', canal: 'sms', tipo: 'alerta_zona' }),
-    });
-    expect(res.status).toBe(403);
+  it('admin sees alerts but cannot prepare notifications', async () => {
+    renderApp('/planner/communications', 'admin');
+    await screen.findByRole('region', { name: 'Alertas por lluvia' }, T);
+    await screen.findAllByText(alerts[0]!.zoneName, undefined, T);
+    expect(screen.queryByRole('button', { name: 'Preparar alerta' })).toBeNull();
   });
 });
 
-describe('P-03 ficha de familia', () => {
-  it('muestra nivel con etiqueta, qué hacer y consentimiento; es imprimible', async () => {
-    renderApp('/familia', 'familia@demo.test');
-    const sheet = await screen.findByRole('article', { name: 'Ficha para la familia' }, { timeout: 5000 });
-    for (const t of familia.queHacer) expect(within(sheet).getByText(t)).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: /Imprimir ficha/ })).toBeInTheDocument();
+describe('P-03 family sheet', () => {
+  it('shows level, what to do and consent; printable; no technical score', async () => {
+    renderApp('/family', 'family');
+    const sheet = await screen.findByRole('article', { name: 'Ficha para la familia' }, T);
+    for (const t of family.whatToDo) expect(within(sheet).getByText(t)).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Imprimir ficha' })).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent(/puntaje/i);
     const user = userEvent.setup();
-    const sw = within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso' });
+    const sw = within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso por SMS' });
     expect(sw).toBeChecked();
     await user.click(sw);
-    await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
     await waitFor(() =>
-      expect(within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso' })).not.toBeChecked(),
+      expect(
+        within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso por SMS' }),
+      ).not.toBeChecked(),
     );
   });
-  it('un planificador no accede a la ficha de familia', async () => {
-    renderApp('/familia', 'planificador@demo.test');
-    expect(await screen.findByText('Sin permiso')).toBeInTheDocument();
+  it('a planner cannot open the family sheet', async () => {
+    renderApp('/family', 'planner');
+    expect(await screen.findByText('Sin permiso', undefined, T)).toBeInTheDocument();
+  });
+});
+
+describe('role guards', () => {
+  it('field cannot open administration', async () => {
+    renderApp('/admin', 'field');
+    expect(await screen.findByText('Sin permiso', undefined, T)).toBeInTheDocument();
+  });
+  it('anonymous users are sent to login', async () => {
+    renderApp('/planner/plan', null);
+    expect(await screen.findByRole('button', { name: 'Ingresar' }, T)).toBeInTheDocument();
   });
 });

@@ -1,0 +1,1 @@
+{"label": "simulated_scenario", "scoreBefore": 100, "scoreAfter": 0, "unclippedScoreBefore": 127.3350935976083, "unclippedScoreAfter": 0, "levelBefore": "critical", "levelAfter": "low", "levelDrops": true, "componentsAfter": {"hazard": 0.896, "physicalVulnerability": 0.79, "socialVulnerability": 0.5825, "exposure": 0}}

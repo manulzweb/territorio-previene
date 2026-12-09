@@ -1,28 +1,19 @@
-import dayjs from 'dayjs';
-import 'dayjs/locale/es';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
-import timezone from 'dayjs/plugin/timezone';
-import utc from 'dayjs/plugin/utc';
+const int = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+const dec = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const pct = new Intl.NumberFormat('es-CO', { style: 'percent', maximumFractionDigits: 1 });
+const cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+const dateTime = new Intl.DateTimeFormat('es-CO', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'America/Bogota',
+});
 
-dayjs.extend(utc);
-dayjs.extend(timezone);
-dayjs.extend(customParseFormat);
-dayjs.locale('es');
-
-export const LOCALE = 'es-CO';
-export const TIME_ZONE = 'America/Bogota';
-
-const nf = new Intl.NumberFormat(LOCALE);
-const nf1 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const pf = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 1 });
-
-export const formatInt = (n: number): string => nf.format(n);
-export const formatScore = (n: number): string => nf1.format(n);
-export const formatPercent = (ratio: number): string => pf.format(ratio);
-
-export function formatDateTime(iso: string): string {
-  return dayjs(iso).tz(TIME_ZONE).format('DD/MM/YYYY HH:mm');
-}
-export function formatDate(iso: string): string {
-  return dayjs(iso).tz(TIME_ZONE).format('DD/MM/YYYY');
-}
+export const formatInt = (n: number | null | undefined) => (n == null ? '—' : int.format(n));
+export const formatScore = (n: number | null | undefined) => (n == null ? '—' : dec.format(n));
+export const formatPct = (share: number | null | undefined) => (share == null ? '—' : pct.format(share));
+export const formatCop = (n: number | null | undefined) => (n == null ? '—' : cop.format(n));
+export const formatDateTime = (iso: string | null | undefined) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : dateTime.format(d);
+};

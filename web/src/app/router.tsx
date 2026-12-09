@@ -4,21 +4,34 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
+  Link,
   Outlet,
   redirect,
+  type RouterHistory,
 } from '@tanstack/react-router';
-import { Button, Result } from 'antd';
-import { lazy, Suspense } from 'react';
-import { HOME_BY_ROLE, ROUTE_ROLES } from '@/features/auth/roles';
-import { ensureSession } from '@/features/auth/session';
-import { territorioSearchSchema } from '@/features/territorio/model/filters';
-import type { Rol, Sesion } from '@/shared/api/types';
-import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
-import { LoadingState } from '@/shared/ui/states';
-import { FIELD_NAV, SimpleShell, StaffShell } from './shells';
+import { z } from 'zod';
+import type { Role, Session } from '@/lib/api/types';
+import { HOME_BY_ROLE, ROUTE_ROLES } from '@/lib/auth/roles';
+import { ensureSession } from '@/lib/auth/session';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
+import { LoadingState } from '@/ui/states';
+import { Shell } from './Shell';
 
 interface RouterContext {
   queryClient: QueryClient;
+}
+
+function Message({ code, title, text }: { code: string; title: string; text: string }) {
+  return (
+    <div className="grid-bg flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="font-mono text-xs tracking-[0.3em] text-accent-400">{code}</p>
+      <h1 className="text-xl font-semibold text-ink-100">{title}</h1>
+      <p className="text-sm text-ink-300">{text}</p>
+      <Link to="/" className="mt-2 text-sm text-accent-300 underline-offset-4 hover:underline">
+        Ir al inicio
+      </Link>
+    </div>
+  );
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -27,17 +40,15 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
       <Outlet />
     </ErrorBoundary>
   ),
-  notFoundComponent: () => (
-    <Result status="404" title="Página no encontrada" extra={<Button href="/">Ir al inicio</Button>} />
-  ),
+  notFoundComponent: () => <Message code="404" title="Página no encontrada" text="La dirección no existe." />,
   pendingComponent: () => <LoadingState />,
 });
 
-/** Guarda complementaria: la autorización real es del backend (devuelve 401/403). */
-async function requireRole(qc: QueryClient, allowed: readonly Rol[]): Promise<Sesion> {
+/** Complementary guard: real authorization is the backend's (401/403). */
+async function requireRole(qc: QueryClient, allowed: readonly Role[]): Promise<Session> {
   const s = await ensureSession(qc);
   if (!s) throw redirect({ to: '/login' });
-  if (!allowed.includes(s.rol)) throw redirect({ to: '/403' });
+  if (!allowed.includes(s.role)) throw redirect({ to: '/403' });
   return s;
 }
 
@@ -46,7 +57,7 @@ const indexRoute = createRoute({
   path: '/',
   beforeLoad: async ({ context }) => {
     const s = await ensureSession(context.queryClient);
-    throw redirect({ to: s ? HOME_BY_ROLE[s.rol] : '/publico' });
+    throw redirect({ to: s ? HOME_BY_ROLE[s.role] : '/public' });
   },
 });
 
@@ -55,181 +66,192 @@ const loginRoute = createRoute({
   path: '/login',
   component: lazyRouteComponent(() => import('@/features/auth/LoginPage')),
 });
+
 const forbiddenRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/403',
-  component: () => (
-    <Result
-      status="403"
-      title="Sin permiso"
-      subTitle="Su rol no puede ver esta sección."
-      extra={<Button href="/">Ir al inicio</Button>}
-    />
-  ),
+  component: () => <Message code="403" title="Sin permiso" text="Su rol no puede ver esta sección." />,
 });
 
-// Público (sin sesión)
-const publicoLayout = createRoute({
+// Public (no session required)
+const publicLayout = createRoute({
   getParentRoute: () => rootRoute,
-  id: 'publico-layout',
-  beforeLoad: async ({ context }) => ({ sesion: await ensureSession(context.queryClient) }),
-  component: function PublicoLayout() {
-    const { sesion } = publicoLayout.useRouteContext();
-    return <SimpleShell rol={sesion?.rol} email={sesion?.email} />;
+  id: 'public-layout',
+  beforeLoad: async ({ context }) => ({ session: await ensureSession(context.queryClient) }),
+  component: function PublicLayout() {
+    const { session } = publicLayout.useRouteContext();
+    return <Shell session={session} />;
   },
 });
-const publicoRoute = createRoute({
-  getParentRoute: () => publicoLayout,
-  path: '/publico',
-  component: lazyRouteComponent(() => import('@/features/publico/PublicoPage')),
+const publicRoute = createRoute({
+  getParentRoute: () => publicLayout,
+  path: '/public',
+  component: lazyRouteComponent(() => import('@/features/public/PublicPage')),
 });
 
-// Planificador (y admin en lectura)
-const staffRoute = createRoute({
+// Planner (admin reads)
+export const territorySearchSchema = z.object({
+  level: z.enum(['low', 'medium', 'high', 'critical']).optional().catch(undefined),
+  hazardType: z.enum(['flood', 'landslide', 'wildfire']).optional().catch(undefined),
+  zoneId: z.string().optional().catch(undefined),
+  sel: z.string().optional().catch(undefined),
+});
+export type TerritorySearch = z.infer<typeof territorySearchSchema>;
+
+const plannerRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/planificador',
+  path: '/planner',
   beforeLoad: async ({ context }) => ({
-    sesion: await requireRole(context.queryClient, ROUTE_ROLES.planificador),
+    session: await requireRole(context.queryClient, ROUTE_ROLES.planner),
   }),
-  component: function Staff() {
-    const { sesion } = staffRoute.useRouteContext();
-    return <StaffShell rol={sesion.rol} email={sesion.email} />;
+  component: function Planner() {
+    const { session } = plannerRoute.useRouteContext();
+    return <Shell session={session} />;
   },
 });
-const TerritorioLazy = lazy(() =>
-  import('@/features/territorio/components/TerritorioPage').then((m) => ({ default: m.TerritorioPage })),
-);
-const territorioRoute = createRoute({
-  getParentRoute: () => staffRoute,
-  path: '/territorio',
-  validateSearch: territorioSearchSchema,
-  component: function Territorio() {
-    const search = territorioRoute.useSearch();
-    const navigate = territorioRoute.useNavigate();
-    const { sesion } = staffRoute.useRouteContext();
-    return (
-      <Suspense fallback={<LoadingState />}>
-        <TerritorioLazy
-          search={search}
-          onSearchChange={(s) => void navigate({ search: s })}
-          canSimulate={sesion.rol === 'planificador'}
-        />
-      </Suspense>
-    );
-  },
+const territoryRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/territory',
+  validateSearch: territorySearchSchema,
+  component: lazyRouteComponent(() => import('@/features/territory/TerritoryRoute'), 'PlannerTerritoryRoute'),
 });
 const planRoute = createRoute({
-  getParentRoute: () => staffRoute,
+  getParentRoute: () => plannerRoute,
   path: '/plan',
+  validateSearch: z.object({ zoneId: z.string().optional().catch(undefined) }),
   component: lazyRouteComponent(() => import('@/features/plan/PlanPage')),
 });
-const simRoute = createRoute({
-  getParentRoute: () => staffRoute,
-  path: '/simulacion',
-  beforeLoad: async ({ context }) => {
-    await requireRole(context.queryClient, ['planificador']);
-  },
-  component: lazyRouteComponent(() => import('@/features/plan/SimulacionPage')),
+const simulationRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/simulation',
+  component: lazyRouteComponent(() => import('@/features/plan/SimulationPage')),
 });
-const comunicacionesRoute = createRoute({
-  getParentRoute: () => staffRoute,
-  path: '/comunicaciones',
-  component: lazyRouteComponent(() => import('@/features/comunicaciones/ComunicacionesPage')),
+const indicatorsRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/indicators',
+  component: lazyRouteComponent(() => import('@/features/plan/IndicatorsPage')),
 });
-const indicadoresRoute = createRoute({
-  getParentRoute: () => staffRoute,
-  path: '/indicadores',
-  component: lazyRouteComponent(() => import('@/features/plan/IndicadoresPage')),
+const communicationsRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/communications',
+  component: lazyRouteComponent(() => import('@/features/communications/CommunicationsPage')),
 });
 
 // Admin
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin',
-  beforeLoad: async ({ context }) => ({ sesion: await requireRole(context.queryClient, ROUTE_ROLES.admin) }),
+  beforeLoad: async ({ context }) => ({ session: await requireRole(context.queryClient, ROUTE_ROLES.admin) }),
   component: function Admin() {
-    const { sesion } = adminRoute.useRouteContext();
-    return <StaffShell rol={sesion.rol} email={sesion.email} />;
+    const { session } = adminRoute.useRouteContext();
+    return <Shell session={session} />;
   },
 });
 const adminIndex = createRoute({
   getParentRoute: () => adminRoute,
   path: '/',
-  component: lazyRouteComponent(() => import('@/features/admin/AdminDashboard')),
+  component: lazyRouteComponent(() => import('@/features/admin/AdminPage')),
 });
 
-// Campo
-const campoRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/campo',
-  beforeLoad: async ({ context }) => ({ sesion: await requireRole(context.queryClient, ROUTE_ROLES.campo) }),
-  component: function Campo() {
-    const { sesion } = campoRoute.useRouteContext();
-    return <SimpleShell rol={sesion.rol} email={sesion.email} nav={FIELD_NAV} />;
-  },
-});
-const campoIndex = createRoute({
-  getParentRoute: () => campoRoute,
-  path: '/',
-  component: lazyRouteComponent(() => import('@/features/campo/VisitasPage')),
-});
-const campoMapa = createRoute({
-  getParentRoute: () => campoRoute,
-  path: '/mapa',
-  validateSearch: territorioSearchSchema,
-  component: function CampoMapa() {
-    const search = campoMapa.useSearch();
-    const navigate = campoMapa.useNavigate();
-    return (
-      <Suspense fallback={<LoadingState />}>
-        <TerritorioLazy
-          search={search}
-          onSearchChange={(s) => void navigate({ search: s })}
-          canSimulate={false}
-          mapOnly
-        />
-      </Suspense>
-    );
-  },
+const adminSessions = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/sessions',
+  component: lazyRouteComponent(() => import('@/features/sessions/ActiveSessionsPage')),
 });
 
-// Familia
-const familiaRoute = createRoute({
+const adminMessages = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/messages',
+  component: lazyRouteComponent(() => import('@/features/messages/MessagesPage')),
+});
+
+// Account (any signed-in role)
+const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/familia',
+  path: '/account',
   beforeLoad: async ({ context }) => ({
-    sesion: await requireRole(context.queryClient, ROUTE_ROLES.familia),
+    session: await requireRole(context.queryClient, ['admin', 'planner', 'field', 'family']),
   }),
-  component: function Familia() {
-    const { sesion } = familiaRoute.useRouteContext();
-    return <SimpleShell rol={sesion.rol} email={sesion.email} />;
+  component: function Account() {
+    const { session } = accountRoute.useRouteContext();
+    return <Shell session={session} />;
   },
 });
-const familiaIndex = createRoute({
-  getParentRoute: () => familiaRoute,
+const accountSessions = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/sessions',
+  component: lazyRouteComponent(() => import('@/features/sessions/MySessionsPage')),
+});
+
+// Field
+const fieldRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/field',
+  beforeLoad: async ({ context }) => ({ session: await requireRole(context.queryClient, ROUTE_ROLES.field) }),
+  component: function Field() {
+    const { session } = fieldRoute.useRouteContext();
+    return <Shell session={session} />;
+  },
+});
+const fieldIndex = createRoute({
+  getParentRoute: () => fieldRoute,
   path: '/',
-  component: lazyRouteComponent(() => import('@/features/familia/FamiliaPage')),
+  component: lazyRouteComponent(() => import('@/features/field/VisitsPage')),
+});
+const fieldMap = createRoute({
+  getParentRoute: () => fieldRoute,
+  path: '/map',
+  validateSearch: territorySearchSchema,
+  component: lazyRouteComponent(() => import('@/features/territory/TerritoryRoute'), 'FieldTerritoryRoute'),
+});
+
+// Family
+const familyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/family',
+  beforeLoad: async ({ context }) => ({
+    session: await requireRole(context.queryClient, ROUTE_ROLES.family),
+  }),
+  component: function Family() {
+    const { session } = familyRoute.useRouteContext();
+    return <Shell session={session} />;
+  },
+});
+const familyIndex = createRoute({
+  getParentRoute: () => familyRoute,
+  path: '/',
+  component: lazyRouteComponent(() => import('@/features/family/FamilyPage')),
 });
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   forbiddenRoute,
-  publicoLayout.addChildren([publicoRoute]),
-  staffRoute.addChildren([territorioRoute, planRoute, simRoute, indicadoresRoute, comunicacionesRoute]),
-  adminRoute.addChildren([adminIndex]),
-  campoRoute.addChildren([campoIndex, campoMapa]),
-  familiaRoute.addChildren([familiaIndex]),
+  publicLayout.addChildren([publicRoute]),
+  plannerRoute.addChildren([
+    territoryRoute,
+    planRoute,
+    simulationRoute,
+    indicatorsRoute,
+    communicationsRoute,
+  ]),
+  adminRoute.addChildren([adminIndex, adminSessions, adminMessages]),
+  accountRoute.addChildren([accountSessions]),
+  fieldRoute.addChildren([fieldIndex, fieldMap]),
+  familyRoute.addChildren([familyIndex]),
 ]);
 
-export function createAppRouter(queryClient: QueryClient) {
+export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
   return createRouter({
     routeTree,
     context: { queryClient },
     defaultPreload: 'intent',
     scrollRestoration: true,
+    ...(history ? { history } : {}),
   });
 }
+
+export const routes = { territoryRoute, fieldMap, planRoute, plannerRoute };
 
 declare module '@tanstack/react-router' {
   interface Register {

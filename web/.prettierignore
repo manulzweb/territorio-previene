@@ -1,8 +1,8 @@
 dist
 coverage
 pnpm-lock.yaml
-src/shared/api/schema.d.ts
-src/mocks/data
+src/lib/api/schema.d.ts
 playwright-report
 test-results
 public/maplibre
+src/test/fixtures/*.json
