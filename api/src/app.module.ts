@@ -16,9 +16,14 @@ import { NotificationsController } from "./notifications/notifications.controlle
 import { NotificationsService } from "./notifications/notifications.service.js";
 import { FamilyController } from "./family/family.controller.js";
 import { FamilyService } from "./family/family.service.js";
+import { AuditModule } from "./audit/audit.module.js";
+import { ConsentModule } from "./consent/consent.module.js";
+import { FieldModule } from "./field/field.module.js";
+import { ReportsModule } from "./reports/reports.module.js";
 
 @Module({
-  imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule],
+  imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule,
+    AuditModule, FieldModule, ConsentModule, ReportsModule],
   controllers: [HealthController, MeController, IngestionsController, AlertsController, IndicatorsController,
     NotificationsController, FamilyController],
   providers: [IngestionsService, PipelineRunner, NotificationsService, FamilyService],

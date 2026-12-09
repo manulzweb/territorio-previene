@@ -1,0 +1,295 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import PDFDocument from "pdfkit";
+import { RISK_LEVELS } from "../plan/types.js";
+import {
+  bogotaDate, cop, HAZARD_LABEL, LEVEL_COLOR, LEVEL_LABEL, MEASURE_LABEL, pct, type ZoneReportModel,
+} from "./zone-report.model.js";
+
+type Doc = PDFKit.PDFDocument;
+
+const BRAND = "#123B5D";
+const INK = "#1F2933";
+const MUTED = "#52606D";
+const RULE = "#D9E2EC";
+const MARGIN = 48;
+let FONT = "Helvetica";
+let BOLD = "Helvetica-Bold";
+
+/**
+ * Liberation Sans (SIL OFL, data/fonts) is embedded so Spanish text, arrows and ≤/≥ render; the standard Helvetica
+ * only covers WinAnsi. Falls back to Helvetica if the files are missing (the arrows then degrade).
+ */
+function registerFonts(doc: Doc) {
+  const dir = process.env.REPORT_FONT_DIR ?? join(process.cwd(), "data", "fonts");
+  const regular = join(dir, "LiberationSans-Regular.ttf");
+  const bold = join(dir, "LiberationSans-Bold.ttf");
+  if (existsSync(regular) && existsSync(bold)) {
+    doc.registerFont("Body", regular);
+    doc.registerFont("Body-Bold", bold);
+    FONT = "Body";
+    BOLD = "Body-Bold";
+  } else {
+    FONT = "Helvetica";
+    BOLD = "Helvetica-Bold";
+  }
+}
+
+export interface RenderOptions {
+  /** Uncompressed streams (tests read the text back). */
+  compress?: boolean;
+}
+
+function width(doc: Doc) {
+  return doc.page.width - MARGIN * 2;
+}
+
+function ensureSpace(doc: Doc, needed: number) {
+  if (doc.y + needed > doc.page.height - MARGIN - 30) doc.addPage();
+}
+
+function sectionTitle(doc: Doc, text: string) {
+  ensureSpace(doc, 60);
+  doc.moveDown(0.8);
+  doc.font(BOLD).fontSize(13).fillColor(BRAND).text(text, MARGIN, doc.y);
+  const y = doc.y + 2;
+  doc.moveTo(MARGIN, y).lineTo(MARGIN + width(doc), y).lineWidth(0.8).strokeColor(RULE).stroke();
+  doc.moveDown(0.5);
+}
+
+function header(doc: Doc, m: ZoneReportModel) {
+  doc.rect(0, 0, doc.page.width, 92).fill(BRAND);
+  doc.font(BOLD).fontSize(10).fillColor("#BCCCDC").text("PrevIA · Territorio Previene", MARGIN, 22);
+  doc.font(BOLD).fontSize(20).fillColor("#FFFFFF")
+    .text(`${m.zone.zoneName ?? m.zone.zoneId}`, MARGIN, 38, { width: width(doc), ellipsis: true, lineBreak: false });
+  doc.font(FONT).fontSize(10).fillColor("#D9E2EC")
+    .text(`Zona ${m.zone.zoneId} · Amenaza: ${m.hazardLabel} · Prioridad ${m.zone.priority} de ${m.zoneCount}`, MARGIN, 66);
+  doc.y = 110;
+  doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(
+    `Generado el ${bogotaDate(m.generatedAt)} (hora de Bogotá) · Edición ${m.ingestionId} · Perfil de riesgo ${m.methodId} · Plan ${m.planId}`,
+    MARGIN, doc.y, { width: width(doc) });
+}
+
+function kpis(doc: Doc, m: ZoneReportModel) {
+  const items: Array<[string, string]> = [
+    ["Inmuebles", String(m.totalProperties)],
+    ["Personas en el plan", String(m.zone.peopleCount)],
+    ["Altos y críticos", pct(m.zone.highCriticalProperties, m.totalProperties)],
+    ["Índice de prioridad", m.zone.priorityIndex.toFixed(2)],
+  ];
+  const top = doc.y + 10;
+  const w = (width(doc) - 3 * 10) / 4;
+  items.forEach(([label, value], i) => {
+    const x = MARGIN + i * (w + 10);
+    doc.roundedRect(x, top, w, 52, 4).lineWidth(0.8).strokeColor(RULE).stroke();
+    doc.font(BOLD).fontSize(16).fillColor(INK).text(value, x + 10, top + 9, { width: w - 20 });
+    doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(label, x + 10, top + 33, { width: w - 20 });
+  });
+  doc.y = top + 62;
+}
+
+/** Horizontal bars per level: current situation vs. projected scenario after the plan. */
+function distribution(doc: Doc, m: ZoneReportModel) {
+  sectionTitle(doc, "Distribución del riesgo");
+  doc.font(FONT).fontSize(9).fillColor(MUTED).text(
+    "Inmuebles de la zona por nivel de riesgo, hoy y en el escenario proyectado si se aplica el plan.", MARGIN, doc.y, { width: width(doc) });
+  doc.moveDown(0.5);
+  const labelW = 60;
+  const countW = 70;
+  const barMax = width(doc) - labelW - countW;
+  const max = Math.max(1, ...RISK_LEVELS.flatMap((l) => [m.levelsBefore[l], m.levelsAfter[l]]));
+  for (const level of [...RISK_LEVELS].reverse()) {
+    ensureSpace(doc, 34);
+    const y = doc.y;
+    doc.font(BOLD).fontSize(9).fillColor(INK).text(LEVEL_LABEL[level], MARGIN, y + 4, { width: labelW });
+    const before = m.levelsBefore[level];
+    const after = m.levelsAfter[level];
+    const x = MARGIN + labelW;
+    doc.rect(x, y, Math.max(1, (before / max) * barMax), 11).fill(LEVEL_COLOR[level]);
+    doc.rect(x, y + 13, Math.max(1, (after / max) * barMax), 7).fillOpacity(0.45).fill(LEVEL_COLOR[level]).fillOpacity(1);
+    doc.font(FONT).fontSize(8.5).fillColor(INK)
+      .text(`${before} → ${after}`, MARGIN + labelW + barMax + 6, y + 4, { width: countW - 6 });
+    doc.y = y + 26;
+  }
+  doc.font(FONT).fontSize(8).fillColor(MUTED).text(
+    "Barra gruesa: situación actual (calculado). Barra delgada: escenario proyectado (simulación, no medición).",
+    MARGIN, doc.y, { width: width(doc) });
+}
+
+interface Column { title: string; width: number; align?: "left" | "right" | "center" }
+
+function table(doc: Doc, columns: Column[], rows: string[][], fontSize = 8.5) {
+  const total = columns.reduce((s, c) => s + c.width, 0);
+  const scale = width(doc) / total;
+  const cols = columns.map((c) => ({ ...c, width: c.width * scale }));
+  ensureSpace(doc, 20 + Math.min(rows.length, 4) * 22);
+  const drawHeader = () => {
+    const y = doc.y;
+    doc.rect(MARGIN, y, width(doc), 18).fill("#F0F4F8");
+    let x = MARGIN;
+    for (const c of cols) {
+      doc.font(BOLD).fontSize(fontSize).fillColor(INK).text(c.title, x + 4, y + 5, { width: c.width - 8, align: c.align ?? "left" });
+      x += c.width;
+    }
+    doc.y = y + 20;
+  };
+  drawHeader();
+  for (const row of rows) {
+    doc.font(FONT).fontSize(fontSize);
+    const h = Math.max(...row.map((cell, i) => doc.heightOfString(cell, { width: cols[i].width - 8 }))) + 8;
+    if (doc.y + h > doc.page.height - MARGIN - 30) { doc.addPage(); drawHeader(); }
+    const y = doc.y;
+    let x = MARGIN;
+    row.forEach((cell, i) => {
+      doc.font(FONT).fontSize(fontSize).fillColor(INK).text(cell, x + 4, y + 4, { width: cols[i].width - 8, align: cols[i].align ?? "left" });
+      x += cols[i].width;
+    });
+    doc.moveTo(MARGIN, y + h).lineTo(MARGIN + width(doc), y + h).lineWidth(0.5).strokeColor(RULE).stroke();
+    doc.y = y + h;
+  }
+}
+
+function plan(doc: Doc, m: ZoneReportModel) {
+  sectionTitle(doc, "Plan de prevención");
+  doc.font(FONT).fontSize(9).fillColor(INK).text(
+    `Medida principal de la zona: ${MEASURE_LABEL[m.zone.measure]} (${m.zone.rule.split(" ")[0] ?? ""}). Las cuatro medidas se evalúan en orden: reubicar, mitigar, vigilar y controlar, comunicar.`,
+    MARGIN, doc.y, { width: width(doc) });
+  doc.moveDown(0.5);
+  table(doc, [
+    { title: "Regla", width: 34 }, { title: "Medida", width: 90 }, { title: "Inmuebles", width: 52, align: "right" },
+    { title: "Personas", width: 50, align: "right" }, { title: "Criterio aplicado", width: 290 },
+  ], m.measures.map((l) => [l.ruleId, l.label, String(l.properties), String(l.people), l.description]));
+}
+
+function target(doc: Doc, m: ZoneReportModel) {
+  const t = m.zone.target;
+  sectionTitle(doc, "Meta de reducción (escenario proyectado)");
+  const lines = [
+    `Inmuebles críticos: ${t.criticalBefore} → ${t.criticalAfter} (${t.criticalLowered} salen del nivel crítico).`,
+    `Inmuebles que bajan al menos un nivel: ${t.propertiesLowered} (${t.propertiesLoweredByMitigation} por mitigación, ${t.propertiesLoweredByRelocation} por reubicación), con ${t.peopleLowered} personas.`,
+    `Personas en inmuebles críticos: ${t.criticalPeopleBefore} → ${t.criticalPeopleAfter}.`,
+    `Población vulnerable en críticos (menores de 5, adultos mayores, discapacidad): ${t.vulnerableCriticalBefore.childrenUnder5}/${t.vulnerableCriticalBefore.olderAdults}/${t.vulnerableCriticalBefore.peopleWithDisability} → ${t.vulnerableCriticalAfter.childrenUnder5}/${t.vulnerableCriticalAfter.olderAdults}/${t.vulnerableCriticalAfter.peopleWithDisability}.`,
+    `Hogares alcanzables por comunicación con autorización: ${m.zone.reachableHouseholds}. Visitas técnicas que genera el plan: ${m.zone.technicalVisits}.`,
+  ];
+  if (m.visits) lines.push(`Visitas de campo registradas en la edición vigente: ${m.visits.done} realizadas, ${m.visits.pending} pendientes.`);
+  doc.font(FONT).fontSize(9).fillColor(INK);
+  for (const l of lines) { ensureSpace(doc, 16); doc.text(`•  ${l}`, MARGIN, doc.y, { width: width(doc) }); doc.moveDown(0.2); }
+  if (m.zone.sensitivity.length) {
+    doc.moveDown(0.4);
+    const label = { optimistic: "Optimista", base: "Base", conservative: "Conservador" } as const;
+    table(doc, [
+      { title: "Sensibilidad (±20 %)", width: 120 }, { title: "Críticos después", width: 90, align: "right" },
+      { title: "Inmuebles que bajan", width: 90, align: "right" }, { title: "Personas", width: 80, align: "right" },
+    ], m.zone.sensitivity.map((s) => [label[s.label], String(s.criticalAfter), String(s.propertiesLowered), String(s.peopleLowered)]));
+  }
+}
+
+function cost(doc: Doc, m: ZoneReportModel) {
+  const c = m.zone.cost;
+  if (!c) return;
+  sectionTitle(doc, "Costo de referencia");
+  doc.font(FONT).fontSize(9).fillColor(INK).text(
+    `Total conocido: ${cop(c.knownTotalCop)}${c.complete ? "" : " (incompleto: faltan cantidades de obra)"}.`, MARGIN, doc.y, { width: width(doc) });
+  doc.moveDown(0.4);
+  table(doc, [
+    { title: "Concepto", width: 200 }, { title: "Cantidad", width: 60, align: "right" }, { title: "Unidad", width: 80 },
+    { title: "Subtotal", width: 120, align: "right" },
+  ], c.lines.map((l) => [l.item, l.quantity === null ? "Sin dato" : String(l.quantity), l.unit, cop(l.subtotalCop)]));
+  if (c.note) doc.moveDown(0.3).font(FONT).fontSize(8).fillColor(MUTED).text(c.note, MARGIN, doc.y, { width: width(doc) });
+}
+
+function properties(doc: Doc, m: ZoneReportModel) {
+  if (!m.topProperties.length) return;
+  sectionTitle(doc, `Inmuebles priorizados (primeros ${m.topProperties.length})`);
+  table(doc, [
+    { title: "#", width: 24, align: "right" }, { title: "Inmueble", width: 80 }, { title: "Nivel actual", width: 70 },
+    { title: "Proyectado", width: 70 }, { title: "Medida principal", width: 130 }, { title: "Personas", width: 54, align: "right" },
+  ], m.topProperties.map((p) => [String(p.order), p.propertyId, `${LEVEL_LABEL[p.levelBefore]} (${p.scoreBefore.toFixed(1)})`,
+    `${LEVEL_LABEL[p.levelAfter]} (${p.scoreAfter.toFixed(1)})`, MEASURE_LABEL[p.mainMeasure], String(p.people)]));
+  doc.moveDown(0.3).font(FONT).fontSize(8).fillColor(MUTED).text(
+    "Sin datos personales: solo identificadores de inmueble. La reubicación reduce la exposición; el riesgo físico del sitio original persiste.",
+    MARGIN, doc.y, { width: width(doc) });
+}
+
+function footers(doc: Doc, note: string) {
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i++) {
+    doc.switchToPage(i);
+    // Writing inside the bottom margin would make pdfkit add a page: lift the margin while drawing the footer.
+    const bottom = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    const y = doc.page.height - MARGIN + 4;
+    doc.font(FONT).fontSize(7).fillColor(MUTED);
+    doc.text(note, MARGIN, y, { width: width(doc) - 70, height: 20, ellipsis: true });
+    doc.text(`Página ${i + 1} de ${range.count}`, MARGIN + width(doc) - 60, y, { width: 60, align: "right", lineBreak: false });
+    doc.page.margins.bottom = bottom;
+  }
+}
+
+function zoneSection(doc: Doc, m: ZoneReportModel) {
+  header(doc, m);
+  kpis(doc, m);
+  distribution(doc, m);
+  plan(doc, m);
+  target(doc, m);
+  cost(doc, m);
+  properties(doc, m);
+}
+
+function toBuffer(doc: Doc): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    doc.on("data", (c: Buffer) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+  });
+}
+
+function newDoc(title: string, opts: RenderOptions): Doc {
+  const doc = new PDFDocument({
+    size: "A4", margin: MARGIN, bufferPages: true, compress: opts.compress ?? true,
+    info: { Title: title, Author: "PrevIA · Territorio Previene", Subject: "Reporte de riesgo y plan de prevención por zona" },
+  });
+  registerFonts(doc);
+  return doc;
+}
+
+export async function renderZoneReport(m: ZoneReportModel, opts: RenderOptions = {}): Promise<Buffer> {
+  const doc = newDoc(`Reporte de zona ${m.zone.zoneId}`, opts);
+  const done = toBuffer(doc);
+  zoneSection(doc, m);
+  footers(doc, m.assumptionsNote);
+  doc.end();
+  return done;
+}
+
+/** Cover with every zone in priority order, then one section per zone. */
+export async function renderAllZonesReport(models: ZoneReportModel[], opts: RenderOptions = {}): Promise<Buffer> {
+  const doc = newDoc("Reporte de zonas", opts);
+  const done = toBuffer(doc);
+  const first = models[0];
+  doc.rect(0, 0, doc.page.width, 92).fill(BRAND);
+  doc.font(BOLD).fontSize(10).fillColor("#BCCCDC").text("PrevIA · Territorio Previene", MARGIN, 22);
+  doc.font(BOLD).fontSize(20).fillColor("#FFFFFF").text("Riesgo y plan de prevención por zona", MARGIN, 38);
+  doc.y = 110;
+  if (first) {
+    doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(
+      `Generado el ${bogotaDate(first.generatedAt)} (hora de Bogotá) · Edición ${first.ingestionId} · Perfil ${first.methodId}`,
+      MARGIN, doc.y, { width: width(doc) });
+  }
+  sectionTitle(doc, "Zonas en orden de intervención");
+  table(doc, [
+    { title: "Prioridad", width: 62, align: "right" }, { title: "Zona", width: 128 }, { title: "Amenaza", width: 80 },
+    { title: "Medida principal", width: 110 }, { title: "Críticos", width: 50, align: "right" },
+    { title: "Altos y críticos", width: 70, align: "right" }, { title: "Inmuebles", width: 64, align: "right" },
+  ], models.map((m) => [String(m.zone.priority), `${m.zone.zoneName ?? m.zone.zoneId} (${m.zone.zoneId})`,
+    m.zone.hazardType ? HAZARD_LABEL[m.zone.hazardType] ?? m.zone.hazardType : "Sin dato", MEASURE_LABEL[m.zone.measure],
+    String(m.levelsBefore.critical), pct(m.zone.highCriticalProperties, m.totalProperties), String(m.totalProperties)]));
+  for (const m of models) {
+    doc.addPage();
+    zoneSection(doc, m);
+  }
+  footers(doc, first?.assumptionsNote ?? "");
+  doc.end();
+  return done;
+}
