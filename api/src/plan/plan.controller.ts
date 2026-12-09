@@ -1,13 +1,9 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "@thallesp/nestjs-better-auth";
+import { csvCell } from "./csv.js";
 import { MEASURE_LABEL } from "./plan.engine.js";
 import { PlanService, withoutDetails, type PlanSimulationRequest } from "./plan.service.js";
 import type { PlanSimulationResult, PlanSummary, PlanZone, PlanZoneDetail } from "./types.js";
-
-function cell(v: string | number): string {
-  const t = String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-}
 
 /**
  * Deliverable 3 header (data file required by the challenge, kept in Spanish like results.csv; NAMING.md §8.6).
@@ -43,7 +39,7 @@ export class PlanController {
     const rows = zones.map((z) => [
       z.priority, z.zoneId, MEASURE_LABEL[z.measure], z.propertyCount, z.peopleCount, z.priorityIndex.toFixed(2),
       z.target.criticalBefore, z.target.criticalAfter, z.target.criticalLowered, z.target.peopleLowered, z.rule,
-    ].map(cell).join(","));
+    ].map(csvCell).join(","));
     return [PLAN_CSV_HEADER.join(","), ...rows].join("\n") + "\n";
   }
 
