@@ -28,6 +28,10 @@ tags:
   - { name: notifications, description: "Bonus P1" }
   - { name: messages, description: "Outbound message queue (BullMQ), email/SMS templates and admin dashboard" }
   - { name: system, description: "Health and configuration" }
+  - { name: audit, description: "Audit log of staff actions (admin)" }
+  - { name: field, description: "Field visits with photo and geolocation" }
+  - { name: consent, description: "Ley 1581 de 2012 consent: privacy notice, records and pre-send check" }
+  - { name: reports, description: "PDF reports per zone" }
 
 security:
   - session: []
@@ -81,6 +85,7 @@ components:
         - RISK_UNAVAILABLE
         - INVITATION_EXPIRED
         - CANNOT_DEACTIVATE_ADMIN
+        - FIELD_ZONE_NOT_ASSIGNED
 
     Error:
       type: object
@@ -655,15 +660,32 @@ components:
         level: { $ref: '#/components/schemas/RiskLevel' }
         neighborhood: { type: string }
         approxAddress: { type: string }
-        lon: { type: number }
-        lat: { type: number }
+        lon: { type: number, description: Property coordinates. }
+        lat: { type: number, description: Property coordinates. }
+        zoneId: { type: string }
+        visitedAt: { type: string, format: date-time, description: Only `done` visits. }
+        visitedBy: { type: string, description: User id of the field officer. }
+        notes: { type: string }
+        observedStructuralState: { $ref: '#/components/schemas/StructuralState' }
+        capturedLat: { type: number, description: Position captured by the device. }
+        capturedLon: { type: number }
+        accuracyM: { type: number, description: GPS accuracy reported by the device (m). }
+        distanceToPropertyM: { type: integer, description: Distance between the captured position and the property. }
+        locationMismatch: { type: boolean, description: "Farther than 150 m plus the GPS accuracy (capped at 100 m)." }
+        photoIds: { type: array, items: { type: string, format: uuid } }
+    StructuralState: { type: string, enum: [good, fair, poor, unknown] }
     NewVisit:
       type: object
-      required: [propertyId]
+      description: The visit is recorded with the device position; the property must be in the field user's zone.
+      required: [propertyId, lat, lon]
       properties:
         propertyId: { type: string }
-        notes: { type: string }
-        observedStructuralState: { type: string }
+        notes: { type: string, maxLength: 2000 }
+        observedStructuralState: { $ref: '#/components/schemas/StructuralState' }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lon: { type: number, minimum: -180, maximum: 180 }
+        accuracyM: { type: number, minimum: 0 }
+        visitedAt: { type: string, format: date-time, description: "Defaults to now; at most 7 days old (offline sync)." }
     Invitation:
       type: object
       required: [url, qrSvg, expiresAt]
@@ -731,6 +753,171 @@ components:
         createdAt: { type: string, format: date-time }
         approvedAt: { type: string, format: date-time, nullable: true }
         provenance: { $ref: '#/components/schemas/Provenance' }
+
+    # ---------- Audit log ----------
+    AuditOutcome: { type: string, enum: [success, failure] }
+    AuditLogItem:
+      type: object
+      description: One staff action. Never stores request bodies, passwords, contacts or free text.
+      required: [id, actorId, action, createdAt]
+      properties:
+        id: { type: integer }
+        actorId: { type: string }
+        actorEmail: { type: string, nullable: true }
+        actorRole: { type: string, nullable: true }
+        action: { type: string, example: ingestions.publish }
+        entityType: { type: string, nullable: true, example: ingestion }
+        entityId: { type: string, nullable: true }
+        ingestionId: { type: string, format: uuid, nullable: true }
+        outcome: { type: string, enum: [success, failure], nullable: true }
+        details: { type: object, nullable: true, additionalProperties: true, description: "method, route, params, queryKeys, status, durationMs" }
+        createdAt: { type: string, format: date-time }
+    AuditLogPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditLogItem' } }
+        nextCursor: { type: integer, nullable: true, description: Pass as `before` to get the next page. }
+
+    # ---------- Field ----------
+    FieldAssignment:
+      type: object
+      required: [id, email, role, zoneId]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [field] }
+        zoneId: { type: string }
+    FieldUser:
+      type: object
+      required: [id, email, zoneId]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string, nullable: true }
+        zoneId: { type: string, nullable: true }
+    MyFieldAssignment:
+      type: object
+      required: [zoneId]
+      properties: { zoneId: { type: string, nullable: true } }
+    VisitPhoto:
+      type: object
+      required: [id, visitId, mimeType, sizeBytes]
+      properties:
+        id: { type: string, format: uuid }
+        visitId: { type: string, format: uuid }
+        mimeType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: integer }
+    VisitDeactivation:
+      type: object
+      required: [id, deactivated]
+      properties:
+        id: { type: string, format: uuid }
+        deactivated: { type: boolean, enum: [true] }
+
+    # ---------- Consent (Ley 1581 de 2012) ----------
+    ConsentChannel: { type: string, enum: [sms, whatsapp, email] }
+    ConsentBasis:
+      type: string
+      enum: [explicit, imported, revoked, outdated_policy, no_consent, household_not_found]
+      description: |
+        explicit: recorded with the current privacy notice. imported: the published edition's authorization on the
+        preferred channel (SMS/WhatsApp only; blocked when CONSENT_STRICT=true). revoked: latest record is a refusal.
+        outdated_policy: granted under an older notice (blocked when CONSENT_STRICT=true).
+    ConsentPolicy:
+      type: object
+      required: [version, purpose, text, textSha256, effectiveFrom]
+      properties:
+        version: { type: string, example: 2026-12-v1 }
+        purpose: { type: string, example: risk_notifications }
+        text: { type: string, description: Privacy notice shown before asking for consent (Spanish). }
+        textSha256: { type: string }
+        effectiveFrom: { type: string, format: date-time }
+    ConsentRecordRequest:
+      type: object
+      required: [householdId, channel, accepted, policyVersion]
+      properties:
+        householdId: { type: string }
+        channel: { $ref: '#/components/schemas/ConsentChannel' }
+        accepted: { type: boolean, description: false records a refusal or revocation. }
+        policyVersion: { type: string, description: Must be the current notice version (proves it was shown). }
+        visitId: { type: string, format: uuid }
+    ConsentRecord:
+      type: object
+      required: [id, householdId, channel, accepted, policyVersion, source, recordedAt]
+      properties:
+        id: { type: integer }
+        householdId: { type: string }
+        channel: { $ref: '#/components/schemas/ConsentChannel' }
+        accepted: { type: boolean }
+        policyVersion: { type: string }
+        source: { type: string, enum: [field_visit] }
+        recordedAt: { type: string, format: date-time }
+    ConsentDecision:
+      type: object
+      required: [householdId, channel, allowed, basis, policyVersion, decidedAt]
+      properties:
+        householdId: { type: string }
+        channel: { $ref: '#/components/schemas/ConsentChannel' }
+        allowed: { type: boolean }
+        basis: { $ref: '#/components/schemas/ConsentBasis' }
+        policyVersion: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+    ConsentCheckRequest:
+      type: object
+      description: Either `items` (1 to 1000) or `zoneId` + `channel`.
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required: [householdId, channel]
+            properties:
+              householdId: { type: string }
+              channel: { $ref: '#/components/schemas/ConsentChannel' }
+        zoneId: { type: string }
+        channel: { $ref: '#/components/schemas/ConsentChannel' }
+    ConsentCheckResult:
+      type: object
+      description: "`decisions` always; the zone fields only when the request used `zoneId`."
+      required: [decisions]
+      properties:
+        decisions: { type: array, items: { $ref: '#/components/schemas/ConsentDecision' } }
+        zoneId: { type: string }
+        channel: { $ref: '#/components/schemas/ConsentChannel' }
+        strict: { type: boolean }
+        householdsTotal: { type: integer }
+        householdsAllowed: { type: integer }
+        byBasis: { type: object, additionalProperties: { type: integer } }
+    PropertyHouseholdConsent:
+      type: object
+      description: Pseudonymous household id and its current decision per channel (no names or contacts).
+      required: [householdId, people, current]
+      properties:
+        householdId: { type: string }
+        people: { type: integer, nullable: true }
+        current: { type: array, items: { $ref: '#/components/schemas/ConsentDecision' } }
+    HouseholdConsentHistory:
+      type: object
+      required: [householdId, current, records]
+      properties:
+        householdId: { type: string }
+        current: { type: array, items: { $ref: '#/components/schemas/ConsentDecision' } }
+        records:
+          type: array
+          items:
+            type: object
+            required: [id, channel, accepted, source, recordedAt]
+            properties:
+              id: { type: integer }
+              channel: { $ref: '#/components/schemas/ConsentChannel' }
+              accepted: { type: boolean }
+              policyVersion: { type: string, nullable: true }
+              source: { type: string, enum: [family_portal, field_visit, imported] }
+              capturedBy: { type: string, nullable: true }
+              visitId: { type: string, format: uuid, nullable: true }
+              recordedAt: { type: string, format: date-time }
 
 paths:
   # ---------- System ----------
@@ -1098,11 +1285,11 @@ paths:
       tags: [users]
       operationId: assignFieldZone
       x-roles: [planner]
-      summary: Assign a zone to a field user
+      summary: Assign a zone to a field user (one active zone; reassigning soft-deletes the previous one)
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ZoneAssignment' } } } }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FieldAssignment' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
   /visits:
     get:
@@ -1110,14 +1297,27 @@ paths:
       operationId: listVisits
       x-roles: [admin, planner, field]
       summary: Zone visits (field only sees its own zone)
-      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Visit' } } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+      description: Pending visits (critical level, 2026 construction without visit, imputed data at high level) by risk rank, then recorded visits.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, done] } }
+        - { name: zoneId, in: query, description: Admin and planner only; field users always get their zone., schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Visit' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: "`FIELD_ZONE_NOT_ASSIGNED` or `NO_PUBLISHED_EDITION`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     post:
       tags: [users]
       operationId: createVisit
       x-roles: [field]
-      summary: Record a visit (bonus)
+      summary: Record a visit with the device position
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewVisit' } } } }
-      responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Visit' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Visit' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Role not allowed or property outside the field user's zone, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ---------- Family ----------
   /households/{householdId}/invitation:
@@ -1295,3 +1495,173 @@ paths:
         - { name: zoneName, in: query, schema: { type: string, maxLength: 60 } }
       responses:
         '200': { description: "{ version, channel, level, templateId, subject, text, html, segments }", content: { application/json: { schema: { type: object } } } }
+
+  # ---------- Audit log ----------
+  /audit-log:
+    get:
+      tags: [audit]
+      operationId: listAuditLog
+      x-roles: [admin]
+      summary: Staff actions, newest first (keyset pagination)
+      parameters:
+        - { name: actorId, in: query, schema: { type: string } }
+        - { name: action, in: query, description: Prefix match (e.g. `ingestions.`), schema: { type: string } }
+        - { name: entityType, in: query, schema: { type: string } }
+        - { name: entityId, in: query, schema: { type: string } }
+        - { name: outcome, in: query, schema: { $ref: '#/components/schemas/AuditOutcome' } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: before, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuditLogPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /audit-log.csv:
+    get:
+      tags: [audit]
+      operationId: exportAuditLogCsv
+      x-roles: [admin]
+      summary: Same filters as listAuditLog, up to 5000 rows (the export itself is audited)
+      responses:
+        '200': { description: CSV, content: { text/csv: { schema: { type: string } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------- Field visits ----------
+  /visits/{visitId}:
+    get:
+      tags: [field]
+      operationId: getVisit
+      x-roles: [admin, planner, field]
+      summary: A recorded visit
+      parameters: [{ name: visitId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Visit' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /visits/{visitId}/photos:
+    post:
+      tags: [field]
+      operationId: addVisitPhoto
+      x-roles: [field]
+      summary: Add a photo (JPEG, PNG or WebP, ≤ 5 MB, ≤ 3 per visit); EXIF and text metadata are removed
+      parameters: [{ name: visitId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, required: [photo], properties: { photo: { type: string, format: binary } } } } }
+      responses:
+        '201': { description: Stored, content: { application/json: { schema: { $ref: '#/components/schemas/VisitPhoto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { description: Only the officer who recorded the visit, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Photo limit reached, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /visits/{visitId}/photos/{photoId}:
+    get:
+      tags: [field]
+      operationId: getVisitPhoto
+      x-roles: [admin, planner, field]
+      summary: Photo bytes (private, no-store; field users only for their zone). Audited.
+      parameters:
+        - { name: visitId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Image, content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } }, image/webp: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /visits/{visitId}/deactivate:
+    post:
+      tags: [field]
+      operationId: deactivateVisit
+      x-roles: [field, planner]
+      summary: Soft delete a visit and its photos (author or planner); the property goes back to pending
+      parameters: [{ name: visitId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/VisitDeactivation' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /field/assignment:
+    get:
+      tags: [field]
+      operationId: getMyFieldAssignment
+      x-roles: [field]
+      summary: Zone assigned to the calling field user
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MyFieldAssignment' } } } } }
+  /field/assignments:
+    get:
+      tags: [field]
+      operationId: listFieldAssignments
+      x-roles: [admin, planner]
+      summary: Active field users and their zone
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FieldUser' } } } } } }
+
+  # ---------- Consent (Ley 1581) ----------
+  /consent/policy:
+    get:
+      tags: [consent]
+      operationId: getConsentPolicy
+      security: []
+      summary: Current privacy notice
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentPolicy' } } } }
+  /consent/records:
+    post:
+      tags: [consent]
+      operationId: recordConsent
+      x-roles: [field, planner]
+      summary: Consent given or revoked in person after reading the notice (field users only for their zone)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentRecordRequest' } } } }
+      responses:
+        '201': { description: Recorded, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentRecord' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Outdated notice version or no published edition, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /consent/check:
+    post:
+      tags: [consent]
+      operationId: checkConsent
+      x-roles: [admin, planner]
+      summary: Pre-send check for the message queue (call it right before each send)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentCheckRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentCheckResult' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /properties/{propertyId}/consents:
+    get:
+      tags: [consent]
+      operationId: listPropertyHouseholdConsents
+      x-roles: [field, planner]
+      summary: Households of a property with their current consent (field users only for their zone)
+      parameters: [{ $ref: '#/components/parameters/PropertyId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PropertyHouseholdConsent' } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /households/{householdId}/consents:
+    get:
+      tags: [consent]
+      operationId: getHouseholdConsents
+      x-roles: [admin, planner]
+      summary: Current decision per channel and full consent history (proof of consent)
+      parameters: [{ $ref: '#/components/parameters/HouseholdId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/HouseholdConsentHistory' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------- Reports ----------
+  /reports/zones.pdf:
+    get:
+      tags: [reports]
+      operationId: downloadAllZonesReport
+      x-roles: [admin, planner]
+      summary: PDF with every zone in priority order, then one section per zone. Audited.
+      responses:
+        '200': { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '409': { $ref: '#/components/responses/NoPublishedEdition' }
+  /reports/zones/{zoneId}.pdf:
+    get:
+      tags: [reports]
+      operationId: downloadZoneReport
+      x-roles: [admin, planner]
+      summary: PDF of one zone (risk distribution, the four measures, reduction target, cost, prioritized properties). Audited.
+      parameters: [{ $ref: '#/components/parameters/ZoneId' }]
+      responses:
+        '200': { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }

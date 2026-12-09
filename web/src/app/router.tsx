@@ -137,6 +137,17 @@ const communicationsRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/communications/CommunicationsPage')),
 });
 
+const reportsRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/reports',
+  component: lazyRouteComponent(() => import('@/features/compliance/ReportsPage')),
+});
+const fieldTeamRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/field-team',
+  component: lazyRouteComponent(() => import('@/features/compliance/FieldTeamPage')),
+});
+
 // Admin
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -151,6 +162,12 @@ const adminIndex = createRoute({
   getParentRoute: () => adminRoute,
   path: '/',
   component: lazyRouteComponent(() => import('@/features/admin/AdminPage')),
+});
+
+const adminAudit = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/audit',
+  component: lazyRouteComponent(() => import('@/features/compliance/AuditLogPage')),
 });
 
 const adminSessions = createRoute({
@@ -196,7 +213,7 @@ const fieldRoute = createRoute({
 const fieldIndex = createRoute({
   getParentRoute: () => fieldRoute,
   path: '/',
-  component: lazyRouteComponent(() => import('@/features/field/VisitsPage')),
+  component: lazyRouteComponent(() => import('@/features/compliance/FieldVisitsPage')),
 });
 const fieldMap = createRoute({
   getParentRoute: () => fieldRoute,
@@ -234,8 +251,10 @@ const routeTree = rootRoute.addChildren([
     simulationRoute,
     indicatorsRoute,
     communicationsRoute,
+    reportsRoute,
+    fieldTeamRoute,
   ]),
-  adminRoute.addChildren([adminIndex, adminSessions, adminMessages]),
+  adminRoute.addChildren([adminIndex, adminSessions, adminMessages, adminAudit]),
   accountRoute.addChildren([accountSessions]),
   fieldRoute.addChildren([fieldIndex, fieldMap]),
   familyRoute.addChildren([familyIndex]),

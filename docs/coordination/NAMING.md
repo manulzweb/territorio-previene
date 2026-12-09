@@ -369,6 +369,10 @@ Los archivos del sample oficial (`inmuebles.csv`, `hogares.csv`, `zonas_amenaza.
 | `familia_vinculo` | `family_link` |
 | `familia_consentimiento` | `family_consent` |
 | `notificacion` | `notification` |
+| *(nueva, 008)* asignación de zona de campo | `field_assignment` |
+| *(nueva, 008)* visita de campo / foto | `field_visit` / `field_visit_photo` |
+| *(nueva, 008)* aviso de privacidad Ley 1581 | `consent_policy` |
+| *(nueva, 008)* registro de consentimiento (solo inserción) | `consent_record` |
 
 | Columna antes | Columna v1.0.0 |
 |---|---|
