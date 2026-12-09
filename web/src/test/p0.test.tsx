@@ -85,12 +85,12 @@ describe('P-03 ficha de familia', () => {
     expect(within(sheet).getByRole('button', { name: /Imprimir ficha/ })).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent(/puntaje/i);
     const user = userEvent.setup();
-    const sw = within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso' });
+    const sw = within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso por SMS' });
     expect(sw).toBeChecked();
     await user.click(sw);
     await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
     await waitFor(() =>
-      expect(within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso' })).not.toBeChecked(),
+      expect(within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso por SMS' })).not.toBeChecked(),
     );
   });
   it('un planificador no accede a la ficha de familia', async () => {

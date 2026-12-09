@@ -2,6 +2,7 @@ import createFetchClient, { type Middleware } from 'openapi-fetch';
 import createClient from 'openapi-react-query';
 import { env } from '@/config/env';
 import type { paths } from './schema';
+import { contractV1 } from './contract-v1';
 
 /** Error HTTP normalizado: los componentes no ven `Response`, solo esto. */
 export class ApiError extends Error {
@@ -30,9 +31,9 @@ const errorMiddleware: Middleware = {
     let message = `Error ${response.status}`;
     let code: string | undefined;
     try {
-      const body = (await response.clone().json()) as { mensaje?: string; message?: string; codigo?: string };
+      const body = (await response.clone().json()) as { mensaje?: string; message?: string; codigo?: string; code?: string };
       message = body.mensaje ?? body.message ?? message;
-      code = body.codigo;
+      code = body.code ?? body.codigo;
     } catch {
       /* cuerpo no JSON: se conserva el mensaje genérico */
     }
@@ -49,6 +50,7 @@ export const fetchClient = createFetchClient<paths>({
   credentials: 'include', // cookie de sesión de Better Auth; nunca tokens en JS
 });
 fetchClient.use(errorMiddleware);
+if (!env.VITE_USE_MOCKS && import.meta.env.MODE !== 'test') fetchClient.use(contractV1);
 
 export const $api = createClient(fetchClient);
 

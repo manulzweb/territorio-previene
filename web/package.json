@@ -8,7 +8,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "gen:api": "openapi-typescript ../docs/contracts/openapi.yaml -o src/shared/api/schema.d.ts",
+    "gen:api": "openapi-typescript ../docs/contracts/openapi.yaml -o src/shared/api/wire-schema.d.ts && openapi-typescript ../docs/contracts/ui-legacy.yaml -o src/shared/api/schema.d.ts",
     "gen:fixtures": "python3 -I scripts/gen_fixtures.py",
     "predev": "pnpm gen:api && pnpm gis:worker",
     "dev": "vite",

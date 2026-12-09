@@ -33,6 +33,7 @@ const sumC = (a: Record<string, number>, b: Record<string, number>) =>
   Object.fromEntries(Object.keys(a).map((k) => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
 
 type Notif = components['schemas']['Notificacion'];
+type NotifFamily = components['schemas']['FamiliaFicha'];
 let notifs: Notif[] = [];
 let familia = familiaFichaJson as unknown as components['schemas']['FamiliaFicha'];
 const elig = comunicaciones as Record<string, { hogaresTotal: number; hogaresElegibles: number }>;
@@ -229,8 +230,10 @@ export const handlers: HttpHandler[] = [
   ),
   http.put('*/api/familia/consentimiento', async ({ request }) =>
     guard(['familia'], async () => {
-      const b = (await request.json()) as { acepta: boolean };
-      familia = { ...familia, aceptaNotificaciones: b.acepta };
+      const b = (await request.json()) as NonNullable<NotifFamily['consentimientos']>[number];
+      const anterior = familia.consentimientos ?? [{ canal: 'sms' as const, acepta: familia.aceptaNotificaciones }];
+      const consentimientos = [...anterior.filter(({ canal }) => canal !== b.canal), b];
+      familia = { ...familia, consentimientos, aceptaNotificaciones: consentimientos.some(({ acepta }) => acepta) };
       return HttpResponse.json(familia);
     })(),
   ),

@@ -28,7 +28,7 @@ export default function PublicoMap({
     () =>
       ({
         type: 'FeatureCollection',
-        features: unidades.map((u) => ({
+        features: unidades.filter((u) => u.geometria !== null).map((u) => ({
           type: 'Feature',
           geometry: u.geometria,
           properties: { codigo: u.codigo, nivel: u.nivel },
@@ -37,8 +37,8 @@ export default function PublicoMap({
     [unidades],
   );
   const fit = useMemo(
-    () => (unidades.length ? (bbox(data) as [number, number, number, number]) : null),
-    [data, unidades.length],
+    () => (data.features.length ? (bbox(data) as [number, number, number, number]) : null),
+    [data],
   );
   return (
     <MapShell

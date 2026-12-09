@@ -14,6 +14,8 @@ const AMENAZA = {
   deslizamiento: 'Deslizamiento',
   incendio_forestal: 'Incendio forestal',
 } as const;
+const CANALES = [['sms', 'SMS'], ['whatsapp', 'WhatsApp']] as const;
+type Canal = (typeof CANALES)[number][0];
 
 /** Ficha del hogar: nivel con etiqueta e icono, qué hacer en lista corta y consentimiento. Imprimible. */
 export default function FamiliaPage() {
@@ -21,7 +23,7 @@ export default function FamiliaPage() {
   const consent = $api.useMutation('put', '/familia/consentimiento');
   const qc = useQueryClient();
   const { notification } = App.useApp();
-  const [pending, setPending] = useState<boolean | null>(null);
+  const [pending, setPending] = useState<{ canal: Canal; acepta: boolean } | null>(null);
 
   return (
     <main className={styles.page}>
@@ -55,18 +57,20 @@ export default function FamiliaPage() {
             </section>
             <section aria-label="Consentimiento" className={`${styles.block} no-print`}>
               <Typography.Title level={4}>Mensajes de aviso</Typography.Title>
-              <Space>
-                <Switch
-                  checked={f.aceptaNotificaciones}
-                  loading={consent.isPending}
-                  onChange={(v) => setPending(v)}
-                  aria-label="Aceptar mensajes de aviso"
-                />
-                <Typography.Text>
-                  {f.aceptaNotificaciones
-                    ? 'Acepto recibir avisos por mensaje.'
-                    : 'No recibirá avisos por mensaje.'}
-                </Typography.Text>
+              <Space orientation="vertical">
+                {CANALES.map(([canal, label]) => (
+                  <Space key={canal}>
+                    <Switch
+                      checked={f.consentimientos?.find((item) => item.canal === canal)?.acepta ??
+                        (canal === 'sms' && !f.consentimientos && f.aceptaNotificaciones)}
+                      loading={consent.isPending && pending?.canal === canal}
+                      disabled={consent.isPending}
+                      onChange={(acepta) => setPending({ canal, acepta })}
+                      aria-label={`Aceptar mensajes de aviso por ${label}`}
+                    />
+                    <Typography.Text>{label}</Typography.Text>
+                  </Space>
+                ))}
               </Space>
               <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
                 Puede cambiar esta decisión cuando quiera. Solo se le escribirá si usted lo acepta (Ley 1581
@@ -78,14 +82,15 @@ export default function FamiliaPage() {
             </Button>
             <Modal
               open={pending !== null}
-              title={pending ? 'Aceptar mensajes de aviso' : 'Dejar de recibir mensajes de aviso'}
+              title={pending?.acepta ? 'Aceptar mensajes de aviso' : 'Dejar de recibir mensajes de aviso'}
               okText="Confirmar"
               cancelText="Cancelar"
               confirmLoading={consent.isPending}
               onCancel={() => setPending(null)}
               onOk={async () => {
                 try {
-                  const upd = await consent.mutateAsync({ body: { acepta: Boolean(pending) } });
+                  if (!pending) return;
+                  const upd = await consent.mutateAsync({ body: pending });
                   qc.setQueryData(['get', '/familia/ficha', {}], upd);
                   setPending(null);
                 } catch (e) {
@@ -96,9 +101,9 @@ export default function FamiliaPage() {
                 }
               }}
             >
-              {pending
-                ? 'Autoriza que las autoridades le envíen avisos de prevención por mensaje.'
-                : 'No se le enviarán avisos por mensaje.'}
+              {pending?.acepta
+                ? `Autoriza avisos de prevención por ${pending.canal === 'sms' ? 'SMS' : 'WhatsApp'}.`
+                : `Dejará de recibir avisos por ${pending?.canal === 'sms' ? 'SMS' : 'WhatsApp'}.`}
             </Modal>
           </article>
         )}
