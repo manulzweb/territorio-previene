@@ -7,7 +7,7 @@ import type { Pool } from "pg";
 import { PG_POOL } from "../db/db.module.js";
 import { resumirLluvia, type Estacion, type Medicion, type ZonaLluvia } from "./lluvia.js";
 
-@Roles(["admin", "planificador"])
+@Roles(["admin", "planner"])
 @Controller("api/alertas")
 export class AlertasController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}

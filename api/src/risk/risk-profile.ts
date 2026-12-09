@@ -1,19 +1,41 @@
-/** OFICIAL-1 follows the challenge's suggested formula; calibration is provisional, not an official validated methodology. */
+/**
+ * Perfil OFICIAL-1, revisión 1.1.0: valores de docs/sdd/09-risk-engine.md (fuente de verdad).
+ * Son supuestos iniciales hipotéticos y editables, no una metodología validada por una autoridad.
+ * Revisión 1.0.0-draft (Codex) retirada tras la auditoría AUDITORIA-RISK-ENGINE.md.
+ */
 export type Threat = 'inundacion' | 'deslizamiento' | 'incendio_forestal';
 export type Level = 'bajo' | 'medio' | 'alto' | 'critico';
 export const riskProfile = {
-  id: 'OFICIAL-1', revision: '1.0.0-draft',
+  id: 'OFICIAL-1', revision: '1.1.0-sdd09',
+  /** R_bruto = A × (w1·VF + w2·VS) × E */
   weights: { VF: 0.6, VS: 0.4 },
   thresholds: { medio: 20, alto: 40, critico: 60 },
-  scale: { percentile: 0.99, maxScore: 100, exposurePersons: 15, slopePct: 50, waterDistanceM: 200, vegetationDistanceM: 200, previousEvents: 6 },
-  hazard: { baja: 1/3, media: 2/3, alta: 1 },
-  material: { 'Bloque/concreto': 0.1, Mixto: 0.5, Madera: 0.75, Bahareque: 0.8, 'Materiales recuperados': 1 },
-  condition: { Bueno: 0.1, Regular: 0.5, Malo: 1 },
+  scale: {
+    /** R_ref = percentil 99 del R_bruto de la edición. */
+    percentile: 0.99,
+    maxScore: 100,
+    /** E = min(1, personas / percentil 95 de personas de la edición). En el sample es 11. */
+    exposurePercentile: 0.95,
+  },
+  /** A = 0.4·nivel + 0.4·específica + 0.2·historial de la zona. */
+  hazardWeights: { nivel: 0.4, especifica: 0.4, historial: 0.2 },
+  hazard: { baja: 1 / 3, media: 2 / 3, alta: 1 },
+  /** Variable específica por amenaza, recortada a [0,1]. */
+  specific: { waterDistanceM: 200, slopePct: 60, vegetationDistanceM: 100 },
+  /** VF = 0.30·material + 0.30·estado + 0.15·informal + 0.15·min(1, eventos/4) + 0.10·sin obra. */
+  physicalWeights: { material: 0.30, condition: 0.30, occupation: 0.15, events: 0.15, noWorks: 0.10 },
+  previousEventsSaturation: 4,
+  /** Incendio no tiene obra asociada en el sample: «sin obra» fijo. */
+  noWorksFire: 0.5,
+  /** D-020: material o estado vacíos ("Sin dato") toman un valor conservador y generan la bandera dato_imputado. */
+  material: { 'Bloque/concreto': 0.2, Mixto: 0.5, Bahareque: 0.7, Madera: 0.8, 'Materiales recuperados': 1.0, 'Sin dato': 0.6 },
+  condition: { Bueno: 0.1, Regular: 0.5, Malo: 1.0, 'Sin dato': 0.6 },
   occupation: { Formal: 0, Informal: 1 },
-  sisben: { A: 1, B: 0.75, C: 0.35, D: 0.1, 'Sin encuesta': 0.5 },
-  tenure: { Propia: 0.1, Arriendo: 0.4, 'Familiar/cedida': 0.5, 'Posesión sin título': 1 },
-  physicalWeights: { material: 0.25, condition: 0.30, slope: 0.10, distance: 0.15, events: 0.10, occupation: 0.10 },
-  socialWeights: { children: 0.25, seniors: 0.25, disability: 0.25, sisben: 0.15, tenure: 0.10 },
+  /** VS = 0.5·proporción de población vulnerable + 0.3·SISBÉN + 0.2·tenencia (promedio de los hogares). */
+  socialWeights: { vulnerable: 0.5, sisben: 0.3, tenure: 0.2 },
+  sisben: { A: 1.0, B: 0.75, C: 0.4, D: 0.1, 'Sin encuesta': 0.6 },
+  tenure: { 'Posesión sin título': 1.0, 'Familiar/cedida': 0.6, Arriendo: 0.5, Propia: 0.2 },
+  /** Zonas con menos inmuebles que esto no se publican en la vista agregada. */
   minimumPublicCell: 5,
 } as const;
 type WidenNumbers<T> = T extends number ? number : T extends object ? { readonly [K in keyof T]: WidenNumbers<T[K]> } : T extends string ? string : T;

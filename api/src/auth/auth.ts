@@ -22,7 +22,7 @@ export const auth = betterAuth({
       ac,
       roles,
       adminRoles: ["admin"],
-      defaultRole: "familia",
+      defaultRole: "family",
       bannedUserMessage: "Usuario desactivado. Contacte a un administrador.",
     }),
   ],

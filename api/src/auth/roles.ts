@@ -1,57 +1,64 @@
 import { createAccessControl } from "better-auth/plugins/access";
 
 /**
- * RBAC de Territorio Previene (docs/sdd/27-roles-vistas-rbac.md, D-029).
- * `publico` no es un rol de usuario: es el visitante anónimo (@AllowAnonymous).
- * Nadie recibe el permiso `user:delete`: solo existe desactivación (soft delete, D-030).
+ * Territorio Previene RBAC (docs/sdd/27-roles-vistas-rbac.md, D-029; names in docs/coordination/NAMING.md §2).
+ * `public` is not a user role: it is the anonymous visitor (@AllowAnonymous).
+ * Nobody gets `user:delete`: only deactivation exists (soft delete, D-030).
  */
 export const statement = {
-  ingesta: ["crear", "ver", "publicar", "rechazar"],
+  ingestion: ["create", "read", "publish", "reject", "restore"],
   user: ["create", "list", "get", "update", "set-role", "ban", "set-password"],
-  riesgo: ["ver", "ver_resultados_csv"],
-  plan: ["ver", "editar", "simular"],
-  zonaCampo: ["asignar", "ver"],
-  visita: ["ver", "registrar"],
-  invitacionFamilia: ["crear", "ver", "revocar"],
-  notificacion: ["crear", "aprobar", "ver"],
-  kpiAdmin: ["ver"],
-  auditoria: ["ver"],
-  fichaFamilia: ["ver"],
+  risk: ["read", "export"],
+  plan: ["read", "edit", "simulate"],
+  fieldZone: ["assign", "read"],
+  visit: ["read", "create"],
+  familyInvitation: ["create", "read", "revoke"],
+  notification: ["create", "approve", "read"],
+  adminKpi: ["read"],
+  audit: ["read"],
+  familyProfile: ["read"],
 } as const;
 
 export const ac = createAccessControl(statement);
 
 export const roles = {
   admin: ac.newRole({
-    ingesta: ["crear", "ver", "publicar", "rechazar"],
+    ingestion: ["create", "read", "publish", "reject", "restore"],
     user: ["create", "list", "get", "update", "set-role", "ban", "set-password"],
-    riesgo: ["ver", "ver_resultados_csv"],
-    plan: ["ver"],
-    zonaCampo: ["ver"],
-    visita: ["ver"],
-    invitacionFamilia: ["ver", "revocar"],
-    notificacion: ["ver"],
-    kpiAdmin: ["ver"],
-    auditoria: ["ver"],
+    risk: ["read", "export"],
+    plan: ["read"],
+    fieldZone: ["read"],
+    visit: ["read"],
+    familyInvitation: ["read", "revoke"],
+    notification: ["read"],
+    adminKpi: ["read"],
+    audit: ["read"],
   }),
-  planificador: ac.newRole({
-    riesgo: ["ver", "ver_resultados_csv"],
-    plan: ["ver", "editar", "simular"],
-    zonaCampo: ["asignar", "ver"],
-    visita: ["ver"],
-    invitacionFamilia: ["crear", "ver", "revocar"],
-    notificacion: ["crear", "aprobar", "ver"],
+  planner: ac.newRole({
+    risk: ["read", "export"],
+    plan: ["read", "edit", "simulate"],
+    fieldZone: ["assign", "read"],
+    visit: ["read"],
+    familyInvitation: ["create", "read", "revoke"],
+    notification: ["create", "approve", "read"],
   }),
-  campo: ac.newRole({
-    riesgo: ["ver"],
-    plan: ["ver"],
-    zonaCampo: ["ver"],
-    visita: ["ver", "registrar"],
+  field: ac.newRole({
+    risk: ["read"],
+    plan: ["read"],
+    fieldZone: ["read"],
+    visit: ["read", "create"],
   }),
-  familia: ac.newRole({
-    fichaFamilia: ["ver"],
+  family: ac.newRole({
+    familyProfile: ["read"],
   }),
 };
 
-export type Rol = keyof typeof roles;
-export const ROLES: Rol[] = ["admin", "planificador", "campo", "familia"];
+export type Role = keyof typeof roles;
+export const ROLES: Role[] = ["admin", "planner", "field", "family"];
+
+/** Legacy (Spanish) role values still stored in old databases → current value. Used by sql/004_roles_english.sql. */
+export const LEGACY_ROLES: Readonly<Record<string, Role>> = {
+  planificador: "planner",
+  campo: "field",
+  familia: "family",
+};

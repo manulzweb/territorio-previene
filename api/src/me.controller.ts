@@ -3,23 +3,24 @@ import { Roles, Session, UserSession } from "@thallesp/nestjs-better-auth";
 
 @Controller("api")
 export class MeController {
-  /** Cualquier usuario autenticado. */
+  /** Any authenticated user (contract `getCurrentSession`). */
   @Get("me")
   me(@Session() s: UserSession) {
-    return { id: s.user.id, email: s.user.email, rol: (s.user as { role?: string }).role };
+    const user = s.user as { id: string; email: string; role?: string | null; zoneId?: string | null };
+    return { id: user.id, email: user.email, role: user.role ?? null, zoneId: user.zoneId ?? null };
   }
 
-  /** Solo admin: base de las vistas V11–V15 (carga, validación, KPIs, usuarios). */
+  /** Admin only: base for views V11–V15 (upload, validation, KPIs, users). RBAC smoke test, outside the contract. */
   @Roles(["admin"])
   @Get("admin/ping")
   adminPing() {
-    return { ok: true, rol: "admin" };
+    return { ok: true, role: "admin" };
   }
 
-  /** Solo planificador: base de plan, simulación, zonas de campo e invitaciones. */
-  @Roles(["planificador"])
-  @Get("planificador/ping")
-  planificadorPing() {
-    return { ok: true, rol: "planificador" };
+  /** Planner only: plan, simulation, field zones and invitations. RBAC smoke test, outside the contract. */
+  @Roles(["planner"])
+  @Get("planner/ping")
+  plannerPing() {
+    return { ok: true, role: "planner" };
   }
 }

@@ -34,7 +34,7 @@ export function indicadoresDelPlan(plan: ResultadoPlan) {
 }
 
 @Controller("api/indicadores")
-@Roles(["admin", "planificador", "campo"])
+@Roles(["admin", "planner", "field"])
 export class IndicadoresController {
   constructor(private readonly plan: PlanService) {}
 
