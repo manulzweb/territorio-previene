@@ -11,6 +11,12 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { to: '/admin', label: 'Datos y calidad', hint: 'Cargar, validar y publicar ediciones', roles: ['admin'] },
   {
+    to: '/admin/ingestions',
+    label: 'Carga de datos',
+    hint: 'Subir, validar, previsualizar y publicar',
+    roles: ['admin'],
+  },
+  {
     to: '/planner/territory',
     label: 'Territorio',
     hint: 'Mapa y ranking de inmuebles',

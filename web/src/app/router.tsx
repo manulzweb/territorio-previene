@@ -152,6 +152,12 @@ const adminIndex = createRoute({
   path: '/',
   component: lazyRouteComponent(() => import('@/features/admin/AdminPage')),
 });
+const adminIngestions = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/ingestions',
+  validateSearch: z.object({ id: z.string().uuid().optional().catch(undefined) }),
+  component: lazyRouteComponent(() => import('@/features/admin/ingestions/IngestionsPage')),
+});
 
 // Field
 const fieldRoute = createRoute({
@@ -205,7 +211,7 @@ const routeTree = rootRoute.addChildren([
     indicatorsRoute,
     communicationsRoute,
   ]),
-  adminRoute.addChildren([adminIndex]),
+  adminRoute.addChildren([adminIndex, adminIngestions]),
   fieldRoute.addChildren([fieldIndex, fieldMap]),
   familyRoute.addChildren([familyIndex]),
 ]);
