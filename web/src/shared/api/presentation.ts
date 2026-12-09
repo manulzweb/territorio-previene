@@ -86,7 +86,8 @@ export function propertySimulation(data: WireSchemas['PropertySimulationResult']
 
 const threatLevels = { low: 'baja', medium: 'media', high: 'alta' } as const;
 export function zones(data: WireSchemas['ZoneCollection']) {
-  return { ...data, procedencia: sources[data.provenance], features: data.features.map(({ properties: p, ...feature }) => ({
+  // provenance is optional in ZoneCollection (OpenAPI 1.0.0).
+  return { ...data, ...(data.provenance && { procedencia: sources[data.provenance] }), features: data.features.map(({ properties: p, ...feature }) => ({
     ...feature, properties: { id_zona: p.zoneId, nombre_zona: p.zoneName, tipo_amenaza: hazardTypes[p.hazardType],
       elemento: p.element === 'watercourse' ? 'cauce' : 'zona', localidad: p.locality, umbral_lluvia_mm_h: p.rainThresholdMmH,
       nivel_amenaza: p.hazardLevel ? threatLevels[p.hazardLevel] : null },
