@@ -10,6 +10,6 @@ check "me sin sesión" 401 "$(curl -s -o /dev/null -w '%{http_code}' $B/api/me)"
 check "registro libre deshabilitado" 400 "$(curl -s -o /dev/null -w '%{http_code}' "${H[@]}" -X POST $B/api/auth/sign-up/email -d '{"email":"libre@x.co","password":"Contrasena-Segura-9","name":"x"}')"
 curl -s -c $ck "${H[@]}" -X POST $B/api/auth/sign-in/email -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" >/dev/null
 check "admin accede a /admin/ping" 200 "$(curl -s -b $ck -o /dev/null -w '%{http_code}' $B/api/admin/ping)"
-check "admin NO accede a /planificador/ping" 403 "$(curl -s -b $ck -o /dev/null -w '%{http_code}' $B/api/planificador/ping)"
+check "admin NO accede a /planner/ping" 403 "$(curl -s -b $ck -o /dev/null -w '%{http_code}' $B/api/planner/ping)"
 check "borrado físico prohibido" 403 "$(curl -s -b $ck -o /dev/null -w '%{http_code}' "${H[@]}" -X POST $B/api/auth/admin/remove-user -d '{"userId":"x"}')"
 rm -f $ck; exit $fail

@@ -8,20 +8,22 @@ Dueño: `claude-orchestrator`. Actualizado: 2026-12-09 13:05 (hora Colombia). `B
 - `openapi.yaml` 0.4.0 en la carpeta (staged). Migración a inglés v1.0.0 en curso por `claude-contract`; `NAMING.md` aún no existe.
 - Host sin Node; Docker Desktop y Python 3.12 disponibles.
 
-## Módulos (preliminar; se reemplaza con la evidencia de `claude-qa.md`)
+## Módulos (evidencia: `claude-qa.md`, 2026-12-09 ~14:10 hora Colombia)
 | Módulo | Estado | Evidencia / motivo |
 |---|---|---|
-| Pipeline de datos (`api/pipeline`) | IMPLEMENTED → verificando | CHECKLIST declara 915→910 verificado por claude-backend; revisión independiente en curso |
-| Ediciones/ingesta (`api/src/ingestas`) | IMPLEMENTED | smoke en log de claude-backend; Docker sin probar |
-| Auth/RBAC (`api/src/auth`) | IMPLEMENTED | smoke-rbac declarado; campo por zona pendiente |
-| Risk Engine | PARTIAL | solo en rama remota; perfil distinto al decidido; F-01…F-04 abiertos |
-| Intervention/plan (`api/src/plan`) | IMPLEMENTED | 39 pruebas declaradas contra puerto; sin `resultado_riesgo` real |
-| Simulación | PARTIAL | `POST /simulaciones` en plan; what-if por inmueble depende de T04 |
-| Alertas / notificaciones / familia | PARTIAL | codex-api-bonus en curso |
-| API de lectura (inmuebles, zonas, indicadores, público) | NOT_STARTED | sin dueño |
-| Frontend shell + mapa | IMPLEMENTED (SIMULATED) | solo contra MSW |
-| Integración frontend ↔ API | NOT_STARTED | |
-| Docker / compose | IMPLEMENTED | nunca ejecutado; verificando |
+| Pipeline de datos (`api/pipeline`) | **VERIFIED** | revisión independiente: 915/910/5/3/6/37/1220/4560/14/41 salen de la salida; 0 huérfanos; sin teléfonos; pytest 3/3 |
+| Ediciones/ingesta (`api/src/ingestas`) | IMPLEMENTED | smoke no reproducido (la imagen no compila) |
+| Auth/RBAC (`api/src/auth`) | IMPLEMENTED | auditoría de seguridad: 2 BLOCKER (despliegue real), 5 HIGH |
+| Risk Engine | PARTIAL | núcleo 1.1.0-sdd09 corrige F-01…F-04; integración NestJS en curso |
+| Intervention/plan (`api/src/plan`) | IMPLEMENTED (BLOCKED) | vitest 39/39 contra puerto falso; falta `risk_result` |
+| Simulación | IMPLEMENTED (BLOCKED) | mismo motivo |
+| Alertas | BLOCKED | TS2345 en `alertas.controller.ts:28-31` rompe `tsc` y la imagen |
+| Notificaciones | IMPLEMENTED | — |
+| Ficha de familia | PARTIAL | `PUT` vs `POST` de consentimiento; sin invitación |
+| API de lectura | PARTIAL | `/zones` y `/public/aggregates` en curso; `/properties*` en integración de riesgo |
+| Frontend shell + mapa | IMPLEMENTED (SIMULATED) | solo contra MSW; typecheck no terminó por caída de Docker |
+| Integración frontend ↔ API | BLOCKED | contrato v1.0.0 en inglés vs rutas en español en API y web |
+| Docker / compose | BLOCKED | imagen API no compila; `nginx.conf:9` quita `/api` |
 | CI | PARTIAL | solo `web-ci.yml` |
 
 ## Tareas del ciclo 1
@@ -30,10 +32,11 @@ Dueño: `claude-orchestrator`. Actualizado: 2026-12-09 13:05 (hora Colombia). `B
 | ORQ-00 Auditoría y tableros | claude-orchestrator | P0 | IN_PROGRESS | — | `docs/coordination/{EXECUTION-BOARD,DEPENDENCIES,QUALITY-GATES}.md` | Susie |
 | QA-01 Gates A, B, C parcial y F | claude-qa | P0 | IN_PROGRESS | — | `docs/coordination/claude-qa.md` | orquestador |
 | PR-01 Trazabilidad reto y rúbrica | claude-product-review | P0 | IN_PROGRESS | — | `docs/coordination/TRACEABILITY.md` | orquestador |
-| GIT-00 Commit base en `develop` + traer rama remota | claude-orchestrator | P0 | BLOCKED | autorización de Susie | git local, sin push | Susie |
-| T04/F-01…F-04 perfil SDD 09 | hilo «Verificar y testear el motor de riesgo» | P0 | IN_PROGRESS | — | `api/src/risk`, `api/test/risk` | claude-plan + QA |
-| CON-01 Contrato en inglés + NAMING | claude-contract | P0 | IN_PROGRESS | — | `openapi.yaml`, `NAMING.md` | QA + frontend |
-| T08 API de lectura | por asignar (orquestador) | P0 | TODO | T04, CON-01 | nuevo módulo en `api/src/` | security + QA |
+| GIT-00 Commit base en `develop` + traer rama remota | claude-orchestrator | P0 | DONE | aprobado por Susie | `develop` = `56abfc2` (local, sin push) | Susie |
+| T04/F-01…F-04 perfil SDD 09 (núcleo puro) | hilo «Verificar y testear el motor de riesgo» | P0 | PEER_REVIEW | — | `origin/claude/project-thread-7zlb3u` `43ed272` | claude-plan + QA |
+| T04-INT Persistencia `risk_result`, `RiskService.computeEdition`, `/properties*`, `/results.csv` | claude-risk-integration | P0 | IN_PROGRESS | 43ed272 | worktree `.worktrees/risk-engine`, rama `feature/risk-engine-v1.1` | claude-plan + QA |
+| CON-01 Contrato en inglés + NAMING | claude-contract | P0 | VERIFICATION | — | `openapi.yaml` v1.0.0, `NAMING.md` | QA + frontend |
+| T08 `/zones`, `/public/aggregates` | claude-read-api | P0 | IN_PROGRESS | CON-01; lee `risk_result` por puerto | worktree `.worktrees/read-api`, rama `feature/read-api` | security + QA |
 | T16–T18 bonus | codex-api-bonus | P1 | IN_PROGRESS | contrato | `api/src/{alertas,notificaciones,familia}` | security + QA |
 
 ## Revisores cruzados

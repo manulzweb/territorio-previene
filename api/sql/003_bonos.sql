@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS familia_invitacion (
   usos_restantes integer NOT NULL DEFAULT 1 CHECK (usos_restantes >= 0),
   deleted_at timestamptz,
   desactivado_por text,
-  FOREIGN KEY (ingesta_id, id_hogar) REFERENCES hogar(ingesta_id, id_hogar)
+  FOREIGN KEY (ingesta_id, id_hogar) REFERENCES household(ingestion_id, household_id)
 );
 
 CREATE TABLE IF NOT EXISTS familia_vinculo (
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS familia_vinculo (
   id_hogar text NOT NULL,
   deleted_at timestamptz,
   desactivado_por text,
-  FOREIGN KEY (ingesta_id, id_hogar) REFERENCES hogar(ingesta_id, id_hogar)
+  FOREIGN KEY (ingesta_id, id_hogar) REFERENCES household(ingestion_id, household_id)
 );
 
 CREATE TABLE IF NOT EXISTS familia_consentimiento (
@@ -31,12 +31,12 @@ CREATE TABLE IF NOT EXISTS familia_consentimiento (
   deleted_at timestamptz,
   desactivado_por text,
   PRIMARY KEY (ingesta_id, id_hogar, canal),
-  FOREIGN KEY (ingesta_id, id_hogar) REFERENCES hogar(ingesta_id, id_hogar)
+  FOREIGN KEY (ingesta_id, id_hogar) REFERENCES household(ingestion_id, household_id)
 );
 
 CREATE TABLE IF NOT EXISTS notificacion (
   id uuid PRIMARY KEY,
-  ingesta_id uuid NOT NULL REFERENCES ingesta(id),
+  ingesta_id uuid NOT NULL REFERENCES ingestion(id),
   id_zona text NOT NULL,
   nombre_zona text NOT NULL,
   canal text NOT NULL CHECK (canal IN ('sms','whatsapp')),

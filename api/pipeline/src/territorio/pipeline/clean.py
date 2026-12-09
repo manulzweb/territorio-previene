@@ -170,11 +170,51 @@ def run_pipeline(inmuebles_csv, hogares_csv, zonas_geojson) -> PipelineResult:
     return PipelineResult(inm, hog, pasos, resumen)
 
 
+# Report keys in English (contract `QualityReport`, NAMING.md §6). Step names and rules are UI text (Spanish).
+SUMMARY_KEYS = {
+    "inmuebles_recibidos": "propertiesReceived",
+    "inmuebles_validos": "propertiesValid",
+    "hogares": "households",
+    "personas": "people",
+    "zonas": "zones",
+    "duplicados": "duplicates",
+    "coordenadas_corregidas": "coordinatesCorrected",
+    "barrios_normalizados": "neighborhoodsNormalized",
+    "vacios_tratados": "blanksHandled",
+    "construcciones_2026": "newConstructions2026",
+    "construcciones_2026_sin_visita": "newConstructions2026Unvisited",
+}
+STEP_KEYS = {
+    "paso": "step",
+    "nombre": "name",
+    "regla": "rule",
+    "afectados": "affected",
+    "filas_despues": "rowsAfter",
+    "ids": "ids",
+    "sin_resolver": "unresolved",
+    "sin_forma_canonica": "noCanonicalForm",
+    "detalle": "details",
+    "inmuebles_con_dato_imputado": "propertiesWithImputedData",
+    "sin_visita_tecnica": "unvisited",
+    "inmuebles_sin_zona_valida": "propertiesWithoutValidZone",
+    "inmuebles_personas_inconsistentes": "propertiesWithInconsistentPeople",
+}
+
+
+def quality_report(res: PipelineResult) -> dict:
+    """Report with English keys, as written to quality_report.json."""
+    return {
+        "summary": {SUMMARY_KEYS.get(k, k): v for k, v in res.resumen.items()},
+        "steps": [{STEP_KEYS.get(k, k): v for k, v in paso.items()} for paso in res.pasos],
+    }
+
+
 def guardar(res: PipelineResult, out_dir) -> None:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    # Clean rows keep the challenge source columns (input data, NAMING.md §8).
     res.inmuebles.to_csv(out / "inmuebles_limpios.csv", index=False)
     res.hogares.to_csv(out / "hogares_limpios.csv", index=False)
-    (out / "reporte_calidad.json").write_text(
-        json.dumps(res.reporte(), ensure_ascii=False, indent=2), encoding="utf-8"
+    (out / "quality_report.json").write_text(
+        json.dumps(quality_report(res), ensure_ascii=False, indent=2), encoding="utf-8"
     )

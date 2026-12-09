@@ -580,7 +580,7 @@ components:
               code: { type: string }
               name: { type: string }
               level: { $ref: '#/components/schemas/RiskLevel' }
-              propertyCount: { type: integer, description: Number of properties in the unit. }
+              propertyCount: { type: integer, description: Approximate property count using cross-tab cells rounded to multiples of five. }
               recommendations: { type: array, items: { type: string } }
               activeAlert: { type: boolean }
               geometry: { type: object, additionalProperties: true, description: GeoJSON Polygon/MultiPolygon }

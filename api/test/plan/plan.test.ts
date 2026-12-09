@@ -1,265 +1,294 @@
-import { describe, expect, it } from "vitest";
-import { CONFIG_PLAN_1 } from "../../src/plan/config.js";
-import { costearZona, leerCostosCsv, sumarCostos } from "../../src/plan/costos.js";
-import { derivarRRef } from "../../src/plan/pg-riesgo.adapter.js";
-import { construirPlan, indicePrioridad } from "../../src/plan/plan.engine.js";
-import { asignarMedidasZona } from "../../src/plan/reglas.js";
-import { aplicarEfectos, nivelDe, puntajeDe, verificarConsistencia } from "../../src/plan/simulacion.js";
-import { ALTO, BAJO, CRITICO, MEDIO, PERFIL, edicion, inmueble } from "./fabrica.js";
 import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { PLAN_1_CONFIG } from "../../src/plan/config.js";
+import { costZone, parseCostReferences, sumCosts } from "../../src/plan/costs.js";
+import { profileFromCalibration } from "../../src/plan/pg-risk.adapter.js";
+import { RiskProfileMismatchError, RiskUnavailableError } from "../../src/plan/risk.port.js";
+import { buildPlan, priorityIndex } from "../../src/plan/plan.engine.js";
+import { assignZoneMeasures } from "../../src/plan/rules.js";
+import { applyEffects, checkConsistency, levelOf, scoreOf } from "../../src/plan/simulation.js";
+import { CRITICAL, HIGH, LOW, MEDIUM, PROFILE, edition, property } from "./fixtures.js";
 
-const cfg = CONFIG_PLAN_1;
+const cfg = PLAN_1_CONFIG;
 
-describe("fórmula y niveles (misma que OFICIAL-1)", () => {
-  it("calcula a mano 68.4 para el inmueble crítico de prueba", () => {
-    expect(puntajeDe(CRITICO, PERFIL)).toBeCloseTo(68.4, 10);
-    expect(nivelDe(68.4, PERFIL)).toBe("critico");
+describe("formula and levels (same as OFICIAL-1)", () => {
+  it("computes 68.4 by hand for the critical test property", () => {
+    expect(scoreOf(CRITICAL, PROFILE)).toBeCloseTo(68.4, 10);
+    expect(levelOf(68.4, PROFILE)).toBe("critical");
   });
-  it("respeta los cortes en el límite inferior de cada nivel", () => {
-    expect([19.99, 20, 39.99, 40, 59.99, 60].map((p) => nivelDe(p, PERFIL))).toEqual(["bajo", "medio", "medio", "alto", "alto", "critico"]);
+  it("respects the cuts at the lower bound of each level", () => {
+    expect([19.99, 20, 39.99, 40, 59.99, 60].map((s) => levelOf(s, PROFILE))).toEqual(["low", "medium", "medium", "high", "high", "critical"]);
   });
-  it("topa el puntaje en 100", () => {
-    expect(puntajeDe({ A: 1, VF: 1, VS: 1, E: 1 }, { ...PERFIL, rRef: 0.5 })).toBe(100);
+  it("caps the score at 100", () => {
+    expect(scoreOf({ hazard: 1, physicalVulnerability: 1, socialVulnerability: 1, exposure: 1 }, { ...PROFILE, rRef: 0.5 })).toBe(100);
   });
-  it("mitigar (A×0.6, VF×0.5) lleva 68.4 a 28.08", () => {
-    const c = aplicarEfectos(CRITICO, ["amenaza_reducida", "vulnerabilidad_fisica_reducida"], cfg.coeficientes);
-    expect(puntajeDe(c, PERFIL)).toBeCloseTo(28.08, 10);
+  it("mitigation (hazard×0.6, VF×0.5) takes 68.4 to 28.08", () => {
+    const c = applyEffects(CRITICAL, ["reduced_hazard", "reduced_physical_vulnerability"], cfg.factors);
+    expect(scoreOf(c, PROFILE)).toBeCloseTo(28.08, 10);
   });
-  it("reubicar lleva E a 0 y el puntaje a 0", () => {
-    expect(puntajeDe(aplicarEfectos(CRITICO, ["exposicion_cero"], cfg.coeficientes), PERFIL)).toBe(0);
+  it("relocation sets exposure and score to 0", () => {
+    expect(scoreOf(applyEffects(CRITICAL, ["zero_exposure"], cfg.factors), PROFILE)).toBe(0);
   });
-  it("verificarConsistencia detecta un puntaje guardado que no coincide", () => {
-    const i = inmueble("I", "Z", CRITICO);
-    expect(verificarConsistencia(edicion([i]))).toEqual([]);
-    expect(verificarConsistencia(edicion([{ ...i, puntaje: 50 }]))).toHaveLength(1);
-  });
-  it("derivarRRef recupera R_ref ignorando filas con tope", () => {
-    const filas = [inmueble("a", "Z", CRITICO), inmueble("b", "Z", MEDIO), inmueble("c", "Z", { A: 1, VF: 1, VS: 1, E: 1 })];
-    expect(derivarRRef(filas, 0.6, 0.4)).toBeCloseTo(1, 10);
+  it("checkConsistency detects a stored score that does not match", () => {
+    const p = property("P", "Z", CRITICAL);
+    expect(checkConsistency(edition([p]))).toEqual([]);
+    expect(checkConsistency(edition([{ ...p, score: 50 }]))).toHaveLength(1);
   });
 });
 
-describe("reglas por inmueble (docs/sdd/10)", () => {
-  // Zona con 2 de 4 inmuebles críticos/altos (50 % ≥ 15 %) → mitiga.
-  const zonaAlta = (extraCritico = {}) => [
-    inmueble("C1", "Z", CRITICO, extraCritico),
-    inmueble("A1", "Z", ALTO),
-    inmueble("M1", "Z", MEDIO),
-    inmueble("B1", "Z", BAJO),
-  ];
-  const por = (xs: ReturnType<typeof asignarMedidasZona>, id: string) => xs.find((a) => a.idInmueble === id);
+describe("profile from the Risk Engine's stored calibration (risk_calibration)", () => {
+  const engineSnapshot = { methodId: "OFICIAL-1", revision: "1.1.0-sdd09", w1: 0.6, w2: 0.4, rRef: 0.11, eRef: 11, maxEventosZona: 15, cortes: { medio: 20, alto: 40, critico: 60 } };
+  const row = { revision: "1.1.0-sdd09", r_ref: 0.4974842222222219, profile: engineSnapshot };
 
-  it("R2 mitiga críticos y altos en zonas con ≥ 15 % y comunica los medios", () => {
-    const a = asignarMedidasZona(zonaAlta(), cfg);
-    expect(por(a, "C1")?.medidas).toEqual(["mitigar"]);
-    expect(por(a, "A1")?.medidas).toEqual(["mitigar"]);
-    expect(por(a, "M1")?.medidas).toEqual(["comunicar"]);
-    expect(por(a, "B1")).toBeUndefined();
-  });
-  it("no mitiga bajo el umbral (1 de 8 = 12.5 %): el crítico solo se comunica", () => {
-    const z = [inmueble("C1", "Z", CRITICO), ...Array.from({ length: 7 }, (_, k) => inmueble(`B${k}`, "Z", BAJO))];
-    expect(por(asignarMedidasZona(z, cfg), "C1")?.medidas).toEqual(["comunicar"]);
-  });
-  it("R1 reubica un crítico a ≤ 30 m del cauce (inundación) y deja E=0", () => {
-    const a = por(asignarMedidasZona(zonaAlta({ distanciaCauceM: 30 }), cfg), "C1");
-    expect(a?.medidaPrincipal).toBe("reubicar");
-    expect(a?.efectos).toEqual(["exposicion_cero"]);
-  });
-  it("R1 no reubica a 31 m, ni a un alto aunque esté pegado al cauce", () => {
-    expect(por(asignarMedidasZona(zonaAlta({ distanciaCauceM: 31 }), cfg), "C1")?.medidaPrincipal).toBe("mitigar");
-    const alto = [inmueble("A1", "Z", ALTO, { distanciaCauceM: 5 })];
-    expect(por(asignarMedidasZona(alto, cfg), "A1")?.medidaPrincipal).toBe("mitigar");
-  });
-  it("R1 usa la variable de cada amenaza: pendiente ≥ 45 % en deslizamiento, vegetación ≤ 15 m en incendio", () => {
-    const d = asignarMedidasZona([inmueble("D", "Z", CRITICO, { tipoAmenaza: "deslizamiento", pendientePct: 45 })], cfg);
-    const f = asignarMedidasZona([inmueble("F", "Z", CRITICO, { tipoAmenaza: "incendio_forestal", distanciaVegetacionM: 15 })], cfg);
-    const noAplica = asignarMedidasZona([inmueble("N", "Z", CRITICO, { tipoAmenaza: "deslizamiento", distanciaCauceM: 5, pendientePct: 10 })], cfg);
-    expect(d[0].medidaPrincipal).toBe("reubicar");
-    expect(f[0].medidaPrincipal).toBe("reubicar");
-    expect(noAplica[0].medidaPrincipal).toBe("mitigar");
-  });
-  it("R1 reubica con ≥ 4 eventos previos sea cual sea la amenaza", () => {
-    expect(por(asignarMedidasZona(zonaAlta({ eventosPrevios: 4 }), cfg), "C1")?.medidaPrincipal).toBe("reubicar");
-    expect(por(asignarMedidasZona(zonaAlta({ eventosPrevios: 3 }), cfg), "C1")?.medidaPrincipal).toBe("mitigar");
-  });
-  it("el mejoramiento (VF×0.5) solo aplica a estado malo/regular y no a datos imputados", () => {
-    const efectos = (extra: object) => por(asignarMedidasZona(zonaAlta(extra), cfg), "C1")?.efectos;
-    expect(efectos({ estadoEstructural: "Malo" })).toEqual(["amenaza_reducida", "vulnerabilidad_fisica_reducida"]);
-    expect(efectos({ estadoEstructural: "Regular" })).toContain("vulnerabilidad_fisica_reducida");
-    expect(efectos({ estadoEstructural: "Bueno" })).toEqual(["amenaza_reducida"]);
-    expect(efectos({ estadoEstructural: "Sin dato", banderas: ["dato_imputado"] })).not.toContain("vulnerabilidad_fisica_reducida");
-  });
-  it("R3 vigila construcción nueva sin visita, informal ≥ medio e imputados ≥ alto; sin cambio de puntaje", () => {
-    const z = [
-      inmueble("N", "Z", BAJO, { banderas: ["construccion_nueva_sin_visita"] }),
-      inmueble("I", "Z", MEDIO, { tipoOcupacion: "Informal" }),
-      inmueble("IB", "Z", BAJO, { tipoOcupacion: "Informal" }),
-      inmueble("D", "Z", ALTO, { banderas: ["dato_imputado"] }),
-      inmueble("DM", "Z", MEDIO, { banderas: ["dato_imputado"] }),
-    ];
-    const a = asignarMedidasZona(z, cfg);
-    expect(por(a, "N")?.medidas).toEqual(["vigilar_controlar"]);
-    expect(por(a, "N")?.efectos).toEqual([]);
-    expect(por(a, "I")?.medidas).toEqual(["vigilar_controlar", "comunicar"]);
-    expect(por(a, "IB")).toBeUndefined();
-    expect(por(a, "D")?.medidas).toContain("vigilar_controlar");
-    expect(por(a, "DM")?.medidas).toEqual(["comunicar"]);
-  });
-});
-
-describe("plan por zona", () => {
-  // ZA: 1 crítico reubicable + 1 crítico mitigable; ZB: 1 crítico; ZC: solo medios y bajos.
-  const ed = edicion([
-    inmueble("A1", "ZA", CRITICO, { distanciaCauceM: 10, personas: 5, menores5: 2 }),
-    inmueble("A2", "ZA", CRITICO, { personas: 3, estadoEstructural: "Malo", adultosMayores: 1 }),
-    inmueble("A3", "ZA", MEDIO),
-    inmueble("B1", "ZB", CRITICO, { personas: 2 }),
-    inmueble("B2", "ZB", BAJO), inmueble("B3", "ZB", BAJO), inmueble("B4", "ZB", BAJO), inmueble("B5", "ZB", BAJO),
-    inmueble("C1", "ZC", MEDIO), inmueble("C2", "ZC", BAJO),
-  ]);
-
-  it("ordena zonas por índice de prioridad (docs/sdd/10) y numera la prioridad", () => {
-    const p = construirPlan(ed);
-    expect(p.zonas.map((z) => z.id_zona)).toEqual(["ZA", "ZB", "ZC"]);
-    expect(p.zonas.map((z) => z.prioridad)).toEqual([1, 2, 3]);
-    const ip = (z: string) => indicePrioridad(ed.inmuebles.filter((i) => i.idZona === z));
-    // ZA: 68.4·(1+2/5) + 68.4·(1+1/3); ZB: 68.4·1; ZC: sin altos/críticos → 0.
-    expect(ip("ZA")).toBeCloseTo(68.4 * 1.4 + 68.4 * (1 + 1 / 3), 8);
-    expect(p.zonas[0].indicePrioridad).toBeCloseTo(ip("ZA"), 10);
-    expect(p.zonas[2].indicePrioridad).toBe(0);
-  });
-  it("desempata por más críticos, luego más personas, luego código", () => {
-    const igual = edicion([
-      inmueble("X1", "ZY", CRITICO, { personas: 1 }), inmueble("X2", "ZX", CRITICO, { personas: 1 }),
-      inmueble("P1", "ZP", CRITICO, { personas: 1 }),
-    ]);
-    expect(construirPlan(igual).zonas.map((z) => z.id_zona)).toEqual(["ZP", "ZX", "ZY"]);
-    const masPersonas = edicion([inmueble("X1", "ZY", CRITICO, { personas: 1 }), inmueble("X2", "ZX", CRITICO, { personas: 9 })]);
-    // IP distinto por vulnerables = 0 → igual; más personas gana.
-    expect(construirPlan(masPersonas).zonas.map((z) => z.id_zona)).toEqual(["ZX", "ZY"]);
-  });
-  it("calcula la meta de ZA: 2 críticos bajan, 8 personas, uno por reubicación y otro por mitigación", () => {
-    const za = construirPlan(ed).zonas.find((z) => z.id_zona === "ZA");
-    expect(za?.meta).toMatchObject({
-      criticosAntes: 2, criticosDespues: 0, inmueblesQueBajan: 2, personasQueBajan: 8,
-      inmueblesQueBajanPorReubicacion: 1, inmueblesQueBajanPorMitigacion: 1,
-      personasCriticasAntes: 8, personasCriticasDespues: 0,
+  it("reads weights and cuts from the snapshot and R_ref from the r_ref column", () => {
+    expect(profileFromCalibration(row, "OFICIAL-1", "1.1.0-sdd09")).toEqual({
+      methodId: "OFICIAL-1", w1: 0.6, w2: 0.4, rRef: 0.4974842222222219, cuts: { medium: 20, high: 40, critical: 60 },
     });
-    expect(za?.meta.vulnerablesCriticosAntes).toEqual({ menores5: 2, adultosMayores: 1, personasDiscapacidad: 0 });
-    expect(za?.meta.vulnerablesCriticosDespues).toEqual({ menores5: 0, adultosMayores: 0, personasDiscapacidad: 0 });
   });
-  it("A2 mitigado con malo: 68.4 → 28.08; el reubicado conserva riesgo físico", () => {
-    const za = construirPlan(ed).zonas.find((z) => z.id_zona === "ZA");
-    const a1 = za?.detalle.find((d) => d.idInmueble === "A1");
-    const a2 = za?.detalle.find((d) => d.idInmueble === "A2");
-    expect(a2?.puntajeDespues).toBeCloseTo(28.08, 10);
-    expect(a2?.nivelDespues).toBe("medio");
-    expect(a1?.puntajeDespues).toBe(0);
-    expect(a1?.riesgoFisicoPersiste).toBe(true);
-    expect(a2?.riesgoFisicoPersiste).toBe(false);
+  it("also accepts English cuts and numeric strings from pg", () => {
+    const p = profileFromCalibration({ revision: "r", r_ref: "0.5", profile: { w1: "0.7", w2: 0.3, cuts: { medium: 25, high: 45, critical: 65 } } }, "M", "r");
+    expect(p).toMatchObject({ w1: 0.7, w2: 0.3, rRef: 0.5, cuts: { medium: 25, high: 45, critical: 65 } });
   });
-  it("una zona sin medida física recibe comunicación y no tiene meta de reducción", () => {
-    const zc = construirPlan(ed).zonas.find((z) => z.id_zona === "ZC");
-    expect(zc?.medida).toBe("comunicar");
-    expect(zc?.meta.inmueblesQueBajan).toBe(0);
-    expect(zc?.regla.startsWith("R4")).toBe(true);
-  });
-  it("la medida principal de la zona la define el riesgo alto/crítico, no el número de inmuebles medios", () => {
-    const e = edicion([
-      inmueble("C1", "Z", CRITICO, { distanciaCauceM: 10 }), inmueble("C2", "Z", CRITICO, { distanciaCauceM: 10 }),
-      ...Array.from({ length: 6 }, (_, k) => inmueble(`M${k}`, "Z", MEDIO)),
-    ]);
-    // 6 medios a comunicar superan a los 2 críticos, pero la zona se define por los críticos (reubicar).
-    expect(construirPlan(e).zonas[0].medida).toBe("reubicar");
-  });
-  it("la regla citada incluye su número y el umbral configurado, no valores fijos", () => {
-    const personalizado = { ...cfg, mitigarProporcionMin: 0.3 };
-    const zb = construirPlan(ed, {}, personalizado).zonas.find((z) => z.id_zona === "ZB");
-    // ZB: 1 de 5 = 20 % < 30 % → no mitiga.
-    expect(zb?.reglas.some((r) => r.id === "R2")).toBe(false);
-    const za = construirPlan(ed, {}, personalizado).zonas.find((z) => z.id_zona === "ZA");
-    expect(za?.reglas.find((r) => r.id === "R2")?.descripcion).toContain("30.0 %");
-  });
-  it("ordena los inmuebles de la zona por puntaje y los numera", () => {
-    const za = construirPlan(ed).zonas.find((z) => z.id_zona === "ZA");
-    expect(za?.detalle.map((d) => d.orden)).toEqual([1, 2, 3]);
-    expect(za?.detalle.map((d) => d.idInmueble)).toEqual(["A1", "A2", "A3"]); // 68.4, 68.4 (más personas primero), 25
-  });
-  it("cuenta hogares comunicables y visitas técnicas", () => {
-    const e = edicion([
-      inmueble("M", "Z", MEDIO, { hogares: 2, hogaresAceptanNotificaciones: 1 }),
-      inmueble("N", "Z", BAJO, { banderas: ["construccion_nueva_sin_visita"] }),
-    ]);
-    const z = construirPlan(e).zonas[0];
-    expect(z.hogaresComunicables).toBe(1);
-    expect(z.visitasTecnicas).toBe(1);
-    expect(z.inmuebles).toBe(2);
-  });
-  it("es determinista", () => {
-    expect(construirPlan(ed)).toEqual(construirPlan(ed));
-  });
-  it("coeficientes más fuertes (menores) no reducen las bajadas de nivel (monotonía) y la sensibilidad se ordena", () => {
-    const fuerte = construirPlan(ed, { coeficientes: { A: 0.3, VF: 0.3 } }).resumen.meta.inmueblesQueBajan;
-    const base = construirPlan(ed).resumen.meta.inmueblesQueBajan;
-    const debil = construirPlan(ed, { coeficientes: { A: 0.95, VF: 0.95 } }).resumen.meta.inmueblesQueBajan;
-    expect(fuerte).toBeGreaterThanOrEqual(base);
-    expect(base).toBeGreaterThanOrEqual(debil);
-    const [opt, b, cons] = construirPlan(ed).resumen.sensibilidad;
-    expect([opt.etiqueta, b.etiqueta, cons.etiqueta]).toEqual(["optimista", "base", "conservador"]);
-    expect(opt.criticosDespues).toBeLessThanOrEqual(b.criticosDespues);
-    expect(b.criticosDespues).toBeLessThanOrEqual(cons.criticosDespues);
-    expect(b.inmueblesQueBajan).toBe(base);
-  });
-  it("filtrar zonas limita el plan y la meta, pero conserva la prioridad global", () => {
-    const p = construirPlan(ed, { zonas: ["ZB"] });
-    expect(p.zonas).toHaveLength(1);
-    expect(p.zonas[0].prioridad).toBe(2);
-    expect(p.resumen.meta.criticosAntes).toBe(1);
-  });
-  it("el resumen suma las zonas", () => {
-    const p = construirPlan(ed);
-    expect(p.resumen.meta.criticosAntes).toBe(3);
-    expect(p.resumen.meta.inmueblesQueBajan).toBe(p.zonas.reduce((s, z) => s + z.meta.inmueblesQueBajan, 0));
-    expect(p.resumen.zonas).toBe(3);
+  it("rejects another revision (409 upstream) and incomplete snapshots (503 upstream); no fallback values", () => {
+    expect(() => profileFromCalibration({ ...row, revision: "1.0.0-draft" }, "OFICIAL-1", "1.1.0-sdd09")).toThrow(RiskProfileMismatchError);
+    expect(() => profileFromCalibration({ ...row, profile: { w1: 0.6, w2: 0.4 } }, "OFICIAL-1", "1.1.0-sdd09")).toThrow(RiskUnavailableError);
+    expect(() => profileFromCalibration({ ...row, r_ref: 0 }, "OFICIAL-1", "1.1.0-sdd09")).toThrow(RiskUnavailableError);
   });
 });
 
-describe("costeo (costos de referencia ficticios)", () => {
-  const costos = leerCostosCsv(readFileSync(new URL("../../data/costos_referencia.csv", import.meta.url), "utf-8"));
-  const ed = edicion([
-    inmueble("A1", "Z", CRITICO, { distanciaCauceM: 10 }),
-    inmueble("A2", "Z", CRITICO, { estadoEstructural: "Malo" }),
-    inmueble("N", "Z", BAJO, { banderas: ["construccion_nueva_sin_visita"] }),
+describe("per-property rules (docs/sdd/10)", () => {
+  // Zone with 2 of 4 high/critical properties (50 % ≥ 15 %) → mitigates.
+  const highZone = (criticalExtra = {}) => [
+    property("C1", "Z", CRITICAL, criticalExtra),
+    property("H1", "Z", HIGH),
+    property("M1", "Z", MEDIUM),
+    property("L1", "Z", LOW),
+  ];
+  const find = (xs: ReturnType<typeof assignZoneMeasures>, id: string) => xs.find((a) => a.propertyId === id);
+
+  it("R2 mitigates critical and high properties in zones ≥ 15 % and communicates medium ones", () => {
+    const a = assignZoneMeasures(highZone(), cfg);
+    expect(find(a, "C1")?.measures).toEqual(["mitigate"]);
+    expect(find(a, "H1")?.measures).toEqual(["mitigate"]);
+    expect(find(a, "M1")?.measures).toEqual(["communicate"]);
+    expect(find(a, "L1")).toBeUndefined();
+  });
+  it("does not mitigate below the threshold (1 of 8 = 12.5 %): the critical one is only communicated", () => {
+    const z = [property("C1", "Z", CRITICAL), ...Array.from({ length: 7 }, (_, k) => property(`L${k}`, "Z", LOW))];
+    expect(find(assignZoneMeasures(z, cfg), "C1")?.measures).toEqual(["communicate"]);
+  });
+  it("R1 relocates a critical property ≤ 30 m from the watercourse (flood) with zero exposure", () => {
+    const a = find(assignZoneMeasures(highZone({ watercourseDistanceM: 30 }), cfg), "C1");
+    expect(a?.mainMeasure).toBe("relocate");
+    expect(a?.effects).toEqual(["zero_exposure"]);
+  });
+  it("R1 does not relocate at 31 m, nor a high property next to the watercourse", () => {
+    expect(find(assignZoneMeasures(highZone({ watercourseDistanceM: 31 }), cfg), "C1")?.mainMeasure).toBe("mitigate");
+    const high = [property("H1", "Z", HIGH, { watercourseDistanceM: 5 })];
+    expect(find(assignZoneMeasures(high, cfg), "H1")?.mainMeasure).toBe("mitigate");
+  });
+  it("R1 uses each hazard's variable: slope ≥ 45 % for landslide, vegetation ≤ 15 m for wildfire", () => {
+    const l = assignZoneMeasures([property("L", "Z", CRITICAL, { hazardType: "landslide", slopePct: 45 })], cfg);
+    const w = assignZoneMeasures([property("W", "Z", CRITICAL, { hazardType: "wildfire", vegetationDistanceM: 15 })], cfg);
+    const notApplicable = assignZoneMeasures([property("N", "Z", CRITICAL, { hazardType: "landslide", watercourseDistanceM: 5, slopePct: 10 })], cfg);
+    expect(l[0].mainMeasure).toBe("relocate");
+    expect(w[0].mainMeasure).toBe("relocate");
+    expect(notApplicable[0].mainMeasure).toBe("mitigate");
+  });
+  it("R1 relocates with ≥ 4 previous events whatever the hazard", () => {
+    expect(find(assignZoneMeasures(highZone({ previousEvents: 4 }), cfg), "C1")?.mainMeasure).toBe("relocate");
+    expect(find(assignZoneMeasures(highZone({ previousEvents: 3 }), cfg), "C1")?.mainMeasure).toBe("mitigate");
+  });
+  it("structural improvement (VF×0.5) only for poor/fair condition and never for imputed data", () => {
+    const effects = (extra: object) => find(assignZoneMeasures(highZone(extra), cfg), "C1")?.effects;
+    expect(effects({ structuralCondition: "Malo" })).toEqual(["reduced_hazard", "reduced_physical_vulnerability"]);
+    expect(effects({ structuralCondition: "Regular" })).toContain("reduced_physical_vulnerability");
+    expect(effects({ structuralCondition: "Bueno" })).toEqual(["reduced_hazard"]);
+    expect(effects({ structuralCondition: "Sin dato", flags: ["imputed_data"] })).not.toContain("reduced_physical_vulnerability");
+  });
+  it("R3 monitors new unvisited constructions, informal ≥ medium and imputed ≥ high; no score change", () => {
+    const z = [
+      property("N", "Z", LOW, { flags: ["new_construction_unvisited"] }),
+      property("I", "Z", MEDIUM, { occupancyType: "Informal" }),
+      property("IL", "Z", LOW, { occupancyType: "Informal" }),
+      property("D", "Z", HIGH, { flags: ["imputed_data"] }),
+      property("DM", "Z", MEDIUM, { flags: ["imputed_data"] }),
+    ];
+    const a = assignZoneMeasures(z, cfg);
+    expect(find(a, "N")?.measures).toEqual(["monitor_control"]);
+    expect(find(a, "N")?.effects).toEqual([]);
+    expect(find(a, "I")?.measures).toEqual(["monitor_control", "communicate"]);
+    expect(find(a, "IL")).toBeUndefined();
+    expect(find(a, "D")?.measures).toContain("monitor_control");
+    expect(find(a, "DM")?.measures).toEqual(["communicate"]);
+  });
+});
+
+describe("plan by zone", () => {
+  // ZA: 1 relocatable critical + 1 mitigable critical; ZB: 1 critical; ZC: medium and low only.
+  const ed = edition([
+    property("A1", "ZA", CRITICAL, { watercourseDistanceM: 10, people: 5, childrenUnder5: 2 }),
+    property("A2", "ZA", CRITICAL, { people: 3, structuralCondition: "Malo", olderAdults: 1 }),
+    property("A3", "ZA", MEDIUM),
+    property("B1", "ZB", CRITICAL, { people: 2 }),
+    property("B2", "ZB", LOW), property("B3", "ZB", LOW), property("B4", "ZB", LOW), property("B5", "ZB", LOW),
+    property("C1", "ZC", MEDIUM), property("C2", "ZC", LOW),
   ]);
 
-  it("lee las 8 filas del CSV", () => {
-    expect(costos).toHaveLength(8);
-    expect(costos[0].costoReferenciaCop).toBe(135000000);
+  it("orders zones by priority index (docs/sdd/10) and numbers the priority", () => {
+    const p = buildPlan(ed);
+    expect(p.zones.map((z) => z.zoneId)).toEqual(["ZA", "ZB", "ZC"]);
+    expect(p.zones.map((z) => z.priority)).toEqual([1, 2, 3]);
+    const ip = (z: string) => priorityIndex(ed.properties.filter((p) => p.zoneId === z));
+    // ZA: 68.4·(1+2/5) + 68.4·(1+1/3); ZB: 68.4·1; ZC: no high/critical → 0.
+    expect(ip("ZA")).toBeCloseTo(68.4 * 1.4 + 68.4 * (1 + 1 / 3), 8);
+    expect(p.zones[0].priorityIndex).toBeCloseTo(ip("ZA"), 10);
+    expect(p.zones[2].priorityIndex).toBe(0);
   });
-  it("costea reubicación, mejoramiento y visita; la obra queda sin estimar sin metros", () => {
-    const z = construirPlan(ed, { costos }).zonas[0];
-    const por = (c: string) => z.costo?.lineas.find((l) => l.concepto.startsWith(c));
-    expect(por("Reubicación")?.subtotalCop).toBe(135000000);
-    expect(por("Mejoramiento")?.subtotalCop).toBe(28000000);
-    expect(por("Visita")?.subtotalCop).toBe(350000);
-    expect(por("Obra de control")?.subtotalCop).toBeNull();
-    expect(z.costo?.completo).toBe(false);
-    expect(z.costo?.totalConocidoCop).toBe(135000000 + 28000000 + 350000);
+  it("breaks ties by more critical, then more people, then zone code", () => {
+    const tie = edition([
+      property("X1", "ZY", CRITICAL, { people: 1 }), property("X2", "ZX", CRITICAL, { people: 1 }), property("P1", "ZP", CRITICAL, { people: 1 }),
+    ]);
+    expect(buildPlan(tie).zones.map((z) => z.zoneId)).toEqual(["ZP", "ZX", "ZY"]);
+    const morePeople = edition([property("X1", "ZY", CRITICAL, { people: 1 }), property("X2", "ZX", CRITICAL, { people: 9 })]);
+    expect(buildPlan(morePeople).zones.map((z) => z.zoneId)).toEqual(["ZX", "ZY"]);
   });
-  it("con metros lineales aportados, estima la obra y el costo queda completo", () => {
-    const z = construirPlan(ed, { costos, cantidadesObra: { Z: { metrosLineales: 10 } } }).zonas[0];
-    const obra = z.costo?.lineas.find((l) => l.concepto.startsWith("Obra de control"));
-    expect(obra?.subtotalCop).toBe(10 * 18000000);
-    expect(z.costo?.completo).toBe(true);
+  it("computes the ZA target: 2 critical drop, 8 people, one by relocation and one by mitigation", () => {
+    const za = buildPlan(ed).zones.find((z) => z.zoneId === "ZA");
+    expect(za?.target).toMatchObject({
+      criticalBefore: 2, criticalAfter: 0, criticalLowered: 2, propertiesLowered: 2, peopleLowered: 8,
+      propertiesLoweredByRelocation: 1, propertiesLoweredByMitigation: 1,
+      criticalPeopleBefore: 8, criticalPeopleAfter: 0, provenance: "projected_scenario",
+    });
+    expect(za?.target.vulnerableCriticalBefore).toEqual({ childrenUnder5: 2, olderAdults: 1, peopleWithDisability: 0 });
+    expect(za?.target.vulnerableCriticalAfter).toEqual({ childrenUnder5: 0, olderAdults: 0, peopleWithDisability: 0 });
   });
-  it("no inventa costos si no se entregan referencias", () => {
-    expect(construirPlan(ed).zonas[0].costo).toBeNull();
-    expect(construirPlan(ed).resumen.costo).toBeNull();
+  it("propertiesLowered also counts high properties that drop a level (criticalLowered does not)", () => {
+    const z = buildPlan(edition([property("C", "Z", CRITICAL), property("H", "Z", HIGH)])).zones[0];
+    expect(z.target.criticalLowered).toBe(1);
+    expect(z.target.propertiesLowered).toBe(2);
+    expect(z.target.peopleLowered).toBe(8);
   });
-  it("suma costos de varias zonas por concepto", () => {
-    const a = costearZona("inundacion", [{ idInmueble: "1", medidaPrincipal: "reubicar", medidas: ["reubicar"], reglas: ["R1"], efectos: ["exposicion_cero"] }], costos, undefined);
-    const total = sumarCostos([a, a]);
-    expect(total?.totalConocidoCop).toBe(270000000);
-    expect(total?.lineas[0].cantidad).toBe(2);
+  it("A2 mitigated with poor condition: 68.4 → 28.08; the relocated one keeps physical risk", () => {
+    const za = buildPlan(ed).zones.find((z) => z.zoneId === "ZA");
+    const a1 = za?.details.find((d) => d.propertyId === "A1");
+    const a2 = za?.details.find((d) => d.propertyId === "A2");
+    expect(a2?.scoreAfter).toBeCloseTo(28.08, 10);
+    expect(a2?.levelAfter).toBe("medium");
+    expect(a2?.levelDrops).toBe(true);
+    expect(a1?.scoreAfter).toBe(0);
+    expect(a1?.physicalRiskPersists).toBe(true);
+    expect(a2?.physicalRiskPersists).toBe(false);
+  });
+  it("a zone without physical measures gets communication and no reduction", () => {
+    const zc = buildPlan(ed).zones.find((z) => z.zoneId === "ZC");
+    expect(zc?.measure).toBe("communicate");
+    expect(zc?.target.propertiesLowered).toBe(0);
+    expect(zc?.rule.startsWith("R4")).toBe(true);
+  });
+  it("the zone's main measure is set by high/critical risk, not by the number of medium properties", () => {
+    const e = edition([
+      property("C1", "Z", CRITICAL, { watercourseDistanceM: 10 }), property("C2", "Z", CRITICAL, { watercourseDistanceM: 10 }),
+      ...Array.from({ length: 6 }, (_, k) => property(`M${k}`, "Z", MEDIUM)),
+    ]);
+    expect(buildPlan(e).zones[0].measure).toBe("relocate");
+  });
+  it("the cited rule includes its id and the configured threshold, not fixed values", () => {
+    const custom = { ...cfg, mitigateMinShare: 0.3 };
+    const zb = buildPlan(ed, {}, custom).zones.find((z) => z.zoneId === "ZB");
+    // ZB: 1 of 5 = 20 % < 30 % → does not mitigate.
+    expect(zb?.rules.some((r) => r.id === "R2")).toBe(false);
+    const za = buildPlan(ed, {}, custom).zones.find((z) => z.zoneId === "ZA");
+    expect(za?.rules.find((r) => r.id === "R2")?.description).toContain("30.0 %");
+  });
+  it("orders and numbers the zone's properties by score", () => {
+    const za = buildPlan(ed).zones.find((z) => z.zoneId === "ZA");
+    expect(za?.details.map((d) => d.order)).toEqual([1, 2, 3]);
+    expect(za?.details.map((d) => d.propertyId)).toEqual(["A1", "A2", "A3"]); // 68.4, 68.4 (more people first), 25
+  });
+  it("counts reachable households and technical visits", () => {
+    const e = edition([
+      property("M", "Z", MEDIUM, { households: 2, householdsAcceptingNotifications: 1 }),
+      property("N", "Z", LOW, { flags: ["new_construction_unvisited"] }),
+    ]);
+    const z = buildPlan(e).zones[0];
+    expect(z.reachableHouseholds).toBe(1);
+    expect(z.technicalVisits).toBe(1);
+    expect(z.propertyCount).toBe(2);
+  });
+  it("reports hazard type, zone name and level counts over every property of the selected zones", () => {
+    const p = buildPlan({ ...ed, zoneNames: { ZA: "Arroyo A" } });
+    expect(p.zones[0]).toMatchObject({ zoneName: "Arroyo A", hazardType: "flood" });
+    expect(p.levelCountsBefore).toEqual({ low: 5, medium: 2, high: 0, critical: 3 });
+    expect(p.levelCountsAfter.critical).toBe(0);
+    expect(p.changes.map((c) => c.propertyId)).toEqual(["A1", "A2", "B1"]);
+  });
+  it("is deterministic", () => {
+    expect(buildPlan(ed)).toEqual(buildPlan(ed));
+  });
+  it("stronger factors do not reduce level drops (monotonicity) and sensitivity is ordered", () => {
+    const strong = buildPlan(ed, { factors: { hazard: 0.3, physicalVulnerability: 0.3 } }).summary.target.propertiesLowered;
+    const base = buildPlan(ed).summary.target.propertiesLowered;
+    const weak = buildPlan(ed, { factors: { hazard: 0.95, physicalVulnerability: 0.95 } }).summary.target.propertiesLowered;
+    expect(strong).toBeGreaterThanOrEqual(base);
+    expect(base).toBeGreaterThanOrEqual(weak);
+    const [opt, b, cons] = buildPlan(ed).summary.sensitivity;
+    expect([opt.label, b.label, cons.label]).toEqual(["optimistic", "base", "conservative"]);
+    expect(opt.criticalAfter).toBeLessThanOrEqual(b.criticalAfter);
+    expect(b.criticalAfter).toBeLessThanOrEqual(cons.criticalAfter);
+    expect(b.propertiesLowered).toBe(base);
+  });
+  it("filtering zones limits plan and target but keeps the global priority", () => {
+    const p = buildPlan(ed, { zoneIds: ["ZB"] });
+    expect(p.zones).toHaveLength(1);
+    expect(p.zones[0].priority).toBe(2);
+    expect(p.summary.target.criticalBefore).toBe(1);
+    expect(p.levelCountsBefore).toEqual({ low: 4, medium: 0, high: 0, critical: 1 });
+  });
+  it("the summary adds up the zones", () => {
+    const p = buildPlan(ed);
+    expect(p.summary.target.criticalBefore).toBe(3);
+    expect(p.summary.target.propertiesLowered).toBe(p.zones.reduce((s, z) => s + z.target.propertiesLowered, 0));
+    expect(p.summary.zoneCount).toBe(3);
+    expect(p.summary.assumptions).toEqual(p.assumptions);
+  });
+});
+
+describe("costing (fictitious reference costs)", () => {
+  const refs = parseCostReferences(readFileSync(new URL("../../data/costos_referencia.csv", import.meta.url), "utf-8"));
+  const ed = edition([
+    property("A1", "Z", CRITICAL, { watercourseDistanceM: 10 }),
+    property("A2", "Z", CRITICAL, { structuralCondition: "Malo" }),
+    property("N", "Z", LOW, { flags: ["new_construction_unvisited"] }),
+  ]);
+
+  it("reads the 8 CSV rows", () => {
+    expect(refs).toHaveLength(8);
+    expect(refs[0].referenceCostCop).toBe(135000000);
+  });
+  it("costs relocation, improvement and visit; works stay unestimated without meters", () => {
+    const z = buildPlan(ed, { costReferences: refs }).zones[0];
+    const item = (prefix: string) => z.cost?.lines.find((l) => l.item.startsWith(prefix));
+    expect(item("Reubicación")?.subtotalCop).toBe(135000000);
+    expect(item("Mejoramiento")?.subtotalCop).toBe(28000000);
+    expect(item("Visita")?.subtotalCop).toBe(350000);
+    expect(item("Obra de control")?.subtotalCop).toBeNull();
+    expect(z.cost?.complete).toBe(false);
+    expect(z.cost?.knownTotalCop).toBe(135000000 + 28000000 + 350000);
+  });
+  it("with supplied linear meters, estimates the works and the cost is complete", () => {
+    const z = buildPlan(ed, { costReferences: refs, workQuantities: { Z: { linearMeters: 10 } } }).zones[0];
+    expect(z.cost?.lines.find((l) => l.item.startsWith("Obra de control"))?.subtotalCop).toBe(10 * 18000000);
+    expect(z.cost?.complete).toBe(true);
+  });
+  it("does not invent costs when no references are given", () => {
+    expect(buildPlan(ed).zones[0].cost).toBeNull();
+    expect(buildPlan(ed).summary.cost).toBeNull();
+  });
+  it("adds costs of several zones by item", () => {
+    const a = costZone("flood", [{ propertyId: "1", mainMeasure: "relocate", measures: ["relocate"], rules: ["R1"], effects: ["zero_exposure"] }], refs, undefined);
+    const total = sumCosts([a, a]);
+    expect(total?.knownTotalCop).toBe(270000000);
+    expect(total?.lines[0].quantity).toBe(2);
   });
 });

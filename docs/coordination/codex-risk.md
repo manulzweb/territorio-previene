@@ -39,3 +39,25 @@ Regresión ejecutada realmente sobre el sample: 910 inmuebles únicos, 4560 pers
 3. Resolver persistencia de versión de calibración y cohorte; añadir edición y revisión a metadata del contrato para trazabilidad. Probar publicación concurrente y aislamiento.
 4. Acordar endpoints de exportación/agregados públicos con otros agentes; geometrías, supresión de celdas pequeñas y autorización de vistas operativas.
 5. Ejecutar tests en NestJS real, pruebas de integración, regresión sobre edición publicada y code review. Actualizar BOARD y OpenAPI de forma coordinada.
+
+## Revisión 1.1.0-sdd09 (2026-12-09, auditoría Claude, aprobada por Susie)
+Ver `AUDITORIA-RISK-ENGINE.md`. Cambios sobre el núcleo de codex-risk:
+- **Perfil = SDD 09.** A = 0,4·nivel + 0,4·específica (cauce/200, pendiente/60, vegetación/100) + 0,2·eventos de zona/máximo. VF = 0,30 material + 0,30 estado + 0,15 informal + 0,15·min(1, eventos/4) + 0,10 sin obra (alcantarillado/muro; incendio 0,5). VS = 0,5·proporción vulnerable + 0,3 SISBÉN + 0,2 tenencia (promedio simple de hogares). E = min(1, personas/P95 de la edición) (P95 = 11 en el sample). Tablas de valores de SDD 09.
+- **"Sin dato" = 0,6** (D-020) en material y estado; el motor acepta la salida del pipeline tal cual. Banderas `dato_imputado`, `construccion_nueva_sin_visita`, `coordenada_corregida`; `RiskInput` recibe `imputados`, `banderas`, `tiene_alcantarillado`, `tiene_muro_contencion`, `eventos_zona`.
+- **Orden por puntaje sin recortar** (`puntajeSinRecorte`); el puntaje mostrado sigue recortado a 100. Los saturados ya no empatan por id.
+- **What-if** devuelve también `puntajeSinRecorteAntes/Despues` y `bajaDeNivel`.
+- **Explicación**: Shapley exacto de A, VF, VS y E frente al inmueble promedio de la misma amenaza (`puntajeReferencia`), repartido dentro de cada componente por diferencia de término (exacto, f es multilineal). `puntajeReferencia + Σ aportes = puntaje`. Aportes negativos = la variable baja el puntaje respecto del promedio.
+- **Zonas**: `niveles` (conteos), `personas`, `pctAltoCritico`, `nivelMaximo`; sin ids ni hogares; supresión < 5.
+- **CSV**: `id_inmueble,puntaje,nivel,posicion,...`, números redondeados y sin comillas.
+- **`profileSnapshot(cal)` / `PublishedRiskService.perfilEdicion()`**: `w1, w2, rRef, eRef, maxEventosZona, cortes` para `claude-plan` (petición del BOARD).
+- Calibración con suma en orden canónico por id (determinismo bit a bit ante permutaciones). Validación de pendiente y distancias aunque la amenaza no las use.
+- Fixture lee `inmuebles_limpios.csv`/`hogares_limpios.csv` del pipeline + `eventos_historicos.csv`.
+
+Resultado sobre el sample: R_ref 0,497484, E_ref 11, bajo 408 / medio 315 / alto 121 / crítico 66 (personas 1263/1742/899/656). Coincide con un oráculo Python independiente en los 910 puntajes (1e-9). La calibración preliminar del SDD era 409/314/121/66: la diferencia de 1 inmueble viene de la lectura del promedio de hogares.
+
+```bash
+tsc --strict --target ES2022 --module commonjs --outDir /tmp/risk api/src/risk/*.ts
+python -m territorio.pipeline <sample> --out /tmp/pipe
+python api/test/risk/sample-fixture.py /tmp/pipe <sample>/eventos_historicos.csv /tmp/fx.json
+node api/test/risk/risk-regression.cjs /tmp/risk/risk-engine.js /tmp/fx.json resultados_riesgo.csv
+```

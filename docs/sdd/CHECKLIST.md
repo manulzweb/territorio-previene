@@ -42,6 +42,7 @@ Actualizado: 2026-12-09. Leyenda: `[x]` hecho y verificado · `[~]` en curso o h
 - [~] T14 Documento de integración, viabilidad y README de ejecución · borradores en `25` y `26`
 ### P1
 - [ ] T15 Pulido de interfaz · [ ] T16 Notificaciones (Simulation + Twilio) · [ ] T17 Alerta por lluvia · [ ] T18 Ficha familiar · [ ] T19 Costeo · [~] T20 Construcciones nuevas 2026 (la bandera ya existe; falta la lista)
+- [~] codex-api-bonus · T16/T17/T18 y meta de T11 · migración y cinco pruebas HTTP verificadas en PostgreSQL; pendiente alta pública de familia por QR · [evidencia](../coordination/codex-api-bonus.md)
 ### P2
 - [-] T21 Capa 2 con datos reales (eliminada, D-027) · [ ] T22 OR-Tools / IA
 

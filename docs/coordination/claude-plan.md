@@ -35,3 +35,22 @@ Errores: 409 `SIN_EDICION_PUBLICADA`, 409 `PERFIL_RIESGO_INCONSISTENTE`, 503 `RI
 - Dockerfile: añadí `COPY api/data ./data` (una línea) para el CSV de costos.
 - `api/package.json`: añadí `vitest` y `npm test`. `api/package-lock.json` regenerado (`npm install` en un contenedor con acceso al registro). En `api/node_modules/` quedó una instalación parcial hecha desde esta máquina: bórrala y corre `npm ci`.
 - Mitigar vs. reubicar como comparación explícita (bonus P1) queda a medias: hoy hay costo por zona y meta desglosada, falta la vista comparativa.
+
+## 2026-12-09 · Migración a inglés (rama `feature/plan-english`, sin commit)
+Contra `NAMING.md` y `openapi.yaml` v1.0.0. Worktree `.worktrees/plan-english` (checkout parcial: solo `api/src/plan/`, `api/test/plan/` y este log).
+- Archivos: `tipos→types`, `reglas→rules`, `simulacion→simulation`, `costos→costs`, `riesgo.port→risk.port`, `pg-riesgo.adapter→pg-risk.adapter`; `fabrica.ts→fixtures.ts`.
+- Rutas: `GET /api/plan`, `/api/plan/summary`, `/api/plan/{zoneId}`, `/api/plan.csv`, `POST /api/simulations`. Roles `admin|planner|field` (simulación `admin|planner`).
+- Esquemas y campos según NAMING §5–6 (`PlanZone`, `PlanZoneDetail.details`, `ReductionTarget`, `PlanSummary` con `assumptions`, `PlanSimulationResult` con `label: hypothetical_simulation`, `levelCountsBefore/After` y `changes`). Errores `{code, message, details}`: `NO_PUBLISHED_EDITION`, `INCONSISTENT_RISK_PROFILE`, `RISK_UNAVAILABLE`, `VALIDATION_ERROR`, `NOT_FOUND`.
+- Adaptador lee `ingestion`, `property` (`data` con claves en inglés §8.1), `household`, `zone_feature` (`zoneName`) y `risk_result` (`score`, `level` en inglés, `components {hazard, physicalVulnerability, socialVulnerability, exposure}`, `flags`). Valores categóricos del sample (`Malo`, `Informal`…) se mapean a claves internas en `config.ts`.
+- **Semántica de la meta (cambia respecto al log anterior):** `criticalLowered` = críticos que salen de crítico; `propertiesLowered` = inmuebles que bajan al menos un nivel; `peopleLowered` = personas de esos inmuebles; `…ByMitigation/…ByRelocation` desglosan `propertiesLowered`.
+- `plan.csv` (entregable 3) conserva cabecera en español: `prioridad,id_zona,medida_principal,inmuebles,personas,indice_prioridad,criticos_antes,criticos_despues,criticos_que_bajan,personas_que_bajan,regla`; medida en español.
+- Pruebas: `tsc` sin errores y 41/41 en `vitest` (módulo plan aislado).
+- **Rompe imports de codex-api-bonus** hasta que migre: `src/alertas/indicadores.controller.ts` (`ResultadoPlan`, `VulnerablesCriticos` de `plan/tipos.js`, `plan.plan()`) y `src/familia/familia.service.ts` (`Nivel`). Equivalentes: `PlanResult`, `VulnerablePeople`, `RiskLevel` de `plan/types.js`. Para `/indicators` conviene usar `PlanResult.levelCountsBefore` (cuenta todos los inmuebles; `details` solo trae los que tienen medida).
+- `develop` queda con la versión en español hasta el merge.
+
+## 2026-12-09 · Calibración guardada del Risk Engine (`feature/plan-english`)
+- `pg-risk.adapter.ts` ya no deriva R_ref ni usa pesos/cortes del doc 09: lee `SELECT revision, r_ref, profile FROM risk_calibration WHERE ingestion_id=$1 AND method_id=$2 AND deleted_at IS NULL` (`002_risk.sql` de `feature/risk-engine-v1.1`). Pesos `w1, w2` y cortes `cortes{medio,alto,critico}` (o `cuts`) del `profile`; R_ref de la columna `r_ref`.
+- Sin fila de calibración o snapshot incompleto → 503 `RISK_UNAVAILABLE`. `revision` distinta de `RISK_PROFILE_REVISION` (por defecto `1.1.0-sdd09`) → 409 `INCONSISTENT_RISK_PROFILE`. `checkConsistency` se mantiene como salvaguarda.
+- Eliminados `deriveRRef` y las constantes `OFICIAL_1_*`. Variables de entorno: `RISK_METHOD_ID` (def. `OFICIAL-1`), `RISK_PROFILE_REVISION`.
+- Pruebas: 52/52 (`tsc` sin errores).
+- Dependencia: el adaptador lee tablas en inglés (`ingestion`, `property`, `household`, `zone_feature`); hoy `001_*.sql` y el motor aún usan `ingesta/inmueble/hogar` hasta la migración de claude-backend.
