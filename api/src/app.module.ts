@@ -8,17 +8,17 @@ import { IngestasController } from "./ingestas/ingestas.controller.js";
 import { IngestasService } from "./ingestas/ingestas.service.js";
 import { PipelineRunner } from "./ingestas/pipeline.runner.js";
 import { PlanModule } from "./plan/plan.module.js";
-import { AlertasController } from "./alertas/alertas.controller.js";
-import { IndicadoresController } from "./alertas/indicadores.controller.js";
-import { NotificacionesController } from "./notificaciones/notificaciones.controller.js";
-import { NotificacionesService } from "./notificaciones/notificaciones.service.js";
-import { FamiliaController } from "./familia/familia.controller.js";
-import { FamiliaService } from "./familia/familia.service.js";
+import { AlertsController } from "./alerts/alerts.controller.js";
+import { IndicatorsController } from "./alerts/indicators.controller.js";
+import { NotificationsController } from "./notifications/notifications.controller.js";
+import { NotificationsService } from "./notifications/notifications.service.js";
+import { FamilyController } from "./family/family.controller.js";
+import { FamilyService } from "./family/family.service.js";
 
 @Module({
   imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule],
-  controllers: [HealthController, MeController, IngestasController, AlertasController, IndicadoresController,
-    NotificacionesController, FamiliaController],
-  providers: [IngestasService, PipelineRunner, NotificacionesService, FamiliaService],
+  controllers: [HealthController, MeController, IngestasController, AlertsController, IndicatorsController,
+    NotificationsController, FamilyController],
+  providers: [IngestasService, PipelineRunner, NotificationsService, FamilyService],
 })
 export class AppModule {}
