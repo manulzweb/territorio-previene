@@ -15,12 +15,14 @@ import { IndicatorsController } from "./alerts/indicators.controller.js";
 import { NotificationsController } from "./notifications/notifications.controller.js";
 import { NotificationsService } from "./notifications/notifications.service.js";
 import { FamilyController } from "./family/family.controller.js";
+import { SessionsController } from "./sessions/sessions.controller.js";
+import { SessionsService } from "./sessions/sessions.service.js";
 import { FamilyService } from "./family/family.service.js";
 
 @Module({
   imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule],
   controllers: [HealthController, MeController, IngestionsController, AlertsController, IndicatorsController,
-    NotificationsController, FamilyController],
-  providers: [IngestionsService, PipelineRunner, NotificationsService, FamilyService],
+    NotificationsController, FamilyController, SessionsController],
+  providers: [IngestionsService, PipelineRunner, NotificationsService, FamilyService, SessionsService],
 })
 export class AppModule {}

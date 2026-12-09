@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Territorio Previene API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Single API contract (v1.0.0, English). Merges contract 0.4.0 (frontend branch) with the routes the
     backend already implements (ingestions/restore, plan summary/detail/CSV, rain alerts).
@@ -587,6 +587,39 @@ components:
         provenance: { $ref: '#/components/schemas/Provenance' }
 
     # ---------- Users, field, family ----------
+    # ---------- Sessions (Redis-backed, Better Auth) ----------
+    DeviceSession:
+      type: object
+      description: An active login (device). The session token is never returned.
+      required: [id, createdAt, updatedAt, expiresAt, ipAddress, userAgent]
+      properties:
+        id: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, description: Last activity (rolling refresh every 15 min) }
+        expiresAt: { type: string, format: date-time }
+        ipAddress: { type: string, nullable: true }
+        userAgent: { type: string, nullable: true }
+    MyDeviceSession:
+      allOf:
+        - $ref: '#/components/schemas/DeviceSession'
+        - type: object
+          required: [current]
+          properties:
+            current: { type: boolean, description: The session that made this request }
+    AdminDeviceSession:
+      allOf:
+        - $ref: '#/components/schemas/DeviceSession'
+        - type: object
+          required: [user]
+          properties:
+            user:
+              type: object
+              required: [id, email, name, role]
+              properties:
+                id: { type: string }
+                email: { type: string }
+                name: { type: string, nullable: true }
+                role: { type: string, nullable: true }
     User:
       type: object
       required: [id, email, role, active]
@@ -970,6 +1003,60 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicAggregates' } } } } }
 
   # ---------- Users and field ----------
+  # ---------- Sessions ----------
+  /me/sessions:
+    get:
+      tags: [users]
+      operationId: listMySessions
+      summary: Active sessions (devices) of the current user
+      description: Any authenticated user. A revoked device stops working server-side at once; its 5-minute session cookie cache can still answer until it expires.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/MyDeviceSession' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/sessions/revoke-all:
+    post:
+      tags: [users]
+      operationId: revokeAllMySessions
+      summary: Log out of all devices, this one included (clears this browser's session cookies)
+      responses:
+        '204': { description: All sessions revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /admin/sessions:
+    get:
+      tags: [users]
+      operationId: listActiveSessions
+      x-roles: [admin]
+      summary: Active sessions of every user (at most 1000, most recent activity first)
+      parameters:
+        - { name: userId, in: query, schema: { type: string }, description: Only this user's sessions }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdminDeviceSession' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/sessions/{sessionId}/revoke:
+    post:
+      tags: [users]
+      operationId: revokeSession
+      x-roles: [admin]
+      summary: Revoke one session. Audited. An admin cannot revoke another admin's sessions (403, D-029).
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{userId}/sessions/revoke:
+    post:
+      tags: [users]
+      operationId: revokeUserSessions
+      x-roles: [admin]
+      summary: Log a user out of all devices. Audited. Not allowed on another admin (403, D-029).
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /users:
     get:
       tags: [users]
