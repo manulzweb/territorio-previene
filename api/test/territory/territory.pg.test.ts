@@ -68,6 +68,14 @@ describe.skipIf(!url)("territory against Postgres (001 English schema)", () => {
     expect(JSON.stringify(pub)).not.toContain("INM-");
     const hood = await svc.publicAggregates("neighborhood");
     expect(hood.units).toMatchObject([{ code: "nbh-centro", name: "Centro", propertyCount: 5, level: "high" }]);
+    // H-1: Centro (7 = 6 in ZA + INM-7 in ZB) minus ZA (6) used to isolate INM-7. Now the ZB cell (1) is
+    // suppressed in both views, so Centro and ZA publish the same figures and nothing about INM-7 is derivable.
+    const [za] = pub.units;
+    const [centro] = hood.units;
+    expect(centro.propertyCount - za.propertyCount).toBe(0);
+    expect(centro.propertiesByLevel).toEqual(za.propertiesByLevel);
+    expect(centro.highCriticalShare).toBe(za.highCriticalShare);
+    expect(centro.geometry).toEqual(za.geometry);
   });
 
   it("409 when no edition is published", async () => {

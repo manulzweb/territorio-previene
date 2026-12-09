@@ -59,3 +59,37 @@ Rama `feature/read-api` (worktree `.worktrees/read-api`, desde `develop` 56abfc2
 **Pasada funcional (ejecutado)**
 - Docker `node:22-bookworm-slim`: `npm ci` OK; `npx tsc -p . --noEmit` → solo 2 errores **preexistentes** en `src/alertas/alertas.controller.ts` (tipos de `csv-parse`, de codex-api-bonus), ninguno en `src/territory`.
 - `npx vitest run` → 4 archivos OK, 63 pruebas OK (20 de territory); la suite Postgres falló por timeout del hook (10 s) en la primera corrida → subí el timeout del `beforeAll`. Segunda corrida (Postgres 15 en red Docker, 001 aplicado + fixture de `risk_result` solo de prueba): `npx vitest run` → **5 archivos, 66 pruebas OK** (23 de territory: 20 unitarias + 3 de integración: sin tabla `risk_result` → `riskAvailable:false` con warning 42P01; con riesgo → agregados y nivel mediano; sin edición publicada → 409). Contenedores, red y volumen de prueba eliminados.
+
+## 2026-12-09 · Correcciones de la revisión (CHANGES_REQUESTED) · rama `feature/public-aggregates-privacy`
+
+Contexto: mi trabajo sin commit en `.worktrees/read-api` lo preservó el integrador como 82838f7 (ya en develop). Luego 28f2ae5 (Codex) redondeó a múltiplos de 5 cada celda del cruce antes de sumarla. En esta rama solo añado las pruebas que faltaban y este registro; no cambié `territory.controller.ts`.
+
+| Hallazgo | Estado | Dónde |
+|---|---|---|
+| H-1 diferencia zona/barrio | **Resuelto.** k = 5 se aplica sobre el cruce barrio × zona. Las celdas < 5 van a `grouped`, que es idéntico en ambas vistas, y cada unidad suma celdas completas ≥ 5, redondeadas a múltiplos de 5 (28f2ae5). La geometría de un barrio usa solo las zonas donde tiene una celda publicada. | `public-aggregates.ts` (`publicUnits`) |
+| M-1 celdas 1–4 / homogeneidad | **Resuelto.** Un conteo por nivel se publica solo si él y su complemento son ≥ 5, y se redondea a múltiplo de 5; si no, va `null`. Misma regla para `highCriticalShare` (redondeado a 0.1). Ejemplo: con 5 de 5 en crítico todo sale `null` y solo queda `level`. | `maskCount`, `maskedShare` |
+| M-2 geometría de `grouped` | **Resuelto.** `geometry: null`. Se quitó `suppressedUnitCount`. Los polígonos de un barrio no se repiten. | `publicUnits` |
+| M-3 caché y `groupBy` cuadrático | **Resuelto.** Caché por (`ingestionId` publicado, vista) que se invalida cuando cambia la edición publicada. Si no hay riesgo, no se cachea. `push` en lugar de spread. La detección de esquema v1 queda cacheada. | `territory.service.ts`, `pg-territory-data.adapter.ts` |
+| M-4 riesgo no disponible | **Resuelto.** `/public/aggregates` devuelve 503 `RISK_UNAVAILABLE`, porque `level` es un `RiskLevel` requerido (misma semántica que `/plan`). `/zones` sigue en 200 con `riskAvailable:false`: su contrato no exige riesgo. Una columna inexistente (42703) o un nivel desconocido ya no se tragan: lanzan error. | `territory.service.ts`, `pg-risk-level.adapter.ts` |
+| L-2 colisión de `code` | **Resuelto.** Los barrios se agrupan por código `nbh-<slug>`. `San José` y `san jose` son el mismo barrio. `Sin dato` y los vacíos van a `no-data`. `grouped` y `no-zone` quedan reservados. | `neighborhoodCode` |
+| L-6 feature sin `zoneId` / sin `elemento` | **Resuelto.** Se descarta la feature, y si falta `elemento` una geometría `LineString` se toma como cauce. | `territory.service.ts`, `toZoneFeatureProps` |
+| L-8 `toInt` | **Resuelto.** Renombrado a `toNumber`. | adaptador |
+
+**Regla de divulgación pública (para DECISIONS.md, decisión del equipo pendiente de ratificar)**
+1. k = 5 sobre el cruce barrio × zona. `grouped` reúne las celdas < 5 y es idéntico en ambas vistas. Si tiene < 5, se omite.
+2. `propertyCount` es la suma de las celdas ≥ 5, cada una redondeada al múltiplo de 5 más cercano (28f2ae5). Es aproximado.
+3. Conteos por nivel y `highCriticalShare`: `null` si la parte o su complemento es < 5. Si no, se redondean (múltiplo de 5 y 0.1).
+4. `level` es la mediana superior (no el máximo; auditoría F-07). En unidades homogéneas solo se revela `level`.
+5. Geometría: solo polígonos de zonas de amenaza con una celda publicada. `grouped` y `no-zone` sin geometría.
+- Alternativas consideradas: el máximo por unidad (F-07: 12/14 críticas), no publicar la distribución, y la supresión complementaria por vista (no resiste la resta entre vistas).
+- Riesgo residual: los conteos por nivel de dos vistas pueden acotar los de una celda ≥ 5, con ±5 de incertidumbre por el redondeo. Ninguna resta aísla menos de 5 inmuebles.
+- Revisar si se añade una tercera vista (p. ej. localidad): habría que aplicar k sobre el cruce de las tres.
+
+**Pruebas nuevas en esta rama**
+- `territory.test.ts`: barrio cuya zona Z22 (4 inmuebles) queda suprimida entera. No aparece su polígono ni sus 4 críticos en ninguna distribución, y la suma de las vistas coincide.
+- `territory.pg.test.ts`: el ataque «Centro 7 − ZA 6 = INM-7» del fixture PG ya no funciona. Centro y ZA publican el mismo conteo, la misma distribución, la misma proporción y la misma geometría.
+
+**Pendiente (sin cambio de alcance)**
+- Declarar 409 en `/zones`, y 409/503 en `/public/aggregates`, ante claude-contract.
+- `limit_req` de nginx para `/api/public/*`: fuera de mi alcance, va en Peticiones para el responsable de infraestructura.
+- `field` solo su zona (TODO en el controlador, que no toco).

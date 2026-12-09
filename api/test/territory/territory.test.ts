@@ -222,6 +222,28 @@ describe("GET /public/aggregates", () => {
     expect(Object.fromEntries(hood.units.map((u) => [u.code, u.propertyCount]))).toEqual({ "nbh-centro": 10, "nbh-norte": 5, grouped: 5 });
   });
 
+  it("H-1: neighborhood view with a whole zone suppressed discloses neither its polygon nor its levels", async () => {
+    // Z1: Centro 10, Norte 10. Z22: Centro 2 critical + Norte 2 critical (zone of 4: suppressed, group < 5 dropped).
+    const { svc } = publicService([
+      ["Z1", "Centro", "low", 10], ["Z1", "Norte", "low", 5], ["Z1", "Norte", "high", 5],
+      ["Z22", "Centro", "critical", 2], ["Z22", "Norte", "critical", 2],
+    ]);
+    const zone = await svc.publicAggregates("zone");
+    const hood = await svc.publicAggregates("neighborhood");
+    expect(zone.units.map((u) => u.code)).toEqual(["Z1"]);
+    expect(hood.units.map((u) => [u.code, u.propertyCount])).toEqual([["nbh-centro", 10], ["nbh-norte", 10]]);
+    const z22 = JSON.stringify(feature("Z22").geometry?.coordinates);
+    for (const u of hood.units) {
+      expect(u.geometry).toEqual(feature("Z1").geometry);
+      expect(JSON.stringify(u.geometry)).not.toContain(z22);
+    }
+    // The 4 critical Z22 properties are not in any published distribution.
+    expect(hood.units.map((u) => u.propertiesByLevel.critical)).toEqual([null, null]);
+    expect(hood.units[0]).toMatchObject({ level: "low", highCriticalShare: null });
+    const total = (r: typeof zone) => r.units.reduce((s, u) => s + u.propertyCount, 0);
+    expect(total(hood)).toBe(total(zone));
+  });
+
   it("drops the grouped unit when it has fewer than 5 properties", async () => {
     const { svc } = publicService([["ZA", "Centro", "low", 5], ["ZB", "Centro", "critical", 4]]);
     const zone = await svc.publicAggregates("zone");
