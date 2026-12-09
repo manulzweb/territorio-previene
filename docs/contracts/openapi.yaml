@@ -226,14 +226,15 @@ components:
       type: object
       required: [quality, edition]
       properties:
-        quality: { $ref: '#/components/schemas/QualityReport' }
+        quality: { allOf: [{ $ref: '#/components/schemas/QualityReport' }], nullable: true }
         edition:
           type: object
+          nullable: true
           properties:
             id: { type: string, format: uuid }
             status: { $ref: '#/components/schemas/IngestionStatus' }
             lastUploadAt: { type: string, format: date-time }
-            methodId: { type: string }
+            methodId: { type: string, nullable: true }
         pending:
           type: object
           nullable: true
@@ -242,8 +243,8 @@ components:
             id: { type: string, format: uuid }
             status: { $ref: '#/components/schemas/IngestionStatus' }
             createdAt: { type: string, format: date-time }
-        propertiesByLevel: { $ref: '#/components/schemas/LevelCounts' }
-        imputedPct: { type: number }
+        propertiesByLevel: { allOf: [{ $ref: '#/components/schemas/LevelCounts' }], nullable: true }
+        imputedPct: { type: number, nullable: true }
 
     # ---------- Risk ----------
     RiskComponents:
@@ -456,7 +457,7 @@ components:
     ReductionTarget:
       type: object
       description: Reduction target of the plan (projected result, not a measurement).
-      required: [criticalBefore, criticalAfter, propertiesLowered, peopleLowered, vulnerableCriticalBefore, vulnerableCriticalAfter]
+      required: [criticalBefore, criticalAfter, criticalLowered, propertiesLowered, peopleLowered, vulnerableCriticalBefore, vulnerableCriticalAfter]
       properties:
         criticalBefore: { type: integer }
         criticalAfter: { type: integer }
@@ -630,7 +631,7 @@ components:
               propertyCount: { type: integer, description: Approximate property count using cross-tab cells rounded to multiples of five. }
               recommendations: { type: array, items: { type: string } }
               activeAlert: { type: boolean }
-              geometry: { type: object, additionalProperties: true, description: GeoJSON Polygon/MultiPolygon }
+              geometry: { type: object, nullable: true, additionalProperties: true, description: GeoJSON Polygon/MultiPolygon when a unit has public geometry }
         provenance: { $ref: '#/components/schemas/Provenance' }
 
     # ---------- Users, field, family ----------
@@ -1135,6 +1136,8 @@ paths:
       operationId: getFamilyProfile
       x-roles: [family]
       summary: My household profile (level and what to do)
+      parameters:
+        - { name: X-Family-Invitation, in: header, schema: { type: string, format: uuid }, description: Invitation used to link a pre-provisioned family session on first access. }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyProfile' } } } }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
   /family/consent:
     post:
@@ -1142,6 +1145,8 @@ paths:
       operationId: updateFamilyConsent
       x-roles: [family]
       summary: Opt in or out of notifications per channel
+      parameters:
+        - { name: X-Family-Invitation, in: header, schema: { type: string, format: uuid }, description: Invitation used to link a pre-provisioned family session on first access. }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConsentRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyProfile' } } } }
