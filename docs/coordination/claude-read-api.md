@@ -93,3 +93,17 @@ Contexto: mi trabajo sin commit en `.worktrees/read-api` lo preservó el integra
 - Declarar 409 en `/zones`, y 409/503 en `/public/aggregates`, ante claude-contract.
 - `limit_req` de nginx para `/api/public/*`: fuera de mi alcance, va en Peticiones para el responsable de infraestructura.
 - `field` solo su zona (TODO en el controlador, que no toco).
+
+## 2026-12-09 · H-1 cerrado: redondeo consistente por celda · rama `feature/public-aggregates-privacy`
+
+El arreglo anterior hacía aditivos solo los `propertyCount`. Las distribuciones por nivel y `highCriticalShare` se calculaban con los conteos exactos de cada unidad, así que restar una vista de la otra seguía aislando un inmueble. Ejemplo (prueba nueva): Centro = Z1 (5 bajo + 5 alto) + Z2 (4 bajo + 1 crítico). `round(share × count)` de Centro (0.4 × 15 = 6) menos el de Z1 (0.5 × 10 = 5) = 1 inmueble alto/crítico en Centro ∩ Z2.
+
+**Regla nueva (`public-aggregates.ts`)**
+1. Supresión de celdas pequeñas sobre el cruce barrio × zona (sin cambios): celdas < 5 → `grouped`, idéntico en ambas vistas.
+2. Cada celda publicada (y el bloque `grouped`) aporta su conteo total y sus conteos por nivel redondeados a múltiplo de 5. Todas las cifras de una unidad (`propertyCount`, `propertiesByLevel`, `highCriticalShare`, `level`) salen solo de la suma de esas cifras redondeadas. Cualquier resta entre unidades de cualquier vista da sumas de celdas redondeadas, nunca un valor exacto ni menor que la base.
+3. Un conteo por nivel o el share se publica solo si la parte y su complemento son ≥ 5 en el total exacto y en el redondeado; si no, `null`.
+4. `level` es la mediana superior de la distribución redondeada.
+- Se eliminaron `maskCount` y `maskedShare` (sin uso).
+- Riesgo residual: una celda ≥ 5 se conoce con ±2 por nivel. No se puede aislar un inmueble.
+
+**Pruebas (ejecutadas en la nube, Postgres 15 en Docker)**: `npx vitest run` → 10 archivos, 121 pruebas OK; `territory` con PG → 30/30. Las dos pruebas nuevas fallan con el código anterior y pasan con el nuevo. `tsc --noEmit` limpio.
