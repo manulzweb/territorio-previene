@@ -197,8 +197,8 @@ describe("GET /public/aggregates", () => {
     const { svc } = publicService([["ZA", "Centro", "low", 6], ["ZB", "Centro", "critical", 1], ["ZB", "Norte", "low", 3]]);
     const zone = await svc.publicAggregates("zone");
     const hood = await svc.publicAggregates("neighborhood");
-    expect(zone.units.map((u) => [u.code, u.propertyCount])).toEqual([["ZA", 6]]);
-    expect(hood.units.map((u) => [u.code, u.propertyCount])).toEqual([["nbh-centro", 6]]);
+    expect(zone.units.map((u) => [u.code, u.propertyCount])).toEqual([["ZA", 5]]);
+    expect(hood.units.map((u) => [u.code, u.propertyCount])).toEqual([["nbh-centro", 5]]);
     expect(hood.units[0].geometry).toEqual(feature("ZA").geometry); // ZB polygon not disclosed for Centro
     expectNoSmallDifferences([...zone.units, ...hood.units].map((u) => u.propertyCount));
   });
@@ -211,15 +211,15 @@ describe("GET /public/aggregates", () => {
     const zone = await svc.publicAggregates("zone");
     const hood = await svc.publicAggregates("neighborhood");
     const grouped = (r: typeof zone) => r.units.find((u) => u.code === GROUPED_UNIT_CODE);
-    expect(grouped(zone)?.propertyCount).toBe(6);
-    expect(grouped(hood)?.propertyCount).toBe(6);
+    expect(grouped(zone)?.propertyCount).toBe(5);
+    expect(grouped(hood)?.propertyCount).toBe(5);
     expect(grouped(zone)?.geometry).toBeNull(); // M-2
     const sum = (r: typeof zone) => r.units.reduce((s, u) => s + u.propertyCount, 0);
     expect(sum(zone)).toBe(sum(hood));
     expectNoSmallDifferences([...zone.units, ...hood.units].filter((u) => u.code !== GROUPED_UNIT_CODE).map((u) => u.propertyCount));
-    // Each published unit is a sum of whole cells with ≥ 5 properties.
-    expect(Object.fromEntries(zone.units.map((u) => [u.code, u.propertyCount]))).toEqual({ ZA: 13, ZC: 5, grouped: 6 });
-    expect(Object.fromEntries(hood.units.map((u) => [u.code, u.propertyCount]))).toEqual({ "nbh-centro": 11, "nbh-norte": 7, grouped: 6 });
+    // Both views use the same rounded cross-tab cells.
+    expect(Object.fromEntries(zone.units.map((u) => [u.code, u.propertyCount]))).toEqual({ ZA: 10, ZC: 5, grouped: 5 });
+    expect(Object.fromEntries(hood.units.map((u) => [u.code, u.propertyCount]))).toEqual({ "nbh-centro": 10, "nbh-norte": 5, grouped: 5 });
   });
 
   it("drops the grouped unit when it has fewer than 5 properties", async () => {
@@ -257,7 +257,7 @@ describe("GET /public/aggregates", () => {
     const hood = await svc.publicAggregates("neighborhood");
     const codes = hood.units.map((u) => u.code);
     expect(new Set(codes).size).toBe(codes.length);
-    expect(hood.units.map((u) => [u.code, u.name, u.propertyCount])).toEqual([["nbh-san-jose", "san jose", 6], ["no-data", "Sin dato", 6]]);
+    expect(hood.units.map((u) => [u.code, u.name, u.propertyCount])).toEqual([["nbh-san-jose", "san jose", 5], ["no-data", "Sin dato", 5]]);
   });
 
   it("never exposes property ids, household data or individual coordinates", async () => {

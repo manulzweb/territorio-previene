@@ -19,25 +19,29 @@ let app;
 let http;
 
 before(async () => {
-  await db.query(`CREATE TABLE IF NOT EXISTS resultado_riesgo (
-    ingesta_id uuid, id_inmueble text, method_id text, puntaje numeric, nivel text, componentes jsonb, banderas jsonb,
-    deleted_at timestamptz, PRIMARY KEY (ingesta_id,id_inmueble,method_id))`);
-  await db.query("INSERT INTO ingesta (id,estado,creada_por) VALUES ($1,'publicada','pruebas')", [edicion]);
-  await db.query("INSERT INTO zona_elemento (ingesta_id,id_zona,feature) VALUES ($1,'ZI-04',$2)", [edicion,
-    { properties: { elemento: "zona", nombre_zona: "Zona de prueba", umbral_lluvia_mm_h: 20 } }]);
-  await db.query(`INSERT INTO inmueble (ingesta_id,id_inmueble,id_zona,barrio,tipo_amenaza,num_personas,datos)
-    VALUES ($1,'I-1','ZI-04','Barrio de prueba','inundacion',4,$2)`, [edicion,
-    { menores_5: 1, personas_discapacidad: 1, distancia_cauce_m: 50, estado_estructural: "malo" }]);
-  await db.query(`INSERT INTO hogar (ingesta_id,id_hogar,id_inmueble,acepta_notificaciones,datos)
+  await db.query("INSERT INTO ingestion (id,status,created_by) VALUES ($1,'published','pruebas')", [edicion]);
+  await db.query("INSERT INTO zone_feature (ingestion_id,zone_id,feature) VALUES ($1,'ZI-04',$2)", [edicion,
+    { properties: { element: "zone", zoneName: "Zona de prueba", rainThresholdMmH: 20 } }]);
+  await db.query(`INSERT INTO property (ingestion_id,property_id,zone_id,neighborhood,hazard_type,people_count,data)
+    VALUES ($1,'I-1','ZI-04','Barrio de prueba','flood',4,$2)`, [edicion,
+    { children_under_5: 1, people_with_disability: 1, watercourse_distance_m: 50, structural_condition: "malo" }]);
+  await db.query(`INSERT INTO household (ingestion_id,household_id,property_id,accepts_notifications,data)
     VALUES ($1,'H-1','I-1',true,$2),($1,'H-2','I-1',false,$2)`, [edicion, { canal_contacto_preferido: "SMS" }]);
-  await db.query(`INSERT INTO resultado_riesgo (ingesta_id,id_inmueble,method_id,puntaje,nivel,componentes,banderas)
-    VALUES ($1,'I-1','OFICIAL-1',68.4,'critico',$2,'[]')`, [edicion, { A: 0.9, VF: 0.8, VS: 0.7, E: 1 }]);
+  await db.query(`INSERT INTO risk_calibration
+    (ingestion_id,method_id,revision,property_count,r_ref,e_ref,max_zone_events,profile,calibration)
+    VALUES ($1,'OFICIAL-1','1.1.0-sdd09',1,1,4,0,$2,'{}')`,
+  [edicion, { w1: 0.6, w2: 0.4, cuts: { medium: 20, high: 40, critical: 60 } }]);
+  await db.query(`INSERT INTO risk_result
+    (ingestion_id,property_id,method_id,revision,score,unclipped_score,raw_score,reference_score,level,rank,components,contributions,flags)
+    VALUES ($1,'I-1','OFICIAL-1','1.1.0-sdd09',68.4,68.4,0.684,0,'critical',1,$2,'[]','[]')`,
+  [edicion, { hazard: 0.9, physicalVulnerability: 0.8, socialVulnerability: 0.7, exposure: 1 }]);
+
 
   app = await NestFactory.create(AppModule, { bodyParser: false, logger: false });
   await app.init();
   http = request(app.getHttpServer());
-  for (const [etiqueta, role] of [["admin", "admin"], ["planificador", "planificador"], ["campo", "campo"],
-    ["familia", "familia"], ["otraFamilia", "familia"]]) {
+  for (const [etiqueta, role] of [["admin", "admin"], ["planificador", "planner"], ["campo", "field"],
+    ["familia", "family"], ["otraFamilia", "family"]]) {
     const email = `${etiqueta.toLowerCase()}@example.test`;
     const { user } = await auth.api.createUser({ body: { name: etiqueta, email, password, role } });
     const login = await http.post("/api/auth/sign-in/email").send({ email, password }).expect(200);

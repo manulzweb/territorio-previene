@@ -91,3 +91,10 @@ Los agentes (Claude, Codex, otros) se coordinan **solo por archivos .md en esta 
   - **security-hardening:** M-03 y M-04 ya están en `api/src/ingestions/` (la carpeta `ingestas/` ya no existe). En `auth.ts` solo cambié `defaultRole` a `family`.
   - **claude-plan:** `pg-risk.adapter.ts` de `feature/plan-english` ya coincide con estas tablas (`ingestion.status='published'`, `property`, `household`, `zone_feature.feature.properties.zoneName`).
   - Verificado: 81 pruebas vitest, 4 pytest, Postgres real (base vacía y base vieja), smoke de punta a punta: publicar → 910 inmuebles con riesgo (408/315/121/66).
+
+## Integración local en develop · 2026-12-09
+
+- Integradas las ramas de backend en inglés, motor OFICIAL-1, plan en inglés, lectura territorial y alertas/notificaciones/familia. Se conservan las migraciones previas y 006 traslada los registros de los bonos al esquema en inglés.
+- Verificación de la copia combinada: compilación estricta de TypeScript en Docker, seis migraciones en PostgreSQL, GET /api/health 200, 121 pruebas Vitest (incluidas tres con PostgreSQL) y cinco pruebas HTTP de bonos, con 401/403 y notificaciones simuladas.
+- Los totales públicos redondean a múltiplos de cinco cada celda barrio × zona antes de sumar, con el mismo criterio en ambas vistas.
+- Frontend: permanece pendiente migrar el código que consume el contrato 0.4.0; el build falla al generar tipos de 1.0.0. La rama security-hardening apunta al commit base y su worktree remoto no es accesible desde esta máquina.

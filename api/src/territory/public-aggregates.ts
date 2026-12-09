@@ -7,8 +7,8 @@ import {
  * Public (anonymous) aggregates with statistical disclosure control. Rules (log claude-read-api, for DECISIONS.md):
  * 1. k = 5 is applied to the neighborhood × zone CROSS-TAB, not per view: properties in cells with fewer than 5
  *    properties go to one `grouped` unit, identical in both views; zone and neighborhood units are sums of whole
- *    cells with ≥ 5 properties. Any difference between published counts (across units or views) is therefore a sum
- *    of whole ≥ 5 cells and never isolates fewer than 5 properties (audit H-1).
+ *    cells with ≥ 5 properties. Round each eligible cell count to a multiple of 5 before summing it in either view.
+ *    Both views use the same rounded cells, and published count differences are multiples of 5 (audit H-1).
  * 2. If the `grouped` unit has fewer than 5 properties it is dropped. Its geometry is always null (M-2).
  * 3. Per-level counts are published only when the count AND its complement (propertyCount − count) are ≥ 5, rounded
  *    to the nearest multiple of 5; otherwise null ("fewer than 5 or too concentrated"). Same rule for the
@@ -55,8 +55,10 @@ export function maskedShare(part: number, total: number): number | null {
   return Math.round((part / total) * 10) / 10;
 }
 
+const roundPublicCount = (count: number) => Math.round(count / MIN_PUBLIC_CELL) * MIN_PUBLIC_CELL;
+
 function toPublicUnit(code: string, name: string, members: readonly PropertyRecord[], geometry: Geometry | null,
-  levels: ReadonlyMap<string, RiskLevel>): PublicUnit {
+  levels: ReadonlyMap<string, RiskLevel>, propertyCount: number): PublicUnit {
   const exact = levelDistribution(members, levels);
   const scored = RISK_LEVELS.reduce((sum, l) => sum + exact[l], 0);
   const masked: MaskedLevelCounts = { low: null, medium: null, high: null, critical: null };
@@ -65,7 +67,7 @@ function toPublicUnit(code: string, name: string, members: readonly PropertyReco
     code,
     name,
     level: medianLevel(exact) ?? "low",
-    propertyCount: members.length,
+    propertyCount,
     geometry,
     propertiesByLevel: masked,
     highCriticalShare: maskedShare(exact.high + exact.critical, scored),
@@ -73,6 +75,7 @@ function toPublicUnit(code: string, name: string, members: readonly PropertyReco
 }
 
 interface UnitAcc {
+  propertyCount: number;
   members: PropertyRecord[];
   names: Set<string>;
   zoneCodes: Set<string>;
@@ -102,7 +105,8 @@ export function publicUnits(
     }
     const first = members[0];
     const code = territorialLevel === "zone" ? zoneCodeOf(first) : neighborhoodCode(first.neighborhood);
-    const acc = units.get(code) ?? { members: [], names: new Set<string>(), zoneCodes: new Set<string>() };
+    const acc = units.get(code) ?? { propertyCount: 0, members: [], names: new Set<string>(), zoneCodes: new Set<string>() };
+    acc.propertyCount += roundPublicCount(members.length);
     acc.members.push(...members);
     acc.zoneCodes.add(zoneCodeOf(first));
     for (const m of members) if (m.neighborhood) acc.names.add(m.neighborhood);
@@ -113,16 +117,16 @@ export function publicUnits(
     if (territorialLevel === "zone") {
       const zone = zones.get(code);
       const name = zone?.name ?? (code === NO_ZONE_CODE ? NO_ZONE_NAME : code);
-      return toPublicUnit(code, name, acc.members, mergePolygons(zone?.geometries ?? []), levels);
+      return toPublicUnit(code, name, acc.members, mergePolygons(zone?.geometries ?? []), levels, acc.propertyCount);
     }
     const name = code === NO_NEIGHBORHOOD_CODE ? NO_NEIGHBORHOOD_NAME : [...acc.names].sort((a, b) => a.localeCompare(b, "es"))[0];
     // Only zones where the neighborhood has a published (≥ k) cell; each zone once (no duplicated polygons).
     const geometries = [...acc.zoneCodes].sort().flatMap((z) => zones.get(z)?.geometries ?? []);
-    return toPublicUnit(code, name, acc.members, mergePolygons(geometries), levels);
+    return toPublicUnit(code, name, acc.members, mergePolygons(geometries), levels, acc.propertyCount);
   });
 
   if (suppressed.length >= MIN_PUBLIC_CELL) {
-    out.push(toPublicUnit(GROUPED_UNIT_CODE, GROUPED_UNIT_NAME, suppressed, null, levels));
+    out.push(toPublicUnit(GROUPED_UNIT_CODE, GROUPED_UNIT_NAME, suppressed, null, levels, roundPublicCount(suppressed.length)));
   }
   return out;
 }

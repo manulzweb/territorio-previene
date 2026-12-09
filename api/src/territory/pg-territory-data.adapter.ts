@@ -78,7 +78,7 @@ export class PgTerritoryDataAdapter implements TerritoryDataPort {
       under5: unknown; older_adults: unknown; disability: unknown;
     }>(
       `SELECT ${s.propertyId} AS property_id, ${s.zoneId} AS zone_id, ${s.neighborhood} AS neighborhood, COALESCE(${s.people}, NULLIF(${s.data}->>'${s.people}', '')::numeric) AS people,
-              ${s.data}->>'${s.under5}' AS under5, ${s.data}->>'${s.olderAdults}' AS older_adults, ${s.data}->>'${s.disability}' AS disability
+              COALESCE(NULLIF(${s.data}->>'${s.under5}', ''), ${s.data}->>'menores_5') AS under5, COALESCE(NULLIF(${s.data}->>'${s.olderAdults}', ''), ${s.data}->>'adultos_mayores') AS older_adults, COALESCE(NULLIF(${s.data}->>'${s.disability}', ''), ${s.data}->>'personas_discapacidad') AS disability
          FROM ${s.property} WHERE ${s.ingestionId} = $1 AND deleted_at IS NULL`,
       [ingestionId],
     );

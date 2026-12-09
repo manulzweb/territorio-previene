@@ -26,8 +26,8 @@ export class IndicatorsController {
   async indicators() {
     const plan = await this.plan.plan();
     const { rows } = await this.pool.query<{ level: RiskLevel; people: string }>(`SELECT r.level,
-      SUM(COALESCE(p.people_count, CASE WHEN p.data->>'people_count' ~ '^[0-9]+$'
-        THEN (p.data->>'people_count')::numeric END, 0)) AS people
+      SUM(COALESCE(p.people_count, CASE WHEN COALESCE(NULLIF(p.data->>'people_count', ''), p.data->>'num_personas') ~ '^[0-9]+$'
+        THEN COALESCE(NULLIF(p.data->>'people_count', ''), p.data->>'num_personas')::numeric END, 0)) AS people
       FROM risk_result r
       JOIN property p ON p.ingestion_id=r.ingestion_id AND p.property_id=r.property_id
       WHERE r.ingestion_id=$1 AND r.method_id=$2 AND r.deleted_at IS NULL AND p.deleted_at IS NULL
