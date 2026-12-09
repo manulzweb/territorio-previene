@@ -1,10 +1,7 @@
 import '@testing-library/jest-dom/vitest';
-import { afterAll, afterEach, beforeAll } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { resetMockState } from './src/mocks/handlers';
-import { server } from './src/mocks/server';
+import { afterEach, vi } from 'vitest';
 
-// antd usa matchMedia y ResizeObserver; jsdom no los trae.
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({
@@ -18,17 +15,8 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: () => false,
   }),
 });
-class RO {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver = RO;
 
-beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   cleanup();
-  server.resetHandlers();
-  resetMockState();
+  vi.unstubAllGlobals();
 });
-afterAll(() => server.close());

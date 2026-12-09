@@ -13,8 +13,7 @@ export default tseslint.config(
       'coverage',
       'playwright-report',
       'test-results',
-      'src/shared/api/schema.d.ts',
-      'src/mocks/data/**',
+      'src/lib/api/schema.d.ts',
     ],
   },
   js.configs.recommended,
@@ -54,11 +53,16 @@ export default tseslint.config(
     rules: { '@typescript-eslint/only-throw-error': 'off' },
   },
   {
-    files: ['src/app/**'],
+    files: ['src/app/**', 'src/map/**', 'src/ui/**'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
-    files: ['src/shared/api/**', 'src/mocks/**', '**/*.test.{ts,tsx}'],
+    // The typed HTTP client lives here; features use it through `lib/api`.
+    files: ['src/lib/api/**'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    files: ['**/*.test.{ts,tsx}'],
     rules: { 'no-restricted-imports': 'off' },
   },
   {

@@ -1,0 +1,44 @@
+import type { Role } from '@/lib/api/types';
+
+export interface NavItem {
+  to: string;
+  label: string;
+  hint: string;
+  roles: readonly Role[];
+}
+
+/** Navigation per role (D-029). The backend enforces the same matrix (`x-roles`). */
+export const NAV: NavItem[] = [
+  { to: '/admin', label: 'Datos y calidad', hint: 'Cargar, validar y publicar ediciones', roles: ['admin'] },
+  {
+    to: '/planner/territory',
+    label: 'Territorio',
+    hint: 'Mapa y ranking de inmuebles',
+    roles: ['planner', 'admin'],
+  },
+  { to: '/planner/plan', label: 'Plan de prevención', hint: 'Medidas por zona', roles: ['planner', 'admin'] },
+  {
+    to: '/planner/simulation',
+    label: 'Simulación',
+    hint: 'Escenarios what-if del plan',
+    roles: ['planner', 'admin'],
+  },
+  { to: '/planner/indicators', label: 'Indicadores', hint: 'Meta de reducción', roles: ['planner', 'admin'] },
+  {
+    to: '/planner/communications',
+    label: 'Alertas y avisos',
+    hint: 'Lluvia y notificaciones',
+    roles: ['planner', 'admin'],
+  },
+  { to: '/field', label: 'Visitas', hint: 'Inmuebles por visitar', roles: ['field'] },
+  { to: '/field/map', label: 'Mapa de campo', hint: 'Riesgo por inmueble', roles: ['field'] },
+  { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', roles: ['family'] },
+  {
+    to: '/public',
+    label: 'Consulta pública',
+    hint: 'Riesgo agregado por zona',
+    roles: ['admin', 'planner', 'field', 'family', 'public'],
+  },
+];
+
+export const navFor = (role: Role) => NAV.filter((n) => n.roles.includes(role));

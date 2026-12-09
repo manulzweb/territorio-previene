@@ -5,6 +5,5 @@ playwright-report
 test-results
 *.local
 .env
-src/shared/api/schema.d.ts
-src/shared/api/wire-schema.d.ts
+src/lib/api/schema.d.ts
 public/maplibre
