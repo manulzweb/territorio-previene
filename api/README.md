@@ -27,6 +27,16 @@ Las rutas de autenticación quedan en `/api/auth/*` (Better Auth) y las del nego
 | `002_risk.sql` | `risk_calibration`, `risk_result` (motor de riesgo). |
 | `003_bonos.sql` | Familia y notificaciones (codex-api-bonus). |
 | `004_roles_english.sql` | Migra `user.role`: `planificador`→`planner`, `campo`→`field`, `familia`→`family`. |
+| `008_message_queue.sql` | Cola de mensajes: `message_dispatch`, `outbound_message` (sin teléfonos ni correos completos) y canal `email` en `family_consent`. |
 | `005_legacy_views.sql` | **Temporal:** vistas con los nombres viejos (`ingesta`, `inmueble`, `hogar`, `zona_elemento`, `auditoria`) para el código aún no migrado. Borrar cuando codex-api-bonus migre. |
 
 Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nombre, checksum). Un cambio en un archivo ya aplicado no se re-ejecuta: se agrega un archivo nuevo.
+
+## Cola de mensajes y plantillas (`src/messaging/`)
+- **Cola:** BullMQ sobre Redis (`REDIS_URL`, el mismo de las sesiones). Un trabajo por hogar y canal, con prioridad por nivel de riesgo (crítico = 1), reintentos con backoff exponencial (`MESSAGE_MAX_ATTEMPTS`, `MESSAGE_BACKOFF_MS`) y límite de envíos por minuto (`MESSAGE_RATE_PER_MINUTE`). Sin `REDIS_URL` usa una cola en memoria con la misma semántica (solo desarrollo; en `APP_MODE=production` falla al arrancar).
+- **Ley 1581:** solo se encolan hogares con `accepts_notifications` y consentimiento del canal (mismo criterio que `notifications`; el email exige un sí explícito). El consentimiento se vuelve a revisar justo antes de enviar: si se retiró, el mensaje queda `cancelled`.
+- **Proveedores:** solo simulados (`sent_simulated`); nada sale a personas reales. `MESSAGE_SIMULATED_FAILURE_RATE` provoca fallos para mostrar los reintentos.
+- **Plantillas:** email responsive en MJML (`templates/email-layout.ts`) con una variante por nivel, compilado a HTML con `npm run templates:build` (MJML es solo dependencia de desarrollo; una prueba verifica que el HTML versionado esté al día). SMS de un solo segmento GSM-7 con enlace a `/familia`.
+- **Endpoints:** `POST /api/messages/dispatch`, `GET /api/messages/dashboard`, `GET /api/messages`, `GET /api/messages/:id`, `POST /api/messages/:id/retry`, `GET /api/messages/templates`, `GET /api/messages/templates/:channel/:level/preview` (ver `docs/contracts/openapi.yaml`).
+- **Pruebas con Redis y Postgres reales:** `MESSAGE_PG_URL=<base migrada y vacía> MESSAGE_REDIS_URL=redis://... npx vitest run test/messaging`.
+
