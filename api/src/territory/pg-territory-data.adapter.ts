@@ -23,7 +23,7 @@ export const INGESTION_SCHEMAS = {
 } as const;
 type Schema = (typeof INGESTION_SCHEMAS)[keyof typeof INGESTION_SCHEMAS];
 
-const toInt = (v: unknown) => {
+const toNumber = (v: unknown) => {
   const n = Number(v);
   return v === null || v === undefined || v === "" || !Number.isFinite(n) ? 0 : n;
 };
@@ -36,11 +36,17 @@ function asGeometry(v: unknown): Geometry | null {
 
 @Injectable()
 export class PgTerritoryDataAdapter implements TerritoryDataPort {
+  /** Once the English schema exists it stays (no going back), so that answer is cached; legacy is re-checked. */
+  private v1Detected = false;
+
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   private async schema(): Promise<Schema> {
-    const { rows } = await this.pool.query<{ v1: boolean }>("SELECT to_regclass('ingestion') IS NOT NULL AS v1");
-    return rows[0]?.v1 ? INGESTION_SCHEMAS.v1 : INGESTION_SCHEMAS.legacy;
+    if (!this.v1Detected) {
+      const { rows } = await this.pool.query<{ v1: boolean }>("SELECT to_regclass('ingestion') IS NOT NULL AS v1");
+      this.v1Detected = rows[0]?.v1 === true;
+    }
+    return this.v1Detected ? INGESTION_SCHEMAS.v1 : INGESTION_SCHEMAS.legacy;
   }
 
   async publishedIngestionId(): Promise<string | null> {
@@ -80,10 +86,10 @@ export class PgTerritoryDataAdapter implements TerritoryDataPort {
       propertyId: r.property_id,
       zoneId: r.zone_id,
       neighborhood: r.neighborhood && r.neighborhood.trim() !== "" ? r.neighborhood.trim() : null,
-      people: toInt(r.people),
-      childrenUnder5: toInt(r.under5),
-      olderAdults: toInt(r.older_adults),
-      peopleWithDisability: toInt(r.disability),
+      people: toNumber(r.people),
+      childrenUnder5: toNumber(r.under5),
+      olderAdults: toNumber(r.older_adults),
+      peopleWithDisability: toNumber(r.disability),
     }));
   }
 }

@@ -24,13 +24,13 @@ const LEVEL_ALIASES: Record<string, RiskLevel> = {
 };
 
 const UNDEFINED_TABLE = "42P01";
-const UNDEFINED_COLUMN = "42703";
 
+/** Level per property, or null when there are no rows. An unknown level is a schema mismatch: it throws. */
 export function toLevelMap(rows: ReadonlyArray<{ property_id: string; level: string }>): Map<string, RiskLevel> | null {
   const out = new Map<string, RiskLevel>();
   for (const r of rows) {
     const level = LEVEL_ALIASES[r.level];
-    if (!level) return null;
+    if (!level) throw new Error(`Unknown level "${r.level}" in ${RISK_RESULT.table} for ${r.property_id}`);
     out.set(r.property_id, level);
   }
   return out.size > 0 ? out : null;
@@ -51,13 +51,11 @@ export class PgRiskLevelAdapter implements RiskLevelPort {
           WHERE ${t.ingestionId} = $1 AND ${t.methodId} = $2 AND ${t.deletedAt} IS NULL`,
         [ingestionId, methodId],
       );
-      const levels = toLevelMap(rows);
-      if (!levels && rows.length > 0) this.logger.warn(`${t.table} has unknown level values; risk treated as unavailable`);
-      return levels;
+      return toLevelMap(rows);
     } catch (e) {
-      const code = (e as { code?: string }).code;
-      if (code === UNDEFINED_TABLE || code === UNDEFINED_COLUMN) {
-        this.logger.warn(`${t.table} not readable (${code}); risk treated as unavailable`);
+      // Only a missing table means "not computed yet"; a missing column is a schema mismatch and must fail loudly.
+      if ((e as { code?: string }).code === UNDEFINED_TABLE) {
+        this.logger.warn(`${t.table} does not exist; risk treated as unavailable`);
         return null;
       }
       throw e;

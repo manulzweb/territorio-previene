@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { toLevelMap } from "../../src/territory/pg-risk-level.adapter.js";
 import {
-  GROUPED_UNIT_CODE, highCriticalShare, levelDistribution, medianLevel, mergePolygons, MIN_PUBLIC_CELL,
-  neighborhoodCode, toZoneFeatureProps, zoneStats,
+  GROUPED_UNIT_CODE, maskCount, maskedShare, MIN_PUBLIC_CELL, neighborhoodCode, NO_NEIGHBORHOOD_CODE,
+} from "../../src/territory/public-aggregates.js";
+import {
+  highCriticalShare, levelDistribution, medianLevel, mergePolygons, toZoneFeatureProps, zoneStats,
 } from "../../src/territory/territory.aggregation.js";
 import type { RiskLevelPort, TerritoryDataPort } from "../../src/territory/territory.ports.js";
 import { parseTerritorialLevel, TerritoryService } from "../../src/territory/territory.service.js";
@@ -114,13 +116,10 @@ describe("aggregation math", () => {
     expect(mergePolygons([square(1), square(2)])).toMatchObject({ type: "MultiPolygon", coordinates: [square(1).coordinates, square(2).coordinates] });
     expect(mergePolygons([null])).toBeNull();
   });
-  it("neighborhood codes are URL safe", () => {
-    expect(neighborhoodCode("Villa del Sol Ñ (Sector 2)")).toBe("villa-del-sol-n-sector-2");
-  });
   it("risk level map accepts English and legacy values, rejects unknown", () => {
     expect(toLevelMap([{ property_id: "A", level: "critico" }, { property_id: "B", level: "high" }]))
       .toEqual(new Map([["A", "critical"], ["B", "high"]]));
-    expect(toLevelMap([{ property_id: "A", level: "extremo" }])).toBeNull();
+    expect(() => toLevelMap([{ property_id: "A", level: "extremo" }])).toThrow(/Unknown level/);
     expect(toLevelMap([])).toBeNull();
   });
 });
@@ -154,40 +153,115 @@ describe("GET /zones", () => {
   });
 });
 
+// ---------- Public aggregates ----------
+
+const ED1 = "00000000-0000-0000-0000-0000000000a1";
+
+/** Builds a service over an explicit cross-tab: entries are [zoneId, neighborhood, level, count]. */
+function publicService(spec: Array<[string | null, string | null, RiskLevel, number]>, opts: { risk?: boolean; ingestionId?: () => string } = {}) {
+  let n = 0;
+  const properties: PropertyRecord[] = [];
+  const levels = new Map<string, RiskLevel>();
+  for (const [zoneId, neighborhood, level, count] of spec) {
+    for (let i = 0; i < count; i++) {
+      const propertyId = `INM-${String(++n).padStart(5, "0")}`;
+      properties.push({ propertyId, zoneId, neighborhood, people: 4, childrenUnder5: 1, olderAdults: 1, peopleWithDisability: 1 });
+      levels.set(propertyId, level);
+    }
+  }
+  const zoneIds = [...new Set(spec.map(([z]) => z).filter((z): z is string => z !== null))];
+  const calls = { properties: 0 };
+  const data: TerritoryDataPort = {
+    publishedIngestionId: async () => (opts.ingestionId ? opts.ingestionId() : ED1),
+    zoneFeatures: async () => zoneIds.map((z) => feature(z)),
+    properties: async () => { calls.properties++; return properties; },
+  };
+  const risk: RiskLevelPort = { levels: async () => (opts.risk === false ? null : levels) };
+  return { svc: new TerritoryService(data, risk), properties, calls };
+}
+
+/** Every pairwise difference of published counts (all views) must be 0 or ≥ k. */
+function expectNoSmallDifferences(counts: number[]) {
+  for (const a of counts) for (const b of counts) {
+    const d = Math.abs(a - b);
+    expect(d === 0 || d >= MIN_PUBLIC_CELL, `|${a} - ${b}| = ${d}`).toBe(true);
+  }
+}
+
 describe("GET /public/aggregates", () => {
   const FORBIDDEN_KEYS = ["propertyId", "householdId", "phone", "maskedPhone", "lat", "lon", "latitude", "longitude",
     "people", "childrenUnder5", "olderAdults", "peopleWithDisability", "members", "approxAddress", "cadastralCode"];
 
-  it("zone level: suppresses cells with fewer than 5 properties (k-anonymity)", async () => {
-    const { svc } = service();
-    const r = await svc.publicAggregates("zone");
-    expect(r.territorialLevel).toBe("zone");
-    expect(r.units.map((u) => u.code)).toEqual(["ZA"]); // ZB (3) + ZC (0) = 3 < 5: dropped
-    expect(r.suppressedUnitCount).toBe(2);
-    for (const u of r.units) expect(u.propertyCount).toBeGreaterThanOrEqual(MIN_PUBLIC_CELL);
-    expect(r.units[0]).toMatchObject({
-      name: "Zona ZA", level: "high", propertyCount: 6, highCriticalShare: 0.5,
-      propertiesByLevel: { low: 2, medium: 1, high: 1, critical: 2 }, geometry: { type: "MultiPolygon" },
-    });
+  it("H-1: a neighborhood crossing a suppressed zone cell cannot be differenced against the zone view", async () => {
+    // Centro: 6 in ZA + 1 critical in ZB; Norte: 3 in ZB. Before the fix: Centro 7 − ZA 6 = the ZB property.
+    const { svc } = publicService([["ZA", "Centro", "low", 6], ["ZB", "Centro", "critical", 1], ["ZB", "Norte", "low", 3]]);
+    const zone = await svc.publicAggregates("zone");
+    const hood = await svc.publicAggregates("neighborhood");
+    expect(zone.units.map((u) => [u.code, u.propertyCount])).toEqual([["ZA", 6]]);
+    expect(hood.units.map((u) => [u.code, u.propertyCount])).toEqual([["nbh-centro", 6]]);
+    expect(hood.units[0].geometry).toEqual(feature("ZA").geometry); // ZB polygon not disclosed for Centro
+    expectNoSmallDifferences([...zone.units, ...hood.units].map((u) => u.propertyCount));
   });
-  it("neighborhood level: small cells are grouped when the group reaches 5", async () => {
-    const { svc } = service();
-    const r = await svc.publicAggregates("neighborhood");
-    // La Esperanza 3, San Isidro 3, Villa 2, Sin dato 1: all < 5 → one grouped unit with 9.
-    expect(r.units).toHaveLength(1);
-    expect(r.units[0]).toMatchObject({ code: GROUPED_UNIT_CODE, propertyCount: 9, propertiesByLevel: { low: 2, medium: 1, high: 2, critical: 4 } });
-    expect(r.suppressedUnitCount).toBe(4);
+
+  it("H-1: with a grouped unit both views publish the same suppressed set, and no difference isolates < 5", async () => {
+    const { svc } = publicService([
+      ["ZA", "Centro", "low", 6], ["ZA", "Norte", "high", 7], ["ZB", "Centro", "critical", 1],
+      ["ZB", "Norte", "medium", 3], ["ZC", "Sur", "critical", 2], ["ZC", "Centro", "low", 5],
+    ]);
+    const zone = await svc.publicAggregates("zone");
+    const hood = await svc.publicAggregates("neighborhood");
+    const grouped = (r: typeof zone) => r.units.find((u) => u.code === GROUPED_UNIT_CODE);
+    expect(grouped(zone)?.propertyCount).toBe(6);
+    expect(grouped(hood)?.propertyCount).toBe(6);
+    expect(grouped(zone)?.geometry).toBeNull(); // M-2
+    const sum = (r: typeof zone) => r.units.reduce((s, u) => s + u.propertyCount, 0);
+    expect(sum(zone)).toBe(sum(hood));
+    expectNoSmallDifferences([...zone.units, ...hood.units].filter((u) => u.code !== GROUPED_UNIT_CODE).map((u) => u.propertyCount));
+    // Each published unit is a sum of whole cells with ≥ 5 properties.
+    expect(Object.fromEntries(zone.units.map((u) => [u.code, u.propertyCount]))).toEqual({ ZA: 13, ZC: 5, grouped: 6 });
+    expect(Object.fromEntries(hood.units.map((u) => [u.code, u.propertyCount]))).toEqual({ "nbh-centro": 11, "nbh-norte": 7, grouped: 6 });
   });
-  it("level distribution of every unit sums to its scored properties", async () => {
-    const { svc } = service();
-    const r = await svc.publicAggregates("zone");
-    for (const u of r.units) {
-      const sum = Object.values(u.propertiesByLevel ?? {}).reduce((a, b) => a + b, 0);
-      expect(sum).toBe(u.propertyCount);
-    }
+
+  it("drops the grouped unit when it has fewer than 5 properties", async () => {
+    const { svc } = publicService([["ZA", "Centro", "low", 5], ["ZB", "Centro", "critical", 4]]);
+    const zone = await svc.publicAggregates("zone");
+    expect(zone.units.map((u) => u.code)).toEqual(["ZA"]);
   });
+
+  it("M-1: homogeneous units disclose no exact distribution", async () => {
+    const { svc } = publicService([["ZA", "Centro", "critical", 5]]);
+    const [unit] = (await svc.publicAggregates("zone")).units;
+    expect(unit).toMatchObject({ level: "critical", propertyCount: 5, highCriticalShare: null,
+      propertiesByLevel: { low: null, medium: null, high: null, critical: null } });
+  });
+
+  it("M-1: counts 1–4 and near-total counts are masked, others rounded to 5", async () => {
+    const { svc } = publicService([["ZA", "Centro", "low", 11], ["ZA", "Centro", "medium", 3], ["ZA", "Centro", "high", 2], ["ZA", "Centro", "critical", 6]]);
+    const [unit] = (await svc.publicAggregates("zone")).units;
+    expect(unit.propertiesByLevel).toEqual({ low: 10, medium: null, high: null, critical: 5 });
+    expect(unit.highCriticalShare).toBe(0.4); // 8 / 22 = 0.36
+    expect(unit.level).toBe("medium"); // upper median of 11 low, 3 medium, 2 high, 6 critical
+    expect(maskCount(12, 30)).toBe(10);
+    expect(maskCount(4, 30)).toBeNull();
+    expect(maskCount(27, 30)).toBeNull();
+    expect(maskedShare(5, 9)).toBeNull();
+  });
+
+  it("L-2: neighborhood codes are unique and deterministic", async () => {
+    expect(neighborhoodCode("Villa del Sol Ñ (Sector 2)")).toBe("nbh-villa-del-sol-n-sector-2");
+    expect(neighborhoodCode("San José")).toBe(neighborhoodCode("san jose"));
+    expect(neighborhoodCode("Grouped")).not.toBe(GROUPED_UNIT_CODE);
+    expect(neighborhoodCode(null)).toBe(NO_NEIGHBORHOOD_CODE);
+    expect(neighborhoodCode("Sin dato")).toBe(NO_NEIGHBORHOOD_CODE);
+    const { svc } = publicService([["ZA", "San José", "low", 3], ["ZA", "san jose", "low", 3], ["ZA", null, "low", 5], ["ZA", "Sin dato", "low", 1]]);
+    const hood = await svc.publicAggregates("neighborhood");
+    const codes = hood.units.map((u) => u.code);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(hood.units.map((u) => [u.code, u.name, u.propertyCount])).toEqual([["nbh-san-jose", "san jose", 6], ["no-data", "Sin dato", 6]]);
+  });
+
   it("never exposes property ids, household data or individual coordinates", async () => {
-    const { svc, properties } = service();
+    const { svc, properties } = publicService([["ZA", "Centro", "low", 6], ["ZB", "Norte", "critical", 7], ["ZC", "Sur", "high", 2], ["ZD", "Sur", "low", 4]]);
     for (const level of ["zone", "neighborhood"] as const) {
       const r = await svc.publicAggregates(level);
       const keys = keysDeep(r);
@@ -198,19 +272,45 @@ describe("GET /public/aggregates", () => {
       for (const p of properties) expect(json).not.toContain(p.propertyId);
     }
   });
-  it("works without risk results: counts only, null levels, provenance flag", async () => {
-    const { svc } = service({ levels: null });
-    const r = await svc.publicAggregates("zone");
-    expect(r).toMatchObject({ provenance: "synthetic_challenge", riskAvailable: false });
-    expect(r.units[0]).toMatchObject({ code: "ZA", propertyCount: 6, level: null, propertiesByLevel: null, highCriticalShare: null });
+
+  it("M-4: without risk results answers 503 RISK_UNAVAILABLE (level is required)", async () => {
+    const { svc } = publicService([["ZA", "Centro", "low", 6]], { risk: false });
+    await expect(svc.publicAggregates("zone")).rejects.toMatchObject({ status: 503, response: { code: "RISK_UNAVAILABLE" } });
   });
+
+  it("M-3: caches per published edition and invalidates when it changes", async () => {
+    let id = ED1;
+    const { svc, calls } = publicService([["ZA", "Centro", "low", 6]], { ingestionId: () => id });
+    const first = await svc.publicAggregates("zone");
+    expect(await svc.publicAggregates("zone")).toBe(first);
+    expect(calls.properties).toBe(1);
+    await svc.publicAggregates("neighborhood");
+    expect(calls.properties).toBe(2);
+    id = "00000000-0000-0000-0000-0000000000a2";
+    expect(await svc.publicAggregates("zone")).not.toBe(first);
+    expect(calls.properties).toBe(3);
+  });
+
   it("409 NO_PUBLISHED_EDITION without a published edition", async () => {
     const { svc } = service({ published: false });
     await expect(svc.publicAggregates("zone")).rejects.toMatchObject({ status: 409, response: { code: "NO_PUBLISHED_EDITION" } });
   });
+
   it("validates territorialLevel (default zone, 400 VALIDATION_ERROR otherwise)", () => {
     expect(parseTerritorialLevel(undefined)).toBe("zone");
     expect(parseTerritorialLevel("neighborhood")).toBe("neighborhood");
     expect(() => parseTerritorialLevel("barrio")).toThrowError(expect.objectContaining({ status: 400, response: expect.objectContaining({ code: "VALIDATION_ERROR" }) }));
+  });
+});
+
+describe("zone features edge cases (L-6)", () => {
+  it("drops features without zoneId and defaults element from the geometry", async () => {
+    const features: ZoneFeatureRecord[] = [
+      { zoneId: null, geometry: square(1), properties: {} },
+      { zoneId: "ZL", geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] }, properties: { id_zona: "ZL" } },
+    ];
+    const data: TerritoryDataPort = { publishedIngestionId: async () => ED1, zoneFeatures: async () => features, properties: async () => [] };
+    const r = await new TerritoryService(data, { levels: async () => null }).listZones();
+    expect(r.features.map((f) => [f.properties.zoneId, f.properties.element])).toEqual([["ZL", "watercourse"]]);
   });
 });

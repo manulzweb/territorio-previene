@@ -1,12 +1,7 @@
 import {
-  type Geometry, type HazardLevel, type HazardType, type LevelCounts, type PropertyRecord, type PublicUnit,
+  type Geometry, type HazardLevel, type HazardType, type LevelCounts, type PropertyRecord,
   RISK_LEVELS, type RiskLevel, type ZoneElement, type ZoneFeatureProps, type ZoneRiskStats,
 } from "./territory.types.js";
-
-/** k-anonymity threshold for the public view (contract `PublicAggregates`: cells with fewer than 5 properties). */
-export const MIN_PUBLIC_CELL = 5;
-export const GROUPED_UNIT_CODE = "grouped";
-export const GROUPED_UNIT_NAME = "Otras unidades agrupadas (menos de 5 inmuebles cada una)";
 
 export const emptyLevelCounts = (): LevelCounts => ({ low: 0, medium: 0, high: 0, critical: 0 });
 
@@ -102,7 +97,8 @@ const numberOf = (v: unknown): number | undefined => {
 };
 
 /** Reads either the English keys (NAMING v1.0.0) or the source keys still stored by the current ingestion. */
-export function toZoneFeatureProps(raw: Record<string, unknown>, fallbackZoneId: string | null): ZoneFeatureProps {
+/** Missing `element`: line geometries are watercourses, anything else a zone. */
+export function toZoneFeatureProps(raw: Record<string, unknown>, fallbackZoneId: string | null, geometryType?: string): ZoneFeatureProps {
   const pick = (en: string, es: string) => raw[en] ?? raw[es];
   const zoneId = text(pick("zoneId", "id_zona")) ?? fallbackZoneId ?? "";
   const neighborhoodsRaw = pick("neighborhoods", "barrios");
@@ -114,7 +110,7 @@ export function toZoneFeatureProps(raw: Record<string, unknown>, fallbackZoneId:
     zoneName: text(pick("zoneName", "nombre_zona")) ?? zoneId,
     hazardType: HAZARD_TYPES[text(pick("hazardType", "tipo_amenaza")) ?? ""] ?? null,
     hazardLevel: HAZARD_LEVELS[text(pick("hazardLevel", "nivel_amenaza")) ?? ""] ?? null,
-    element: ELEMENTS[text(pick("element", "elemento")) ?? ""] ?? "zone",
+    element: ELEMENTS[text(pick("element", "elemento")) ?? ""] ?? (geometryType?.includes("LineString") ? "watercourse" : "zone"),
   };
   const locality = text(pick("locality", "localidad"));
   const hazardSource = text(pick("hazardSource", "fuente"));
@@ -126,7 +122,7 @@ export function toZoneFeatureProps(raw: Record<string, unknown>, fallbackZoneId:
   return props;
 }
 
-// ---------- Public aggregates ----------
+// ---------- Geometry ----------
 
 /** Merges polygon geometries into one Polygon/MultiPolygon (not dissolved). Lines and points are ignored. */
 export function mergePolygons(geometries: ReadonlyArray<Geometry | null>): Geometry | null {
@@ -138,50 +134,4 @@ export function mergePolygons(geometries: ReadonlyArray<Geometry | null>): Geome
   if (polygons.length === 0) return null;
   if (polygons.length === 1) return { type: "Polygon", coordinates: polygons[0] as unknown[] };
   return { type: "MultiPolygon", coordinates: polygons };
-}
-
-/** Candidate unit before suppression: members are internal only. */
-export interface UnitDraft {
-  code: string;
-  name: string;
-  members: PropertyRecord[];
-  geometry: Geometry | null;
-}
-
-function toPublicUnit(draft: UnitDraft, levels: ReadonlyMap<string, RiskLevel> | null): PublicUnit {
-  const distribution = levels ? levelDistribution(draft.members, levels) : null;
-  return {
-    code: draft.code,
-    name: draft.name,
-    level: distribution ? medianLevel(distribution) : null,
-    propertyCount: draft.members.length,
-    geometry: draft.geometry,
-    propertiesByLevel: distribution,
-    highCriticalShare: distribution ? highCriticalShare(distribution) : null,
-  };
-}
-
-/**
- * k-anonymity: units with fewer than `MIN_PUBLIC_CELL` properties are grouped into one `grouped` unit;
- * if the group itself has fewer than `MIN_PUBLIC_CELL` properties it is dropped.
- */
-export function suppressSmallCells(drafts: readonly UnitDraft[], levels: ReadonlyMap<string, RiskLevel> | null) {
-  const kept = drafts.filter((d) => d.members.length >= MIN_PUBLIC_CELL);
-  const small = drafts.filter((d) => d.members.length < MIN_PUBLIC_CELL);
-  const units = kept.map((d) => toPublicUnit(d, levels));
-  const groupedMembers = small.flatMap((d) => d.members);
-  if (groupedMembers.length >= MIN_PUBLIC_CELL) {
-    units.push(toPublicUnit({
-      code: GROUPED_UNIT_CODE,
-      name: GROUPED_UNIT_NAME,
-      members: groupedMembers,
-      geometry: mergePolygons(small.map((d) => d.geometry)),
-    }, levels));
-  }
-  return { units, suppressedUnitCount: small.length };
-}
-
-/** URL-safe code for a neighborhood name (no official neighborhood code exists in the sample). */
-export function neighborhoodCode(name: string): string {
-  return name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }

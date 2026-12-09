@@ -77,16 +77,19 @@ export interface ZoneCollection {
   riskAvailable: boolean;
 }
 
+export type MaskedLevelCounts = Record<RiskLevel, number | null>;
+
 export interface PublicUnit {
   code: string;
   name: string;
-  /** Median level (see `medianLevel`); null when risk is not available. */
-  level: RiskLevel | null;
+  /** Upper median level (see `medianLevel`). */
+  level: RiskLevel;
   propertyCount: number;
+  /** Union of hazard-zone polygons; null for `grouped`, `no-zone` and units without polygons. */
   geometry: Geometry | null;
-  /** Extension: distribution over properties with a risk result. */
-  propertiesByLevel: LevelCounts | null;
-  /** Extension: (high + critical) / properties with a risk result. */
+  /** Extension: masked distribution (null = fewer than 5 or too concentrated; see public-aggregates.ts). */
+  propertiesByLevel: MaskedLevelCounts;
+  /** Extension: (high + critical) / scored properties, rounded to 0.1, masked like the counts. */
   highCriticalShare: number | null;
 }
 
@@ -94,7 +97,4 @@ export interface PublicAggregates {
   territorialLevel: TerritorialLevel;
   units: PublicUnit[];
   provenance: Provenance;
-  riskAvailable: boolean;
-  /** Extension: units with fewer than `MIN_PUBLIC_CELL` properties that were grouped or dropped. */
-  suppressedUnitCount: number;
 }
