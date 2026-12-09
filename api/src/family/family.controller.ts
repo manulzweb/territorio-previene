@@ -5,7 +5,7 @@ import { FamilyService } from "./family.service.js";
 
 @UseFilters(BonusHttpErrorsFilter)
 @Controller("api/family")
-@Roles(["family", "familia"])
+@Roles(["family"])
 export class FamilyController {
   constructor(private readonly family: FamilyService) {}
 

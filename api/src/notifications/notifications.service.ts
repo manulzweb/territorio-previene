@@ -37,21 +37,22 @@ function serialize(row: Row) {
   };
 }
 
-const audienceSql = `SELECT e.id AS ingestion_id, z.zone_name, count(h.id_hogar)::int AS households_total,
-    (count(h.id_hogar) FILTER (WHERE h.acepta_notificaciones IS TRUE AND
-      COALESCE(c.accepted, lower(h.datos->>'canal_contacto_preferido')=$2 AND NOT EXISTS (
-        SELECT 1 FROM family_consent prior WHERE prior.ingestion_id=h.ingesta_id AND prior.household_id=h.id_hogar
+/** `canal_contacto_preferido` is a challenge input column kept as-is in `household.data` (NAMING.md §8). */
+const audienceSql = `SELECT e.id AS ingestion_id, z.zone_name, count(h.household_id)::int AS households_total,
+    (count(h.household_id) FILTER (WHERE h.accepts_notifications IS TRUE AND
+      COALESCE(c.accepted, lower(h.data->>'canal_contacto_preferido')=$2 AND NOT EXISTS (
+        SELECT 1 FROM family_consent prior WHERE prior.ingestion_id=h.ingestion_id AND prior.household_id=h.household_id
       ), false)))::int AS households_eligible
-  FROM ingesta e
+  FROM ingestion e
   JOIN LATERAL (
-    SELECT min(feature #>> '{properties,nombre_zona}') AS zone_name FROM zona_elemento
-    WHERE ingesta_id=e.id AND id_zona=$1 AND deleted_at IS NULL
+    SELECT min(feature #>> '{properties,zoneName}') AS zone_name FROM zone_feature
+    WHERE ingestion_id=e.id AND zone_id=$1 AND deleted_at IS NULL
   ) z ON z.zone_name IS NOT NULL
-  LEFT JOIN inmueble i ON i.ingesta_id=e.id AND i.id_zona=$1 AND i.deleted_at IS NULL
-  LEFT JOIN hogar h ON h.ingesta_id=e.id AND h.id_inmueble=i.id_inmueble AND h.deleted_at IS NULL
-  LEFT JOIN family_consent c ON c.ingestion_id=h.ingesta_id AND c.household_id=h.id_hogar
+  LEFT JOIN property p ON p.ingestion_id=e.id AND p.zone_id=$1 AND p.deleted_at IS NULL
+  LEFT JOIN household h ON h.ingestion_id=e.id AND h.property_id=p.property_id AND h.deleted_at IS NULL
+  LEFT JOIN family_consent c ON c.ingestion_id=h.ingestion_id AND c.household_id=h.household_id
     AND c.channel=$2 AND c.deleted_at IS NULL
-  WHERE e.estado='publicada' AND e.deleted_at IS NULL GROUP BY e.id, z.zone_name`;
+  WHERE e.status='published' AND e.deleted_at IS NULL GROUP BY e.id, z.zone_name`;
 
 @Injectable()
 export class NotificationsService {
@@ -92,9 +93,9 @@ export class NotificationsService {
       if (!audience || audience.ingestion_id !== draft.ingestion_id || audience.households_total !== draft.households_total
         || audience.households_eligible !== draft.households_eligible
         || this.provider.simulated !== (draft.provenance === "notification_simulation")) {
-        throw new ConflictException("La audiencia o el modo cambió. Genera una input vista previa");
+        throw new ConflictException("La audiencia o el modo cambió. Genera una nueva vista previa");
       }
-      if (!audience.households_eligible) throw new ConflictException("No hay hogares eligible para este canal");
+      if (!audience.households_eligible) throw new ConflictException("No hay hogares elegibles para este canal");
       const { rows: [row] } = await client.query<Row>(
         "UPDATE notification SET status='approved', approved_at=now() WHERE id=$1 RETURNING *", [id]);
       approved = row;
@@ -112,20 +113,20 @@ export class NotificationsService {
     try {
       result = await this.provider.send(approved.channel, approved.message, approved.households_eligible);
     } catch {
-      // El acuse solo conserva conteos. Nunca se registran errores del provider ni números.
+      // The receipt keeps only counts. Provider errors and phone numbers are never logged.
     }
     const status = result.failed ? "failed" : this.provider.simulated ? "sent_simulated" : "approved";
     const { rows: [sent] } = await this.pool.query<Row>(`WITH completed AS (
       UPDATE notification SET status=$2 WHERE id=$1 AND deleted_at IS NULL RETURNING *
     ), auditEntry AS (
-      INSERT INTO auditoria (actor_id, accion, ingesta_id, detalle)
+      INSERT INTO audit_log (actor_id, action, ingestion_id, details)
       SELECT $3, 'notification_result', ingestion_id, $4::jsonb FROM completed
     ) SELECT * FROM completed`, [id, status, actor, { id, ...result, simulated: this.provider.simulated }]);
     return serialize(sent ?? approved);
   }
 
   private async audit(client: PoolClient, actor: string, action: string, row: Row, details: object) {
-    await client.query("INSERT INTO auditoria (actor_id, accion, ingesta_id, detalle) VALUES ($1,$2,$3,$4)",
+    await client.query("INSERT INTO audit_log (actor_id, action, ingestion_id, details) VALUES ($1,$2,$3,$4)",
       [actor, action, row.ingestion_id, { id: row.id, ...details }]);
   }
 }
