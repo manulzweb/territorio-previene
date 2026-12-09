@@ -1,20 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { PageContainer } from '@/app/Shell';
 import { formatDateTime, formatInt, formatPct } from '@/config/format';
-import { api, unwrap, uploadIngestion } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { Ingestion, QualityReport } from '@/lib/api/types';
 import { ROLE_LABEL } from '@/lib/labels';
-import { Button } from '@/ui/Button';
 import { cx } from '@/ui/cx';
-import { Dialog } from '@/ui/Dialog';
 import { LevelDistribution } from '@/ui/LevelDistribution';
 import { PageHeader } from '@/ui/PageHeader';
 import { Panel } from '@/ui/Panel';
 import { Stat } from '@/ui/Stat';
 import { EmptyState, QueryBoundary } from '@/ui/states';
 import { table } from '@/ui/table';
+
+/** Upload, validation, publish and rollback flow (owned by the admin ingestions feature). */
+const INGESTIONS_PATH = '/admin/ingestions';
 
 const STATUS: Record<Ingestion['status'], { label: string; tone: string }> = {
   draft: { label: 'Borrador', tone: 'border-ink-500 text-ink-200' },
@@ -73,226 +73,6 @@ function QualityFunnel({ report }: { report: QualityReport }) {
   );
 }
 
-function UploadForm() {
-  const qc = useQueryClient();
-  const upload = useMutation({
-    mutationFn: uploadIngestion,
-    onSuccess: () =>
-      void qc
-        .invalidateQueries({ queryKey: ['ingestions'] })
-        .then(() => qc.invalidateQueries({ queryKey: ['admin'] })),
-  });
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const properties = f.get('properties');
-    const households = f.get('households');
-    const zones = f.get('zones');
-    if (properties instanceof File && households instanceof File && zones instanceof File)
-      upload.mutate({ properties, households, zones });
-  };
-  const files = [
-    ['properties', 'Inmuebles', '.csv', 'inmuebles.csv'],
-    ['households', 'Hogares', '.csv', 'hogares.csv'],
-    ['zones', 'Zonas de amenaza', '.geojson,.json', 'zonas_amenaza.geojson'],
-  ] as const;
-  return (
-    <form onSubmit={onSubmit} className="space-y-3" aria-label="Cargar nueva edición">
-      {files.map(([name, title, accept, hint]) => (
-        <label key={name} className="block text-xs">
-          <span className="mb-1 flex justify-between text-ink-300">
-            {title} <span className="font-mono text-ink-400">{hint}</span>
-          </span>
-          <input
-            name={name}
-            type="file"
-            accept={accept}
-            required
-            className="field file:mr-3 file:rounded file:border-0 file:bg-ink-700 file:px-2 file:py-1 file:text-xs file:text-ink-100"
-          />
-        </label>
-      ))}
-      <Button type="submit" variant="primary" className="w-full" loading={upload.isPending}>
-        Cargar y validar
-      </Button>
-      {upload.isPending && (
-        <p className="text-xs text-ink-400">El pipeline de calidad está limpiando los datos…</p>
-      )}
-      {upload.error && (
-        <p role="alert" className="text-xs text-rose-300">
-          {upload.error.message}
-        </p>
-      )}
-      {upload.data && (
-        <p className="text-xs text-emerald-200">
-          Edición cargada ({STATUS[upload.data.status].label}).{' '}
-          {formatInt(upload.data.report?.summary?.propertiesValid)} inmuebles válidos de{' '}
-          {formatInt(upload.data.report?.summary?.propertiesReceived)}.
-        </p>
-      )}
-    </form>
-  );
-}
-
-function IngestionActions({ ingestion, hasPublished }: { ingestion: Ingestion; hasPublished: boolean }) {
-  const qc = useQueryClient();
-  const [dialog, setDialog] = useState<'publish' | 'reject' | null>(null);
-  const [text, setText] = useState('');
-  const [confirm, setConfirm] = useState(false);
-  const refresh = () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ['ingestions'] }),
-      qc.invalidateQueries({ queryKey: ['admin'] }),
-      qc.invalidateQueries({ queryKey: ['config'] }),
-    ]).then(() =>
-      qc.removeQueries({
-        predicate: (q) => !['ingestions', 'admin', 'config', 'session'].includes(String(q.queryKey[0])),
-      }),
-    );
-  const id = ingestion.id;
-  const publish = useMutation({
-    mutationFn: async () =>
-      unwrap(
-        await api.POST('/ingestions/{ingestionId}/publish', {
-          params: { path: { ingestionId: id } },
-          body: { confirm: true, ...(text ? { justification: text } : {}) },
-        }),
-      ),
-    onSuccess: async () => {
-      setDialog(null);
-      await refresh();
-    },
-  });
-  const reject = useMutation({
-    mutationFn: async () =>
-      unwrap(
-        await api.POST('/ingestions/{ingestionId}/reject', {
-          params: { path: { ingestionId: id } },
-          body: { reason: text },
-        }),
-      ),
-    onSuccess: async () => {
-      setDialog(null);
-      await refresh();
-    },
-  });
-  const restore = useMutation({
-    mutationFn: async () =>
-      unwrap(await api.POST('/ingestions/{ingestionId}/restore', { params: { path: { ingestionId: id } } })),
-    onSuccess: refresh,
-  });
-  const open = (d: 'publish' | 'reject') => {
-    setText('');
-    setConfirm(false);
-    setDialog(d);
-  };
-  const err = publish.error ?? reject.error ?? restore.error;
-  return (
-    <div className="flex flex-wrap justify-end gap-1.5">
-      {ingestion.status === 'in_review' && (
-        <>
-          <Button size="sm" variant="primary" onClick={() => open('publish')}>
-            Revisar y publicar
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => open('reject')}>
-            Rechazar
-          </Button>
-        </>
-      )}
-      {ingestion.status === 'replaced' && (
-        <Button size="sm" variant="ghost" loading={restore.isPending} onClick={() => restore.mutate()}>
-          Restaurar
-        </Button>
-      )}
-      {err && <span className="text-xs text-rose-300">{err.message}</span>}
-      <Dialog
-        open={dialog === 'publish'}
-        onClose={() => setDialog(null)}
-        title="Publicar edición"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDialog(null)}>
-              Cancelar
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!confirm || (hasPublished && !text.trim())}
-              loading={publish.isPending}
-              onClick={() => publish.mutate()}
-            >
-              Publicar y calcular riesgo
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          {hasPublished ? (
-            <p className="font-medium text-amber-200">¿Desea reemplazar los datos existentes?</p>
-          ) : (
-            <p>Se publicará la edición y el motor OFICIAL-1 calculará el riesgo de todos los inmuebles.</p>
-          )}
-          <p className="text-xs text-ink-400">
-            La edición anterior queda como «Reemplazada» y puede restaurarse (no hay borrado físico).
-          </p>
-          {hasPublished && (
-            <label className="block text-xs">
-              Justificación (obligatoria al reemplazar)
-              <textarea
-                className="field mt-1"
-                rows={3}
-                maxLength={2000}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-            </label>
-          )}
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              className="accent-accent-400"
-              checked={confirm}
-              onChange={(e) => setConfirm(e.target.checked)}
-            />
-            Revisé el reporte de calidad y confirmo la publicación.
-          </label>
-          {publish.error && <p className="text-xs text-rose-300">{publish.error.message}</p>}
-        </div>
-      </Dialog>
-      <Dialog
-        open={dialog === 'reject'}
-        onClose={() => setDialog(null)}
-        title="Rechazar edición"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDialog(null)}>
-              Cancelar
-            </Button>
-            <Button
-              variant="danger"
-              disabled={!text.trim()}
-              loading={reject.isPending}
-              onClick={() => reject.mutate()}
-            >
-              Rechazar
-            </Button>
-          </>
-        }
-      >
-        <label className="block text-xs">
-          Motivo
-          <textarea
-            className="field mt-1"
-            rows={3}
-            maxLength={2000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </label>
-      </Dialog>
-    </div>
-  );
-}
-
 function IngestionErrors({ ingestionId }: { ingestionId: string }) {
   const q = useQuery(queries.ingestionErrors(ingestionId));
   return (
@@ -319,7 +99,6 @@ export default function AdminPage() {
   const kpis = useQuery(queries.adminKpis());
   const ingestions = useQuery(queries.ingestions());
   const [errorsFor, setErrorsFor] = useState<string | null>(null);
-  const hasPublished = (ingestions.data ?? []).some((i) => i.status === 'published');
   return (
     <PageContainer>
       <PageHeader
@@ -388,9 +167,6 @@ export default function AdminPage() {
                       <LevelDistribution counts={k.propertiesByLevel} compact />
                     </Panel>
                   )}
-                  <Panel title="Cargar nueva edición">
-                    <UploadForm />
-                  </Panel>
                   {platform?.activeUsersByRole && (
                     <Panel title="Usuarios activos por rol">
                       <ul className="space-y-1 text-sm">
@@ -450,8 +226,15 @@ export default function AdminPage() {
                           </button>
                         </td>
                         <td className={`${table.td} text-xs`}>{formatDateTime(i.publishedAt)}</td>
-                        <td className={table.td}>
-                          <IngestionActions ingestion={i} hasPublished={hasPublished} />
+                        <td className={`${table.td} text-right`}>
+                          {i.status === 'in_review' && (
+                            <a
+                              href={`${INGESTIONS_PATH}?id=${i.id}`}
+                              className="text-xs text-accent-300 hover:underline"
+                            >
+                              Revisar y publicar →
+                            </a>
+                          )}
                         </td>
                       </tr>
                     ))}

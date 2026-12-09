@@ -89,10 +89,12 @@ export function scenarioLayer(data: PropertyFeature[], after: Map<string, RiskLe
     getFillColor: (d) => levelColor(after.get(d.properties.propertyId) ?? d.properties.level),
     getLineColor: hexToRgba('#ffffff', 220),
     stroked: true,
-    getLineWidth: 2,
+    getLineWidth: 1.5,
     lineWidthUnits: 'pixels',
     getRadius: 9,
-    radiusUnits: 'pixels',
+    radiusUnits: 'meters',
+    radiusMinPixels: 4,
+    radiusMaxPixels: 12,
     updateTriggers: { getFillColor: [after] },
   });
 }

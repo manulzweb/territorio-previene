@@ -153,11 +153,9 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
         className="flex shrink-0 flex-col border-ink-700/80 bg-ink-950/70 lg:w-[22rem] lg:border-r"
       >
         <div className="space-y-4 border-b border-ink-700/70 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="eyebrow">Territorio</p>
-              <h1 className="text-lg font-semibold tracking-tight">Riesgo por inmueble</h1>
-            </div>
+          <div className="space-y-1.5">
+            <p className="eyebrow">Territorio</p>
+            <h1 className="text-lg font-semibold tracking-tight">Riesgo por inmueble</h1>
             <ProvenanceTag provenance={all.data.provenance} methodId={all.data.methodId} />
           </div>
           <div className="flex gap-2">

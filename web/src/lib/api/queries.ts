@@ -141,4 +141,19 @@ export const queries = {
       retry: false,
       queryFn: async ({ signal }) => unwrap(await api.GET('/family/profile', { signal })),
     }),
+
+  mySessions: () =>
+    queryOptions({
+      queryKey: ['sessions', 'me'],
+      staleTime: 0,
+      queryFn: async ({ signal }) => unwrap(await api.GET('/me/sessions', { signal })),
+    }),
+
+  activeSessions: (userId?: string) =>
+    queryOptions({
+      queryKey: ['sessions', 'admin', userId ?? null],
+      staleTime: 0,
+      queryFn: async ({ signal }) =>
+        unwrap(await api.GET('/admin/sessions', { signal, params: { query: userId ? { userId } : {} } })),
+    }),
 };

@@ -38,3 +38,5 @@ export type Notification = S['Notification'];
 export type NotificationChannel = S['NotificationChannel'];
 
 export const RISK_LEVELS: readonly RiskLevel[] = ['low', 'medium', 'high', 'critical'];
+export type MyDeviceSession = S['MyDeviceSession'];
+export type AdminDeviceSession = S['AdminDeviceSession'];

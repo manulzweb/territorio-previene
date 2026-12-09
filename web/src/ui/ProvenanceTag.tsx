@@ -23,7 +23,7 @@ export function ProvenanceTag({
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[10px] tracking-wide uppercase',
+        'inline-flex items-center gap-1.5 rounded border whitespace-nowrap px-1.5 py-0.5 font-mono text-[10px] tracking-wide uppercase',
         TONE[provenance],
         className,
       )}
