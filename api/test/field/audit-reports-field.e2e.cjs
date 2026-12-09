@@ -209,6 +209,13 @@ test("Ley 1581 consent: policy, field capture, revocation, family mirror and the
   assert.ok(history.records.every((r) => r.policyVersion === policy.version));
   await assert.rejects(db.query("DELETE FROM consent_record"), /append-only/);
 
+  const { rows: [prop] } = await db.query(`SELECT h.property_id FROM household h JOIN ingestion e ON e.id=h.ingestion_id
+     AND e.status='published' WHERE h.household_id=$1`, [hh.household_id]);
+  const { body: households } = await as("field", "get", `/properties/${prop.property_id}/consents`).expect(200);
+  const mine = households.find((h) => h.householdId === hh.household_id);
+  assert.deepEqual(mine.current.map((d) => [d.channel, d.basis]), [["sms", "explicit"], ["whatsapp", "explicit"], ["email", "explicit"]]);
+  assert.equal(Object.keys(mine).sort().join(), "current,householdId,people", "no contacts or names");
+
   const { body: zone } = await as("planner", "post", "/consent/check").send({ zoneId: ZONE, channel: "sms" }).expect(200);
   assert.equal(zone.householdsTotal, zone.decisions.length);
   assert.equal(zone.householdsAllowed, zone.decisions.filter((d) => d.allowed).length);

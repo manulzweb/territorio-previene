@@ -41,6 +41,14 @@ export class ConsentController {
     return { decisions: await this.consent.check(req.items) };
   }
 
+  @Get("properties/:propertyId/consents")
+  @Roles(["field", "planner", "campo", "planificador"])
+  @Header("Cache-Control", "no-store")
+  async propertyHouseholds(@Session() s: UserSession, @Param("propertyId") propertyId: string) {
+    const actor = { id: s.user.id, role: (s.user as { role?: string | null }).role ?? "" };
+    return this.consent.propertyHouseholds(propertyId, await this.visits.scopeZone(actor));
+  }
+
   @Get("households/:householdId/consents")
   @Roles(["admin", "planner", "planificador"])
   @Header("Cache-Control", "no-store")

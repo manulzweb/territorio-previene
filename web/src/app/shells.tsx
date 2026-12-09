@@ -1,5 +1,8 @@
 import {
   AlertOutlined,
+  AuditOutlined,
+  FilePdfOutlined,
+  TeamOutlined,
   BarChartOutlined,
   CompassOutlined,
   DatabaseOutlined,
@@ -87,6 +90,8 @@ const STAFF_MENU = {
       icon: <NotificationOutlined />,
       label: 'Comunicaciones y alertas',
     },
+    { key: '/planificador/field-team', icon: <TeamOutlined />, label: 'Equipo de campo' },
+    { key: '/planificador/reports', icon: <FilePdfOutlined />, label: 'Reportes PDF' },
   ],
   admin: [
     { key: '/admin', icon: <DatabaseOutlined />, label: 'Calidad de datos' },
@@ -98,6 +103,8 @@ const STAFF_MENU = {
       icon: <NotificationOutlined />,
       label: 'Comunicaciones (lectura)',
     },
+    { key: '/admin/audit', icon: <AuditOutlined />, label: 'Bitácora de auditoría' },
+    { key: '/planificador/reports', icon: <FilePdfOutlined />, label: 'Reportes PDF' },
   ],
 } as const;
 

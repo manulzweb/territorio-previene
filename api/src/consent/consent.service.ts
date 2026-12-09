@@ -252,6 +252,26 @@ export class ConsentService {
     }
   }
 
+  /**
+   * Households of a property with their current decision per channel, so the field team can ask each one.
+   * Only pseudonymous household ids: no names or contacts. Field users only for their zone.
+   */
+  async propertyHouseholds(propertyId: string, fieldZone: string | null) {
+    const ingestionId = await this.publishedIngestion();
+    const { rows } = await this.pool.query<{ household_id: string; zone_id: string | null; people_count: number | null }>(
+      `SELECT h.household_id, p.zone_id, h.people_count FROM property p
+         JOIN household h ON h.ingestion_id=p.ingestion_id AND h.property_id=p.property_id AND h.deleted_at IS NULL
+        WHERE p.ingestion_id=$1 AND p.property_id=$2 AND p.deleted_at IS NULL ORDER BY h.household_id`, [ingestionId, propertyId]);
+    if (fieldZone !== null && rows.some((r) => r.zone_id !== fieldZone)) {
+      throw new ForbiddenException({ code: "FORBIDDEN", message: "El inmueble no pertenece a su zona asignada" });
+    }
+    const decisions = await this.check(rows.flatMap((r) => CONSENT_CHANNELS.map((channel) => ({ householdId: r.household_id, channel }))));
+    return rows.map((r) => ({
+      householdId: r.household_id, people: r.people_count,
+      current: decisions.filter((d) => d.householdId === r.household_id),
+    }));
+  }
+
   /** Full consent history of a household (proof of consent, Decreto 1377 art. 8). */
   async history(householdId: string) {
     const ingestionId = await this.publishedIngestion();

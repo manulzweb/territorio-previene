@@ -136,6 +136,16 @@ const comunicacionesRoute = createRoute({
   path: '/comunicaciones',
   component: lazyRouteComponent(() => import('@/features/comunicaciones/ComunicacionesPage')),
 });
+const reportsRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/reports',
+  component: lazyRouteComponent(() => import('@/features/compliance/ReportsPage')),
+});
+const fieldTeamRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/field-team',
+  component: lazyRouteComponent(() => import('@/features/compliance/FieldTeamPage')),
+});
 const indicadoresRoute = createRoute({
   getParentRoute: () => staffRoute,
   path: '/indicadores',
@@ -157,6 +167,11 @@ const adminIndex = createRoute({
   path: '/',
   component: lazyRouteComponent(() => import('@/features/admin/AdminDashboard')),
 });
+const adminAudit = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/audit',
+  component: lazyRouteComponent(() => import('@/features/compliance/AuditLogPage')),
+});
 
 // Campo
 const campoRoute = createRoute({
@@ -171,7 +186,7 @@ const campoRoute = createRoute({
 const campoIndex = createRoute({
   getParentRoute: () => campoRoute,
   path: '/',
-  component: lazyRouteComponent(() => import('@/features/campo/VisitasPage')),
+  component: lazyRouteComponent(() => import('@/features/compliance/FieldVisitsPage')),
 });
 const campoMapa = createRoute({
   getParentRoute: () => campoRoute,
@@ -216,8 +231,8 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   forbiddenRoute,
   publicoLayout.addChildren([publicoRoute]),
-  staffRoute.addChildren([territorioRoute, planRoute, simRoute, indicadoresRoute, comunicacionesRoute]),
-  adminRoute.addChildren([adminIndex]),
+  staffRoute.addChildren([territorioRoute, planRoute, simRoute, indicadoresRoute, comunicacionesRoute, reportsRoute, fieldTeamRoute]),
+  adminRoute.addChildren([adminIndex, adminAudit]),
   campoRoute.addChildren([campoIndex, campoMapa]),
   familiaRoute.addChildren([familiaIndex]),
 ]);
