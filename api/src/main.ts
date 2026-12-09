@@ -12,7 +12,8 @@ async function bootstrap() {
   // the SPA's CSP is set by nginx.
   app.use(
     helmet({
-      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      // useDefaults:false: helmet's default CSP (style-src https:, upgrade-insecure-requests...) would be merged in.
+      contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
       crossOriginResourcePolicy: { policy: "same-site" },
     }),
   );
