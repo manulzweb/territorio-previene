@@ -5,13 +5,15 @@ import { MessagesService } from "../../src/messaging/messages.service.js";
 import { ProviderError, SimulatedProvider } from "../../src/messaging/providers.js";
 import { MemoryMessageStore } from "./memory-store.js";
 
-const household = (id: string, riskLevel: string, over: Partial<HouseholdRow> = {}): HouseholdRow => ({
-  householdId: id, propertyId: `INM-${id}`, acceptsNotifications: true, preferredChannel: "SMS",
-  maskedPhone: "314***0000", email: null, consents: {}, hasConsentHistory: false, riskLevel, hazardLevel: null, ...over,
+/** `consent` lists the channels ConsentService allows for the household (default: SMS). */
+const household = (id: string, riskLevel: string, over: Partial<HouseholdRow> & { consent?: string[] } = {}) => ({
+  householdId: id, propertyId: `INM-${id}`, maskedPhone: "314***0000", email: null, riskLevel, hazardLevel: null,
+  consent: ["sms"], ...over,
 });
 
-function setup(households: HouseholdRow[], provider = new SimulatedProvider(), attempts = 3) {
+function setup(households: Array<HouseholdRow & { consent: string[] }>, provider = new SimulatedProvider(), attempts = 3) {
   const store = new MemoryMessageStore(households);
+  for (const h of households) for (const c of h.consent) store.allowed.add(`${h.householdId}:${c}`);
   const queue = new InMemoryMessageQueue({ attempts, backoffMs: 5, ratePerMinute: 1000, concurrency: 1 });
   const service = new MessagesService(store, queue, provider);
   return { store, queue, service, provider };
@@ -20,8 +22,8 @@ function setup(households: HouseholdRow[], provider = new SimulatedProvider(), a
 describe("MessagesService", () => {
   it("queues only households with consent and sends critical ones first", async () => {
     const { store, queue, service, provider } = setup([
-      household("1", "low"), household("2", "critical"), household("3", "high", { acceptsNotifications: false }),
-      household("4", "medium", { preferredChannel: "Visita presencial" }),
+      household("1", "low"), household("2", "critical"), household("3", "high", { consent: [] }),
+      household("4", "medium", { maskedPhone: null }),
     ]);
     const dispatch = await service.dispatch({ zoneId: "ZD-01", channels: ["sms"] }, "admin-1");
     expect(dispatch).toMatchObject({ messagesQueued: 2, skippedWithoutConsent: 2, householdsTotal: 4, simulated: true,
@@ -89,8 +91,7 @@ describe("MessagesService", () => {
   });
 
   it("returns the rendered HTML for an email message", async () => {
-    const { store, service } = setup([household("1", "critical", { email: "ana@example.co", consents: { email: true },
-      hasConsentHistory: true })]);
+    const { store, service } = setup([household("1", "critical", { email: "ana@example.co", consent: ["sms", "email"] })]);
     await service.dispatch({ zoneId: "ZD-01", channels: ["email", "sms"] }, "a");
     const [email] = [...store.messages.values()].filter((m) => m.channel === "email");
     expect(email.recipientMasked).toBe("a***@example.co");
