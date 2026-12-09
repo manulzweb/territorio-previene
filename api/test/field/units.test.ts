@@ -155,7 +155,7 @@ describe("Ley 1581 consent decision", () => {
     expect(decide(undefined, "H", "sms", "v1", false)).toMatchObject({ allowed: false, basis: "household_not_found" });
   });
   it("validates requests", () => {
-    expect(() => parseRecord({ householdId: "H-1", channel: "email", accepted: true, policyVersion: "v1" })).toThrow();
+    expect(() => parseRecord({ householdId: "H-1", channel: "fax", accepted: true, policyVersion: "v1" })).toThrow();
     expect(() => parseRecord({ householdId: "H-1", channel: "sms", accepted: "yes", policyVersion: "v1" })).toThrow();
     expect(parseRecord({ householdId: "H-1", channel: "sms", accepted: false, policyVersion: "v1" }).accepted).toBe(false);
     expect(parseCheck({ zoneId: "ZI-01", channel: "sms" })).toEqual({ zoneId: "ZI-01", channel: "sms" });
