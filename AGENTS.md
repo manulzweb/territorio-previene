@@ -1,0 +1,9 @@
+# Instrucciones para colaborar en Barranquilla Previene
+
+1. El SDD está alineado al reto oficial y la implementación avanza por tareas del `BACKLOG.md` (T02 ya existe en `api/pipeline/`). Conservar los insumos en `hackaton` y los archivos privados de entorno. Pedir confirmación antes de cambiar código ya entregado, hacer push, merge o PR.
+2. Leer README, Constitución, registro de requisitos y matriz de trazabilidad antes de cambiar el diseño. Revisar también `VALIDATION-REGISTER.md`, `DECISIONS.md`, `DATA-SOURCES.md` y `DATA-QUALITY.md` para pendientes/cierres. Mantener los identificadores RF, EST, DAT, SEG, NFR, T y QA al editar documentos.
+3. Registrar fuente primaria, fecha de consulta, alcance y resultado real de cada verificación. Distinguir metadata de muestra local, año del dato, fecha de descarga y fuente territorial de atributo individual.
+4. El perfil de riesgo vigente es OFICIAL-1 (fórmula ponderada explicable basada en la del reto; DEMO-1 retirado). Sus pesos y cortes son decisiones del equipo y se documentan. Los datos faltantes del sample se imputan de forma marcada, nunca en silencio. El documento `docs/sdd/24-reto-oficial-y-sample.md` prevalece sobre cualquier otro del SDD.
+5. No copiar secretos o contactos en documentación, mapas, prompts ni capturas. Utilizar solo canales autorizados de prueba y aprobación humana explícita. Un acuse simulado debe identificarse como tal.
+6. Mantener contratos preliminares, backlog y trazabilidad sincronizados. Documentar decisiones con alternativas, costo, riesgo y disparador de revisión. Comprobar enlaces y referencias después de cada cambio.
+7. Para implementar en el futuro, respetar dependencias de T01–T15/T20 (backlog ejecutable), validar primero un recorrido de ocho pasos y congelar funciones a la hora interna acordada. Documentar resultados observados sin atribuir cumplimiento a una prueba pendiente.

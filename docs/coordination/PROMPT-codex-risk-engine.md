@@ -1,30 +1,43 @@
-# Prompt para el agente Codex · Motor de riesgo OFICIAL-1
+# Prompt para Codex: Risk Engine (T04, T05, T06b, T08)
 
-Copia todo lo que sigue en Codex.
+Pega esto en Codex, trabajando en la raíz del repositorio `territorio-previene`.
 
 ---
-Eres el agente responsable del **Risk Engine OFICIAL-1** de PrevIA (hackatón Territorios Inteligentes, reto Prevención del Riesgo). Responde y documenta en español.
 
-## Coordinación (obligatorio)
-1. Lee `docs/coordination/BOARD.md`. Pon tu fila en `en curso` antes de empezar y en `hecho` al terminar. Tu log: `docs/coordination/codex-risk.md` (qué hiciste, supuestos, preguntas para otros agentes).
-2. Solo editas `api/src/risk/**`, `api/test/risk/**` y tu log. **No toques** `web/`, `api/src/ingestas/`, el pipeline Python (`backend-t02`), ni `openapi.yaml` salvo para corregir un esquema que tu implementación incumpla: en ese caso súbele la versión y anótalo en tu log y en la columna «bloqueos» de la fila del frontend.
-3. Sin commit, push ni PR sin confirmación de Susie.
+Eres el agente `codex-risk` del proyecto **Territorio Previene** (reto de prevención del riesgo; todo en español). Vas a construir el **motor de riesgo** en la API NestJS. Otro agente (`claude-backend`) trabaja en paralelo en otras carpetas. Se coordinan **solo mediante archivos .md**.
 
-## Contexto a leer primero
-`docs/sdd/09-risk-engine.md` (perfil OFICIAL-1), `docs/sdd/10-intervention-optimizer.md` (reglas de plan y efecto de medidas), `docs/sdd/24-reto-oficial-y-sample.md`, `docs/sdd/27-roles-vistas-rbac.md`, `docs/contracts/openapi.yaml` (v0.3.0: esquemas `InmuebleCollection`, `InmuebleFicha`, `ResultadoRiesgo`, `PlanZona`, `Indicadores`, `SimulacionPlanResultado`, `SimulacionInmuebleRequest/Resultado`, `PublicoAgregados`), `api/` (NestJS + Better Auth, guards por rol) y los datos limpios que produce `backend-t02` (`inmuebles_limpios.csv`, `hogares_limpios.csv`).
+## 1. Antes de escribir código
+1. Lee `docs/coordination/BOARD.md` (protocolo, rutas que son tuyas, contratos vigentes) y `docs/coordination/claude-backend.md`.
+2. Lee `docs/sdd/09-risk-engine.md` (**fórmula OFICIAL-1, la fuente de verdad**), `docs/sdd/24-reto-oficial-y-sample.md`, `docs/sdd/10-intervention-optimizer.md` (efecto de las medidas), `DECISIONS.md` (D-016, D-019, D-020, D-022) y `docs/contracts/openapi.yaml` (rutas `/inmuebles`, `/inmuebles/{id}`, `/inmuebles/{id}/simulacion`, `/resultados.csv`).
+3. Regístrate en `BOARD.md`: pasa T04 a `EN CURSO` y escribe los archivos que tocarás. Trabaja las tareas en este orden: **T04 → T05 → T08 → T06b**, actualizando el tablero en cada una.
 
-## Qué construir (`api/src/risk/`)
-1. **Servicio puro y determinista** `RiskEngine`: `R_bruto = A × (w1·VF + w2·VS) × E`, `Puntaje = min(100, 100·R_bruto/R_ref)` con `R_ref` = percentil 99 del `R_bruto` de la edición; pesos, escalas y cortes en un **perfil versionado** (`method_id = OFICIAL-1`), nunca hardcodeados en la lógica. Niveles provisionales: bajo <20, medio 20–40, alto 40–60, crítico ≥60.
-2. **Imputación marcada** (material/estado vacíos → 0,6 y `dato_imputado`), banderas (`dato_imputado`, `construccion_nueva_sin_visita`, `coordenada_corregida`).
-3. **Explicación por inmueble**: componentes `A, VF, VS, E`, aporte de cada variable (marginal o Shapley), que **recomponga el puntaje**.
-4. **Posición** (1 = mayor prioridad) y archivo `resultados_riesgo.csv` (`id_inmueble, puntaje, nivel, posicion`).
-5. **Plan por zona y simulación** (doc 10): medidas mitigar/reubicar/vigilar_controlar/comunicar, índice de prioridad por zona, efecto (A×0.6, VF×0.5, E=0), meta de reducción (críticos y personas que bajan de nivel, vulnerables en crítico antes/después). Coeficientes como supuestos declarados y editables.
-6. **What-if de un inmueble** sin persistir: `POST /inmuebles/{id}/simulacion` con `cambios {coef_A, coef_VF, coef_E}`; respuesta `escenario_simulado`.
-7. **Endpoints** (NestJS, guards de rol según `x-roles` del contrato): `GET /inmuebles` (filtros localidad, barrio, zona, amenaza, nivel; GeoJSON Point; el rol `campo` solo su zona), `GET /inmuebles/{id}`, `GET /plan`, `POST /simulaciones`, `GET /indicadores`, `GET /resultados.csv`, `GET /publico/agregados` (**sin `id_inmueble` ni datos de hogares; celdas <5 agrupadas**). Los esquemas deben coincidir con el contrato: `pnpm gen:api` del frontend (`web/`) lo valida al generar tipos.
-8. El navegador **no** calcula riesgo: todo cálculo oficial vive aquí.
+## 2. Qué construir
+**Carpeta tuya:** `api/src/risk/`, `api/sql/002_riesgo.sql`, `api/test/risk/`. **No edites** `api/src/auth/`, `api/src/ingestas/`, `api/src/db/`, `api/sql/001_*`, `api/pipeline/` ni `docs/sdd/`. Para registrar tu módulo, añade (append) `RiskModule` a `api/src/app.module.ts` y solo eso. Si necesitas cambiar un archivo ajeno, anótalo en *Peticiones* de `BOARD.md`.
 
-## Pruebas obligatorias (`api/test/risk/`)
-Determinismo; 10 inmuebles verificados a mano; monotonía (más cerca del cauce no baja A; peor material no baja VF); el explicador recompone el puntaje; los 5 duplicados no cuentan doble; el rol público no recibe ids ni hogares; el rol campo no ve otras zonas. Referencia de calibración orientativa sobre el sample (no oficial): ≈ 407 bajo / 317 medio / 120 alto / 66 crítico.
+**T04 · Motor puro y persistencia**
+- `api/src/risk/engine.ts`: funciones **puras y deterministas** (sin I/O) que, dada una fila de inmueble (`inmueble.datos`), los hogares del inmueble (`hogar.datos`), el conteo de eventos por zona y el perfil, devuelven `{ puntaje, nivel, componentes:{A,VF,VS,E}, aportes[], banderas[] }`. Implementa exactamente `R_bruto = A × (w1·VF + w2·VS) × E`, `Puntaje = min(100, 100·R_bruto/R_ref)` con `R_ref` = percentil 99 del `R_bruto` de la edición, y los niveles bajo <20, medio 20–40, alto 40–60, crítico ≥60 (valores iniciales de `09-risk-engine.md`; los pesos, escalas y cortes viven en un **perfil versionado** `method_id = "OFICIAL-1"` en `api/src/risk/profile.ts`, no hardcodeados).
+- Variables y escalas: tabla de `09-risk-engine.md`. Datos imputados (`"Sin dato"`) usan 0.6 y generan la bandera `dato_imputado`. Banderas: `dato_imputado`, `construccion_nueva_sin_visita`, `coordenada_corregida`.
+- **Explicación:** `aportes[]` por variable (marginal o Shapley exacto; documenta cuál). La suma/recomposición debe reproducir el puntaje.
+- `api/sql/002_riesgo.sql`: tabla `resultado_riesgo(ingesta_id uuid, method_id text, id_inmueble text, puntaje numeric, nivel text, posicion int, componentes jsonb, aportes jsonb, banderas jsonb, deleted_at timestamptz, PRIMARY KEY (ingesta_id, method_id, id_inmueble))` (solo soft delete). El script `npm run auth:migrate` ya aplica todos los `api/sql/*.sql`.
+- `RiskService.calcularEdicion(ingestaId: string): Promise<void>` (idempotente): lee `inmueble` y `hogar` de esa edición (ver contratos en `BOARD.md`), calcula, calcula `R_ref` y posiciones (1 = mayor puntaje; desempate por `id_inmueble`) y escribe `resultado_riesgo`. Avísalo en tu log: `claude-backend` conectará el hook en `publicar`.
 
-## Criterios de aceptación
-`npm run build` y pruebas en verde; respuestas validadas contra `openapi.yaml`; log actualizado con supuestos y diferencias frente al SDD; ningún valor mágico fuera del perfil versionado.
+**T05 · Calibración y archivo de entregable**
+- Verifica con el sample real que la distribución de niveles es razonable (referencia de un prototipo: ≈ 409 bajo, 314 medio, 121 alto, 66 crítico; no es una exigencia, es una comprobación de cordura). Ajusta el perfil si es necesario y **documenta la calibración** en tu log.
+- `GET /api/resultados.csv` (roles `admin`, `planificador`): `id_inmueble,puntaje,nivel,posicion` de la edición vigente.
+
+**T08 · Lectura** (roles `admin`, `planificador`, `campo`; `campo` solo ve su zona cuando exista la asignación: por ahora no filtres, deja un `TODO` y anótalo)
+- `GET /api/inmuebles` GeoJSON (WGS84) con puntaje, nivel y filtros `localidad, barrio, zona, amenaza, nivel, limite, cursor`; `GET /api/inmuebles/:id` ficha con componentes, aportes y banderas. La vista pública **nunca** recibe estos endpoints.
+
+**T06b · What-if** (`admin`, `planificador`)
+- `POST /api/inmuebles/:id/simulacion` según `openapi.yaml`: recalcula con el **mismo motor** con medidas (`obra_control` A×0.6, `mejoramiento_estructural` VF×0.5, `reubicacion` E=0) o variables sobrescritas; no persiste; devuelve `antes`, `despues`, `bajaDeNivel`. Usa el `R_ref` de la edición vigente (no lo recalcules).
+
+## 3. Reglas del proyecto
+- Todo en español (comentarios, mensajes de error). Solo **soft delete**. Sin borrados físicos.
+- El riesgo se calcula **en el servidor**, nunca en el navegador.
+- Los datos son sintéticos; no uses ni inventes datos personales reales.
+- Estilo de la API: NestJS 11, TypeScript, `@Roles([...])` de `@thallesp/nestjs-better-auth`, imports locales con extensión `.js`, `pg` con SQL directo (ver `api/src/ingestas/ingestas.service.ts` como ejemplo).
+- **Pruebas:** pruebas unitarias del motor en `api/test/risk/` (añade el runner como devDependency de `api/package.json` en modo *append*; sugerido `vitest`). Casos mínimos: 10 inmuebles verificados a mano, determinismo, monotonía (más cerca del cauce no baja A; peor material no baja VF), recomposición de aportes, imputados, un inmueble por zona y por amenaza. Para probar contra datos reales: sample en `hackaton/` o en el zip del reto; sube la edición con `api/scripts/smoke-ingestas.sh`.
+- No hagas `git commit`, `push` ni PR. Susie decide.
+
+## 4. Al terminar cada tarea
+En `docs/coordination/codex-risk.md` anota: qué hiciste, **contratos** (tabla, funciones, endpoints, formato de respuesta), cómo probarlo (comandos), resultados de calibración y qué queda abierto. Actualiza la fila en `BOARD.md` y **marca tu casilla en `docs/sdd/CHECKLIST.md`** (`[x]` solo si lo probaste ejecutándolo, con enlace al archivo o a la prueba). Si cambiaste una interfaz, actualiza `docs/contracts/openapi.yaml` (append) **antes** de entregarla. Bloqueos: escríbelos en *Peticiones* de `BOARD.md` y sigue con otra tarea.

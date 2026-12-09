@@ -1,0 +1,922 @@
+"openapi": "3.1.0"
+"info":
+  "title": "Barranquilla Previene · contrato preliminar"
+  "version": "0.1.0"
+  "description": "Diseño documental. Roles y semántica en los contratos adyacentes. Errores: 400 formato, 401 autenticación, 403 ámbito o firma, 404 recurso, 409 revisión o idempotencia, 422 cartera o audiencia inválida, 429 límite, 503 dependencia."
+"security":
+  -
+    "bearerAuth": []
+"paths":
+  "/plans":
+    "post":
+      "operationId": "proposePlan"
+      "summary": "Ordenar y seleccionar fichas factibles con beneficios evaluados conjuntamente"
+      "parameters":
+        -
+          "in": "header"
+          "name": "Idempotency-Key"
+          "required": true
+          "schema": {"type":"string"}
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required": ["snapshotId","methodId","hazardScope","zoneIds","candidateIds","budgetCOP","crewHours","effects"]
+              "properties":
+                "snapshotId": {"type":"string"}
+                "methodId": {"type":"string"}
+                "hazardScope": {"enum":["flood_overflow","landslide","vegetation_fire","all"]}
+                "zoneIds": {"type":"array","minItems":1,"items":{"type":"string"}}
+                "candidateIds": {"type":"array","uniqueItems":true,"maxItems":12,"items":{"type":"string"}}
+                "budgetCOP": {"type":"integer","minimum":0}
+                "crewHours": {"type":"integer","minimum":0}
+                "effects": {"type":"array","items":{"$ref":"#/components/schemas/Effect"}}
+      "responses":
+        "200":
+          "description": "Cartera factible en el catálogo acotado con criterios de orden deterministas"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required": ["selectedIds","rankedZones","costCOP","criticalExits","excludedCount","reasons","kind"]
+                "properties":
+                  "selectedIds": {"type":"array","items":{"type":"string"}}
+                  "rankedZones": {"type":"array","items":{"$ref":"#/components/schemas/Zone"}}
+                  "costCOP": {"type":"integer","minimum":0}
+                  "criticalExits": {"type":["integer","null"],"minimum":0}
+                  "excludedCount": {"type":"integer","minimum":0}
+                  "reasons": {"type":"array","items":{"type":"string"}}
+                  "kind": {"const":"hypothetical"}
+        "default":
+          "description": "Error de identidad, parámetros, idempotencia o disponibilidad"
+          "content":
+            "application/problem+json":
+              "schema": {"$ref":"#/components/schemas/Problem"}
+  "/assets":
+    "get":
+      "operationId": "listAssets"
+      "summary": "Huellas en una extensión y versión"
+      "parameters":
+        -
+          "name": "snapshotId"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "methodId"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "hazardScope"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+            "enum": ["flood_overflow","landslide","vegetation_fire","all"]
+        -
+          "name": "bbox"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+            "description": "oeste,sur,este,norte en WGS84"
+        -
+          "name": "cursor"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+        -
+          "name": "limit"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 500
+        -
+          "name": "scenarioId"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "Resultado según contrato"
+          "content":
+            "application/geo+json":
+              "schema":
+                "$ref": "#/components/schemas/Assets"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/assets/{id}/risk":
+    "get":
+      "operationId": "getRisk"
+      "summary": "Explicación reproducible"
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "snapshotId"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "methodId"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "hazardScope"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+            "enum": ["flood_overflow","landslide","vegetation_fire","all"]
+      "responses":
+        "200":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Risk"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/zones/priorities":
+    "get":
+      "operationId": "rankZones"
+      "summary": "Ranking, cobertura y elegibilidad"
+      "parameters":
+        -
+          "name": "snapshotId"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "methodId"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "hazardScope"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+            "enum": ["flood_overflow","landslide","vegetation_fire","all"]
+      "responses":
+        "200":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "type": "array"
+                "items":
+                  "$ref": "#/components/schemas/Zone"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/scenarios":
+    "post":
+      "operationId": "simulate"
+      "summary": "Evaluar cartera con supuestos explícitos"
+      "parameters":
+        -
+          "name": "Idempotency-Key"
+          "in": "header"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/ScenarioRequest"
+      "responses":
+        "201":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Scenario"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/scenarios/{id}":
+    "get":
+      "operationId": "getScenario"
+      "summary": "Leer resultado y matriz congelados"
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Scenario"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/scenarios/compare":
+    "get":
+      "operationId": "compareScenarios"
+      "summary": "Dos escenarios sobre cohorte compatible"
+      "parameters":
+        -
+          "name": "left"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "right"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "required": ["left","right"]
+                "properties":
+                  "left":
+                    "$ref": "#/components/schemas/Scenario"
+                  "right":
+                    "$ref": "#/components/schemas/Scenario"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/alerts":
+    "post":
+      "operationId": "previewAlert"
+      "summary": "Preparar vista previa sin despachar"
+      "parameters":
+        -
+          "name": "Idempotency-Key"
+          "in": "header"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/Draft"
+      "responses":
+        "201":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Alert"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/alerts/{id}":
+    "get":
+      "operationId": "getAlert"
+      "summary": "Estado agregado y alcance"
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Alert"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/alerts/{id}/approvals":
+    "post":
+      "operationId": "approveAlert"
+      "summary": "Aprobar una revisión congelada"
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "Idempotency-Key"
+          "in": "header"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/Approval"
+      "responses":
+        "202":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Alert"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/alerts/{id}/cancellations":
+    "post":
+      "operationId": "cancelAlert"
+      "summary": "Detener despachos pendientes"
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+        -
+          "name": "Idempotency-Key"
+          "in": "header"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/Cancellation"
+      "responses":
+        "200":
+          "description": "Resultado según contrato"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Alert"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+  "/callbacks/twilio":
+    "post":
+      "operationId": "receiveStatus"
+      "summary": "Validar firma antes de aplicar acuse idempotente"
+      "security":
+        -
+          "twilioSignature": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/x-www-form-urlencoded":
+            "schema":
+              "type": "object"
+              "required": ["MessageSid","MessageStatus"]
+              "properties":
+                "MessageSid":
+                  "type": "string"
+                "MessageStatus":
+                  "type": "string"
+                "ErrorCode":
+                  "type": "string"
+      "responses":
+        "204":
+          "description": "Acuse registrado o duplicado reconocido"
+        "default":
+          "description": "Fallo de acceso, validación, conflicto, límite o dependencia. El código HTTP distingue el caso."
+          "content":
+            "application/problem+json":
+              "schema":
+                "$ref": "#/components/schemas/Problem"
+"components":
+  "securitySchemes":
+    "bearerAuth":
+      "type": "http"
+      "scheme": "bearer"
+    "twilioSignature":
+      "type": "apiKey"
+      "in": "header"
+      "name": "X-Twilio-Signature"
+  "schemas":
+    "Problem":
+      "type": "object"
+      "required": ["type","title","status","code","correlationId","detail"]
+      "properties":
+        "type":
+          "type": "string"
+        "title":
+          "type": "string"
+        "status":
+          "type": "integer"
+          "minimum": 400
+          "maximum": 599
+        "code":
+          "type": "string"
+        "correlationId":
+          "type": "string"
+        "detail":
+          "type": "string"
+    "Factor":
+      "type": "object"
+      "required": ["key","scope","sourceId","sourceVersion","observationDate","rawValue","unit","normalized","contribution"]
+      "properties":
+        "key":
+          "type": "string"
+        "scope":
+          "type": "string"
+        "sourceId":
+          "type": "string"
+        "sourceVersion":
+          "type": "string"
+        "observationDate":
+          "anyOf":
+            -
+              "type": "string"
+            -
+              "type": "null"
+        "rawValue":
+          "anyOf":
+            -
+              "type": "string"
+            -
+              "type": "null"
+        "unit":
+          "type": "string"
+        "normalized":
+          "anyOf":
+            -
+              "type": "number"
+              "minimum": 0
+              "maximum": 1
+            -
+              "type": "null"
+        "contribution":
+          "anyOf":
+            -
+              "type": "number"
+              "minimum": 0
+              "maximum": 100
+            -
+              "type": "null"
+    "RiskDetail":
+      "type": "object"
+      "required": ["hazard","score","level","factors","qualityFlags"]
+      "properties":
+        "hazard":
+          "type": "string"
+          "enum": ["flood_overflow","landslide","vegetation_fire"]
+        "score":
+          "anyOf":
+            -
+              "type": "number"
+              "minimum": 0
+              "maximum": 100
+            -
+              "type": "null"
+        "level":
+          "type": "string"
+          "enum": ["low","medium","high","critical","unknown"]
+        "factors":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Factor"
+        "qualityFlags":
+          "type": "array"
+          "items":
+            "type": "string"
+    "Risk":
+      "type": "object"
+      "required": ["assetId","snapshotId","methodId","hazardScope","score","level","details","qualityFlags"]
+      "properties":
+        "assetId":
+          "type": "string"
+        "snapshotId":
+          "type": "string"
+        "methodId":
+          "type": "string"
+        "hazardScope":
+          "type": "string"
+          "enum": ["flood_overflow","landslide","vegetation_fire","all"]
+        "score":
+          "anyOf":
+            -
+              "type": "number"
+              "minimum": 0
+              "maximum": 100
+            -
+              "type": "null"
+        "level":
+          "type": "string"
+          "enum": ["low","medium","high","critical","unknown"]
+        "details":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/RiskDetail"
+        "qualityFlags":
+          "type": "array"
+          "items":
+            "type": "string"
+    "Feature":
+      "type": "object"
+      "required": ["type","id","geometry","properties"]
+      "properties":
+        "type":
+          "const": "Feature"
+        "id":
+          "type": "string"
+        "geometry":
+          "oneOf":
+            -
+              "type": "object"
+              "required": ["type","coordinates"]
+              "properties":
+                "type":
+                  "const": "Polygon"
+                "coordinates":
+                  "type": "array"
+                  "items":
+                    "type": "array"
+                    "items":
+                      "type": "array"
+                      "minItems": 2
+                      "maxItems": 2
+                      "items":
+                        "type": "number"
+                    "minItems": 4
+            -
+              "type": "object"
+              "required": ["type","coordinates"]
+              "properties":
+                "type":
+                  "const": "MultiPolygon"
+                "coordinates":
+                  "type": "array"
+                  "items":
+                    "type": "array"
+                    "items":
+                      "type": "array"
+                      "items":
+                        "type": "array"
+                        "minItems": 2
+                        "maxItems": 2
+                        "items":
+                          "type": "number"
+                      "minItems": 4
+        "properties":
+          "type": "object"
+          "required": ["zoneId","snapshotId","hazardScope","score","level","methodId","qualityFlags","scenarioId"]
+          "properties":
+            "zoneId":
+              "type": "string"
+            "snapshotId":
+              "type": "string"
+            "hazardScope":
+              "type": "string"
+              "enum": ["flood_overflow","landslide","vegetation_fire","all"]
+            "score":
+              "anyOf":
+                -
+                  "type": "number"
+                  "minimum": 0
+                  "maximum": 100
+                -
+                  "type": "null"
+            "level":
+              "type": "string"
+              "enum": ["low","medium","high","critical","unknown"]
+            "methodId":
+              "type": "string"
+            "qualityFlags":
+              "type": "array"
+              "items":
+                "type": "string"
+            "scenarioId":
+              "anyOf":
+                -
+                  "type": "string"
+                -
+                  "type": "null"
+    "Assets":
+      "type": "object"
+      "required": ["type","features","snapshotId","nextCursor"]
+      "properties":
+        "type":
+          "const": "FeatureCollection"
+        "features":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Feature"
+        "snapshotId":
+          "type": "string"
+        "nextCursor":
+          "anyOf":
+            -
+              "type": "string"
+            -
+              "type": "null"
+    "Candidate":
+      "type": "object"
+      "required": ["candidateId","measure","costCOP","dependsOn","reason","effectSource"]
+      "properties":
+        "candidateId":
+          "type": "string"
+        "measure":
+          "type": "string"
+          "enum": ["mitigate","relocate","monitor","communicate"]
+        "costCOP":
+          "anyOf":
+            -
+              "type": "integer"
+              "minimum": 0
+            -
+              "type": "null"
+        "dependsOn":
+          "type": "array"
+          "items":
+            "type": "string"
+        "reason":
+          "type": "string"
+        "effectSource":
+          "anyOf":
+            -
+              "type": "string"
+            -
+              "type": "null"
+    "Zone":
+      "type": "object"
+      "required": ["zoneId","rank","criticalCount","evaluableCount","unknownCount","reason","candidates"]
+      "properties":
+        "zoneId":
+          "type": "string"
+        "rank":
+          "anyOf":
+            -
+              "type": "integer"
+              "minimum": 0
+            -
+              "type": "null"
+        "criticalCount":
+          "type": "integer"
+          "minimum": 0
+        "evaluableCount":
+          "type": "integer"
+          "minimum": 0
+        "unknownCount":
+          "type": "integer"
+          "minimum": 0
+        "reason":
+          "type": "string"
+        "candidates":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Candidate"
+    "Effect":
+      "type": "object"
+      "required": ["candidateId","parameter","value","unit","basis","reference","horizon"]
+      "properties":
+        "candidateId":
+          "type": "string"
+        "parameter":
+          "type": "string"
+        "value":
+          "type": "number"
+        "unit":
+          "type": "string"
+        "basis":
+          "type": "string"
+          "enum": ["hypothesis","documented"]
+        "reference":
+          "type": "string"
+        "horizon":
+          "type": "string"
+    "ScenarioRequest":
+      "type": "object"
+      "required": ["zoneId","snapshotId","methodId","hazardScope","budgetCOP","candidateIds","effects"]
+      "properties":
+        "zoneId":
+          "type": "string"
+        "snapshotId":
+          "type": "string"
+        "methodId":
+          "type": "string"
+        "hazardScope":
+          "type": "string"
+          "enum": ["flood_overflow","landslide","vegetation_fire","all"]
+        "budgetCOP":
+          "type": "integer"
+          "minimum": 0
+        "candidateIds":
+          "type": "array"
+          "items":
+            "type": "string"
+        "effects":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Effect"
+    "Transition":
+      "type": "object"
+      "required": ["from","to","count"]
+      "properties":
+        "from":
+          "type": "string"
+          "enum": ["low","medium","high","critical","unknown"]
+        "to":
+          "type": "string"
+          "enum": ["low","medium","high","critical","unknown"]
+        "count":
+          "type": "integer"
+          "minimum": 0
+    "Scenario":
+      "type": "object"
+      "required": ["scenarioId","snapshotId","scope","kind","comparable","excluded","criticalBefore","criticalAfter","criticalExits","criticalEntries","costCOP","transitions","warnings"]
+      "properties":
+        "scenarioId":
+          "type": "string"
+        "snapshotId":
+          "type": "string"
+        "scope":
+          "type": "string"
+          "enum": ["flood_overflow","landslide","vegetation_fire","all"]
+        "kind":
+          "const": "hypothetical"
+        "comparable":
+          "type": "integer"
+          "minimum": 0
+        "excluded":
+          "type": "integer"
+          "minimum": 0
+        "criticalBefore":
+          "anyOf":
+            -
+              "type": "integer"
+              "minimum": 0
+            -
+              "type": "null"
+        "criticalAfter":
+          "anyOf":
+            -
+              "type": "integer"
+              "minimum": 0
+            -
+              "type": "null"
+        "criticalExits":
+          "anyOf":
+            -
+              "type": "integer"
+              "minimum": 0
+            -
+              "type": "null"
+        "criticalEntries":
+          "anyOf":
+            -
+              "type": "integer"
+              "minimum": 0
+            -
+              "type": "null"
+        "costCOP":
+          "type": "integer"
+          "minimum": 0
+        "transitions":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Transition"
+        "warnings":
+          "type": "array"
+          "items":
+            "type": "string"
+    "Draft":
+      "type": "object"
+      "required": ["zoneId","snapshotId","hazard","channel","templateId","expiresAt","mode","kind","previousRevisionId"]
+      "properties":
+        "zoneId":
+          "type": "string"
+        "snapshotId":
+          "type": "string"
+        "hazard":
+          "type": "string"
+          "enum": ["flood_overflow","landslide","vegetation_fire"]
+        "channel":
+          "type": "string"
+          "enum": ["sms","whatsapp"]
+        "templateId":
+          "type": "string"
+        "expiresAt":
+          "type": "string"
+          "format": "date-time"
+        "mode":
+          "type": "string"
+          "enum": ["simulated","test_allowlist"]
+        "kind":
+          "type": "string"
+          "enum": ["initial","update","cancellation_notice"]
+        "previousRevisionId":
+          "anyOf":
+            -
+              "type": "string"
+            -
+              "type": "null"
+    "Alert":
+      "type": "object"
+      "required": ["alertId","revisionId","previewDigest","previewText","eligible","excluded","state","mode","channel","statusCounts"]
+      "properties":
+        "alertId":
+          "type": "string"
+        "revisionId":
+          "type": "string"
+        "previewDigest":
+          "type": "string"
+        "previewText":
+          "type": "string"
+        "eligible":
+          "type": "integer"
+          "minimum": 0
+        "excluded":
+          "type": "integer"
+          "minimum": 0
+        "state":
+          "type": "string"
+        "mode":
+          "type": "string"
+          "enum": ["simulated","test_allowlist"]
+        "channel":
+          "type": "string"
+          "enum": ["sms","whatsapp"]
+        "statusCounts":
+          "type": "object"
+          "additionalProperties":
+            "type": "integer"
+            "minimum": 0
+    "Approval":
+      "type": "object"
+      "required": ["revisionId","previewDigest"]
+      "properties":
+        "revisionId":
+          "type": "string"
+        "previewDigest":
+          "type": "string"
+    "Cancellation":
+      "type": "object"
+      "required": ["revisionId","reason"]
+      "properties":
+        "revisionId":
+          "type": "string"
+        "reason":
+          "type": "string"

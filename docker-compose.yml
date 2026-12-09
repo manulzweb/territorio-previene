@@ -1,0 +1,65 @@
+# Territorio Previene — stack completo (postgres + api + frontend)
+# Uso: cp .env.example .env && docker compose up -d --build
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: territorio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-territorio}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env}
+      POSTGRES_DB: ${DB_NAME:-territorio}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - backend
+    # Sin puertos al host: solo accesible desde la red interna
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-territorio} -d ${DB_NAME:-territorio}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: territorio-previene-api:latest
+    container_name: territorio-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_MODE: ${APP_MODE:-simulation}
+      DATABASE_URL: postgres://${DB_USERNAME:-territorio}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-territorio}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?define BETTER_AUTH_SECRET en .env}
+      # Origen público del frontend (nginx proxea /api hacia la API)
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3021}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:3021}
+    ports:
+      - "${API_PORT:-3020}:3000"
+    networks:
+      - backend
+    command: ["sh", "-c", "node dist/scripts/migrate.js && node dist/src/main.js"]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    image: territorio-previene-web:latest
+    container_name: territorio-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${FRONTEND_PORT:-3021}:80"
+    networks:
+      - backend
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pgdata:
