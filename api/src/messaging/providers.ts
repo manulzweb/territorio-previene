@@ -1,0 +1,58 @@
+import { randomUUID } from "node:crypto";
+import type { MessageChannel } from "./templates/renderer.js";
+
+export interface OutgoingMessage {
+  id: string;
+  channel: MessageChannel;
+  recipientMasked: string | null;
+  subject: string | null;
+  text: string;
+  html: string | null;
+}
+
+export interface SendResult {
+  providerMessageId: string;
+}
+
+/** A provider throws ProviderError for failures; `retryable: false` stops the retries right away. */
+export class ProviderError extends Error {
+  constructor(readonly code: string, readonly retryable: boolean) {
+    super(code);
+  }
+}
+
+export interface MessageProvider {
+  readonly simulated: boolean;
+  send(message: OutgoingMessage): Promise<SendResult>;
+}
+
+/**
+ * Simulated delivery for email, SMS and WhatsApp: nothing leaves the server.
+ * `failureRate` (0..1, env MESSAGE_SIMULATED_FAILURE_RATE) makes some attempts fail so the retry and
+ * failed-message views can be demonstrated. The last sends are kept in memory for the admin preview.
+ */
+export class SimulatedProvider implements MessageProvider {
+  readonly simulated = true;
+  readonly outbox: Array<OutgoingMessage & { providerMessageId: string; at: Date }> = [];
+
+  constructor(private readonly failureRate = 0, private readonly random: () => number = Math.random) {}
+
+  async send(message: OutgoingMessage): Promise<SendResult> {
+    if (this.failureRate > 0 && this.random() < this.failureRate) {
+      throw new ProviderError("simulated_transient_failure", true);
+    }
+    const providerMessageId = `sim_${randomUUID()}`;
+    this.outbox.push({ ...message, providerMessageId, at: new Date() });
+    if (this.outbox.length > 200) this.outbox.shift();
+    return { providerMessageId };
+  }
+}
+
+export function providerFromEnv(env: NodeJS.ProcessEnv): MessageProvider {
+  // Real providers are out of scope while APP_MODE=simulation; production must plug one in explicitly.
+  if (env.APP_MODE === "production" && env.MESSAGE_PROVIDER && env.MESSAGE_PROVIDER !== "simulated") {
+    throw new Error(`MESSAGE_PROVIDER=${env.MESSAGE_PROVIDER} is not implemented yet`);
+  }
+  const rate = Number(env.MESSAGE_SIMULATED_FAILURE_RATE ?? 0);
+  return new SimulatedProvider(Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 0);
+}
