@@ -5,6 +5,7 @@ import { type EmailSender, emailSenderFromEnv } from "./email-sender.js";
 import { ProviderError } from "./provider-error.js";
 import { TwilioClient, twilioConfigFromEnv } from "./twilio.js";
 import { BrevoSmsClient, brevoSmsConfigFromEnv } from "./brevo-sms.js";
+import { MetaWhatsAppClient, metaWhatsAppConfigFromEnv } from "./meta-whatsapp.js";
 
 export { ProviderError };
 
@@ -72,6 +73,7 @@ export class LiveProvider implements MessageProvider {
     private readonly email: EmailSender | null,
     private readonly fallback: SimulatedProvider = new SimulatedProvider(),
     private readonly brevoSms: BrevoSmsClient | null = null,
+    private readonly metaWhatsApp: MetaWhatsAppClient | null = null,
   ) {}
 
   get simulated() {
@@ -81,7 +83,7 @@ export class LiveProvider implements MessageProvider {
   simulatedFor(channel: MessageChannel) {
     if (channel === "push") return true;
     if (channel === "email") return !this.email;
-    return channel === "sms" ? !(this.twilio?.canSendSms || this.brevoSms?.canSend) : !this.twilio?.canSendWhatsapp;
+    return channel === "sms" ? !(this.twilio?.canSendSms || this.brevoSms?.canSend) : !(this.twilio?.canSendWhatsapp || this.metaWhatsApp?.canSend);
   }
 
   async send(message: OutgoingMessage): Promise<SendResult> {
@@ -96,6 +98,9 @@ export class LiveProvider implements MessageProvider {
     if (channel === "sms" && this.brevoSms?.canSend) {
       return { providerMessageId: await this.brevoSms.sendSms(message.recipient, message.text) };
     }
+    if (channel === "whatsapp" && this.metaWhatsApp?.canSend) {
+      return { providerMessageId: await this.metaWhatsApp.sendMessage(message.recipient, message.text, message.whatsappTemplate) };
+    }
     const sid = await this.twilio!.sendMessage({ channel, to: message.recipient, body: message.text,
       whatsappTemplate: message.whatsappTemplate });
     return { providerMessageId: sid };
@@ -109,11 +114,13 @@ export function providerFromEnv(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch 
   if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated") return simulated;
   const twilioConfig = twilioConfigFromEnv(env);
   const brevoSms = env.SMS_PROVIDER === "brevo" ? brevoSmsConfigFromEnv(env) : null;
+  const metaWhatsApp = env.WHATSAPP_PROVIDER === "meta" ? metaWhatsAppConfigFromEnv(env) : null;
   const email = emailSenderFromEnv(env, fetchImpl);
-  if (!twilioConfig && !brevoSms && !email) {
+  if (!twilioConfig && !brevoSms && !metaWhatsApp && !email) {
     new Logger("MessageProvider").warn("APP_MODE=production but no Twilio/email credentials: messages are SIMULATED");
     return simulated;
   }
   return new LiveProvider(twilioConfig ? new TwilioClient(twilioConfig, fetchImpl) : null, email, simulated,
-    brevoSms ? new BrevoSmsClient(brevoSms, fetchImpl) : null);
+    brevoSms ? new BrevoSmsClient(brevoSms, fetchImpl) : null,
+    metaWhatsApp ? new MetaWhatsAppClient(metaWhatsApp, fetchImpl) : null);
 }

@@ -57,6 +57,8 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 4. Correo: `EMAIL_PROVIDER=sendgrid` + `SENDGRID_API_KEY` + `EMAIL_FROM` (Twilio Email), o `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`.
 5. Redesplegar y abrir el tablero de mensajes: cada canal debe decir «real». Un canal sin credenciales sigue en «simulación».
 
+Para usar WhatsApp Business Cloud API directamente, define `WHATSAPP_PROVIDER=meta`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME` y `WHATSAPP_TEMPLATE_LANGUAGE`. El nombre de plantilla debe estar aprobado en Meta y sus variables deben corresponder con zona, nivel y enlace. El adaptador Meta se usa para avisos salientes; la verificación del celular de la familia continúa usando el proveedor de verificación configurado.
+
 **WhatsApp**
 - *Sandbox (demostración):* en Twilio Console > Messaging > Try it out > WhatsApp, cada celular de prueba envía «join <palabra>» a +1 415 523 8886 y queda activo 72 horas. `TWILIO_WHATSAPP_FROM=+14155238886` y sin `TWILIO_WHATSAPP_CONTENT_SID`; el texto sale libre. Solo llega a celulares que se unieron.
 - *Producción:* remitente propio registrado con Meta Business (WhatsApp Sender en Twilio) y plantilla aprobada. Un aviso que PrevIA inicia fuera de una conversación de 24 horas solo puede ser una plantilla aprobada (categoría Utility). Crear la plantilla en Twilio Content Template Builder con variables `{{1}}` zona, `{{2}}` nivel, `{{3}}` enlace, enviarla a aprobación y poner su SID `HX…` en `TWILIO_WHATSAPP_CONTENT_SID`. La aprobación de Meta suele tardar de minutos a unos días.
