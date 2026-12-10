@@ -5,7 +5,8 @@ import { InMemoryMessageQueue } from "../../src/messaging/memory.queue.js";
 import { MessagesService } from "../../src/messaging/messages.service.js";
 import { LiveProvider, providerFromEnv, SimulatedProvider } from "../../src/messaging/providers.js";
 import { ResendEmailSender } from "../../src/messaging/email-resend.js";
-import { TwilioClient, twilioSignature, validateTwilioSignature } from "../../src/messaging/twilio.js";
+import { emailSenderFromEnv, SendGridEmailSender } from "../../src/messaging/email-sender.js";
+import { describeProviderError, TwilioClient, twilioSignature, validateTwilioSignature } from "../../src/messaging/twilio.js";
 import { TwilioWebhookController } from "../../src/messaging/twilio-webhook.controller.js";
 import { MemoryMessageStore } from "./memory-store.js";
 
@@ -161,5 +162,79 @@ describe("live dispatch", () => {
     } finally {
       for (const key of Object.keys(env)) delete process.env[key];
     }
+  });
+});
+
+describe("email providers", () => {
+  const mail = { to: "ana@example.co", subject: "Aviso", text: "Hola", html: "<p>Hola</p>", idempotencyKey: "m1" };
+
+  it("sends through Twilio Email (SendGrid) with a verified sender", async () => {
+    const calls: Array<{ url: string; auth: string; body: Record<string, unknown> }> = [];
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, auth: String((init.headers as Record<string, string>).Authorization), body: JSON.parse(String(init.body)) });
+      return new Response(null, { status: 202, headers: { "x-message-id": "sg_abc" } });
+    }) as unknown as typeof fetch;
+    const sender = emailSenderFromEnv({ EMAIL_PROVIDER: "sendgrid", SENDGRID_API_KEY: "SG.x", EMAIL_FROM: "PrevIA <avisos@x.co>" }, fetchMock)!;
+    expect(await sender.send(mail)).toBe("sg_abc");
+    expect(calls[0].url).toBe("https://api.sendgrid.com/v3/mail/send");
+    expect(calls[0].auth).toBe("Bearer SG.x");
+    expect(calls[0].body).toMatchObject({ from: { email: "avisos@x.co", name: "PrevIA" },
+      personalizations: [{ to: [{ email: "ana@example.co" }] }],
+      content: [{ type: "text/plain", value: "Hola" }, { type: "text/html", value: "<p>Hola</p>" }] });
+  });
+
+  it("maps SendGrid limits and sender errors to readable, classified failures", async () => {
+    const make = (status: number) => emailSenderFromEnv({ SENDGRID_API_KEY: "SG.x", EMAIL_FROM: "a@x.co" },
+      (async () => new Response("{}", { status })) as unknown as typeof fetch)!;
+    await expect(make(429).send(mail)).rejects.toMatchObject({ code: "email_http_429", retryable: true });
+    await expect(make(403).send(mail)).rejects.toMatchObject({ code: "email_http_403", retryable: false });
+    expect(describeProviderError("email_http_403")).toMatch(/remitente/);
+  });
+
+  it("picks the provider by EMAIL_PROVIDER, SendGrid by default, and stays simulated on unknown values", () => {
+    const both = { SENDGRID_API_KEY: "SG.x", RESEND_API_KEY: "re_x", EMAIL_FROM: "a@x.co" };
+    expect(emailSenderFromEnv(both)).toBeInstanceOf(SendGridEmailSender);
+    expect(emailSenderFromEnv({ ...both, EMAIL_PROVIDER: "resend" })).toBeInstanceOf(ResendEmailSender);
+    expect(emailSenderFromEnv({ RESEND_API_KEY: "re_x", EMAIL_FROM: "a@x.co" })).toBeInstanceOf(ResendEmailSender);
+    expect(emailSenderFromEnv({ ...both, EMAIL_PROVIDER: "mailgun" })).toBeNull();
+    expect(emailSenderFromEnv({ EMAIL_FROM: "a@x.co" })).toBeNull();
+  });
+});
+
+describe("trial account limits", () => {
+  it("stops right away on an unverified trial recipient and shows the reason in the dashboard", async () => {
+    const { fetchMock } = twilioMock(400, { code: 21608, message: "unverified" });
+    const provider = new LiveProvider(new TwilioClient(base, fetchMock), null);
+    const store = new MemoryMessageStore([{ householdId: "H1", propertyId: "P1", maskedPhone: null, verifiedPhoneMasked: "+57 *** *** 4567",
+      email: null, riskLevel: "high", hazardLevel: null }]);
+    store.allowed.add("H1:sms");
+    store.recipients.set("H1:sms", "+573001234567");
+    const queue = new InMemoryMessageQueue({ attempts: 5, backoffMs: 5, ratePerMinute: 1000, concurrency: 1 });
+    const service = new MessagesService(store, queue, provider);
+    await service.dispatch({ zoneId: "ZD-01", channels: ["sms"] }, "admin");
+    service.onModuleInit();
+    await queue.drain();
+    const [message] = [...store.messages.values()];
+    expect(message).toMatchObject({ status: "failed", lastError: "twilio_21608", attempts: 1 });
+    const dashboard = await service.dashboard();
+    expect(dashboard.failureReasons).toEqual([{ code: "twilio_21608", count: 1, message: expect.stringContaining("no está verificado en Twilio") }]);
+    expect((await service.get(message.id)).lastErrorMessage).toMatch(/verificado en Twilio/);
+  });
+
+  it("does not retry permanent Twilio errors even when the HTTP status says retry (daily limit)", async () => {
+    const { fetchMock } = twilioMock(429, { code: 63038 });
+    const client = new TwilioClient(base, fetchMock);
+    await expect(client.sendMessage({ channel: "whatsapp", to: "+573001234567", body: "x" })).rejects.toMatchObject({ code: "twilio_63038", retryable: false });
+    const generic = new TwilioClient(base, twilioMock(429, {}).fetchMock);
+    await expect(generic.sendMessage({ channel: "sms", to: "+573001234567", body: "x" })).rejects.toMatchObject({ retryable: true });
+  });
+
+  it("tells the family what failed when a trial account cannot send the code", async () => {
+    const { PhonesService } = await import("../../src/phones/phones.service.js");
+    const { MemoryPhoneStore } = await import("../phones/memory-phone-store.js");
+    const { fetchMock } = twilioMock(400, { code: 21408 });
+    const service = new PhonesService(new MemoryPhoneStore(), new TwilioClient(base, fetchMock));
+    await expect(service.requestCode("u1", "3001234567")).rejects.toMatchObject({
+      response: { code: "CODE_NOT_SENT", message: expect.stringContaining("Colombia") } });
   });
 });

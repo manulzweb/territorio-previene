@@ -40,7 +40,7 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 - **Endpoints:** `POST /api/messages/dispatch`, `GET /api/messages/dashboard`, `GET /api/messages`, `GET /api/messages/:id`, `POST /api/messages/:id/retry`, `GET /api/messages/templates`, `GET /api/messages/templates/:channel/:level/preview` (ver `docs/contracts/openapi.yaml`).
 - **Pruebas con Redis y Postgres reales:** `MESSAGE_PG_URL=<base migrada y vacía> MESSAGE_REDIS_URL=redis://... npx vitest run test/messaging`.
 
-## Mensajes reales: Twilio (SMS y WhatsApp) y Resend (correo)
+## Mensajes reales: Twilio (SMS y WhatsApp) y Twilio Email/SendGrid o Resend (correo)
 
 **Cómo funciona**
 - La familia registra su celular en «Su vivienda» (`/family`): número colombiano (+57 3XX…), código de 6 números por mensaje de texto o WhatsApp (vence a los 10 minutos, 5 intentos, 1 código por minuto y 5 por hora por hogar y por número). El código lo envía Twilio Verify si hay `TWILIO_VERIFY_SERVICE_SID`; si no, la API genera el suyo (guardado solo como hash) y lo envía por Twilio.
@@ -53,13 +53,25 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 1. `APP_MODE=production`, `BETTER_AUTH_SECRET`, `PHONE_ENCRYPTION_KEY`, `BETTER_AUTH_URL` y `TWILIO_WEBHOOK_BASE_URL` con el dominio público HTTPS (Twilio debe poder llegar a `/api/webhooks/twilio/status`).
 2. Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, y `TWILIO_MESSAGING_SERVICE_SID` (o `TWILIO_SMS_FROM`). Opcional `TWILIO_VERIFY_SERVICE_SID`.
 3. WhatsApp: `TWILIO_WHATSAPP_FROM` (+ `TWILIO_WHATSAPP_CONTENT_SID` con la plantilla aprobada).
-4. Correo: `RESEND_API_KEY` y `EMAIL_FROM`.
+4. Correo: `EMAIL_PROVIDER=sendgrid` + `SENDGRID_API_KEY` + `EMAIL_FROM` (Twilio Email), o `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`.
 5. Redesplegar y abrir el tablero de mensajes: cada canal debe decir «real». Un canal sin credenciales sigue en «simulación».
 
 **WhatsApp**
 - *Sandbox (demostración):* en Twilio Console > Messaging > Try it out > WhatsApp, cada celular de prueba envía «join <palabra>» a +1 415 523 8886 y queda activo 72 horas. `TWILIO_WHATSAPP_FROM=+14155238886` y sin `TWILIO_WHATSAPP_CONTENT_SID`; el texto sale libre. Solo llega a celulares que se unieron.
 - *Producción:* remitente propio registrado con Meta Business (WhatsApp Sender en Twilio) y plantilla aprobada. Un aviso que PrevIA inicia fuera de una conversación de 24 horas solo puede ser una plantilla aprobada (categoría Utility). Crear la plantilla en Twilio Content Template Builder con variables `{{1}}` zona, `{{2}}` nivel, `{{3}}` enlace, enviarla a aprobación y poner su SID `HX…` en `TWILIO_WHATSAPP_CONTENT_SID`. La aprobación de Meta suele tardar de minutos a unos días.
 
-**Correo (Resend)**: verificar un dominio propio en Resend (mejor un subdominio, ej. `mail.tudominio.co`) y publicar en su DNS los registros que Resend indica: SPF (TXT), DKIM (TXT/CNAME) y, recomendado, DMARC (`_dmarc` TXT `v=DMARC1; p=none; rua=mailto:...`). Hasta que el dominio figure como «Verified» Resend solo permite enviar a la cuenta propietaria.
+**Correo con Twilio Email (SendGrid)**: crear la llave con permiso «Mail Send» y verificar el remitente en SendGrid: *Single Sender Verification* para la demo (un correo, confirmado por enlace) o *Domain Authentication* para producción (registros SPF/DKIM en el DNS). Sin remitente verificado SendGrid responde 403 y el tablero lo explica.
+
+**Correo con Resend (alternativa)**: verificar un dominio propio en Resend (mejor un subdominio, ej. `mail.tudominio.co`) y publicar en su DNS los registros que Resend indica: SPF (TXT), DKIM (TXT/CNAME) y, recomendado, DMARC (`_dmarc` TXT `v=DMARC1; p=none; rua=mailto:...`). Hasta que el dominio figure como «Verified» Resend solo permite enviar a la cuenta propietaria.
 
 **Pruebas:** `npx vitest run` (Twilio y Resend simulados con `fetch` falso). Con Postgres real: `PHONE_PG_URL=<base migrada y vacía> npx vitest run test/phones`.
+
+### Demo con una cuenta de prueba de Twilio (sin pagar)
+Qué funciona y qué no con los «free units»:
+- **SMS y WhatsApp solo llegan a números verificados.** En una cuenta de prueba Twilio solo envía a números agregados en Console > Phone Numbers > Manage > Verified Caller IDs. Todo SMS lleva el prefijo «Sent from your Twilio trial account -». Si se intenta otro número, el mensaje falla sin reintentos con el error 21608 y el tablero dice «Cuenta de prueba de Twilio: el número destino no está verificado».
+- **Número de origen de EE. UU.:** el número gratis de EE. UU./Canadá puede enviar SMS a Colombia solo si se habilita Colombia en Console > Messaging > Settings > Geo permissions (error 21408 si no). Un número de EE. UU. puede tardar o ser filtrado por operadores colombianos; para producción conviene un remitente con cobertura local.
+- **Límites:** 100 SMS y 100 WhatsApp en total, 50 por día cada uno, 30 días. Al pasarse, el tablero muestra el motivo (límite de la cuenta) y no reintenta sin fin.
+- **Verify:** solo 40 verificaciones gratis. Para la demo conviene NO poner `TWILIO_VERIFY_SERVICE_SID`: el código de confirmación lo genera la API y sale por SMS (cuenta como 1 SMS, no como 1 verificación). El código solo llega a números verificados en Twilio.
+- **WhatsApp sandbox:** cada celular debe enviar «join <palabra>» al +1 415 523 8886 y vale 72 horas (error 63015 si no). Sin plantilla; `TWILIO_WHATSAPP_FROM=+14155238886`.
+- **Correo:** Twilio Email (SendGrid) da 3.000 correos y 100 por día; con *Single Sender* se puede enviar a cualquier dirección.
+- **Sin pasar a cuenta de pago no hay envíos a cualquier familia**: la demo debe usar los celulares verificados de las personas presentes. `TWILIO_ALLOWED_RECIPIENTS` puede contener esos mismos números para evitar errores de dedo.

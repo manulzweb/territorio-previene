@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import type { MessageChannel } from "./templates/renderer.js";
-import { ResendEmailSender, resendConfigFromEnv } from "./email-resend.js";
+import { type EmailSender, emailSenderFromEnv } from "./email-sender.js";
 import { ProviderError } from "./provider-error.js";
 import { TwilioClient, twilioConfigFromEnv } from "./twilio.js";
 
@@ -58,13 +58,13 @@ export class SimulatedProvider implements MessageProvider {
 }
 
 /**
- * Real delivery: SMS and WhatsApp through Twilio, email through Resend. A channel without a configured sender
+ * Real delivery: SMS and WhatsApp through Twilio, email through Twilio Email (SendGrid) or Resend. A channel without a configured sender
  * stays simulated (and is marked as such), so a partial setup never fails silently.
  */
 export class LiveProvider implements MessageProvider {
   constructor(
     private readonly twilio: TwilioClient | null,
-    private readonly email: ResendEmailSender | null,
+    private readonly email: EmailSender | null,
     private readonly fallback: SimulatedProvider = new SimulatedProvider(),
   ) {}
 
@@ -97,11 +97,10 @@ export function providerFromEnv(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch 
   // Real delivery needs APP_MODE=production and credentials. Without them everything is simulated and marked "PRUEBA".
   if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated") return simulated;
   const twilioConfig = twilioConfigFromEnv(env);
-  const resendConfig = resendConfigFromEnv(env);
-  if (!twilioConfig && !resendConfig) {
-    new Logger("MessageProvider").warn("APP_MODE=production but no Twilio/Resend credentials: messages are SIMULATED");
+  const email = emailSenderFromEnv(env, fetchImpl);
+  if (!twilioConfig && !email) {
+    new Logger("MessageProvider").warn("APP_MODE=production but no Twilio/email credentials: messages are SIMULATED");
     return simulated;
   }
-  return new LiveProvider(twilioConfig ? new TwilioClient(twilioConfig, fetchImpl) : null,
-    resendConfig ? new ResendEmailSender(resendConfig, fetchImpl) : null, simulated);
+  return new LiveProvider(twilioConfig ? new TwilioClient(twilioConfig, fetchImpl) : null, email, simulated);
 }

@@ -2,7 +2,7 @@ import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { BadRequestException, ForbiddenException, GoneException, HttpException, HttpStatus, Inject, Injectable,
   ServiceUnavailableException } from "@nestjs/common";
 import { ProviderError } from "../messaging/provider-error.js";
-import { TwilioClient, twilioConfigFromEnv } from "../messaging/twilio.js";
+import { describeProviderError, TwilioClient, twilioConfigFromEnv } from "../messaging/twilio.js";
 import { decryptPhone, encryptPhone, hashCode, hashPhone, maskPhone, normalizeColombianMobile } from "./phone.js";
 import { type HouseholdRef, PHONE_STORE, type PhoneStore } from "./phone.store.js";
 
@@ -84,8 +84,10 @@ export class PhonesService {
         else await this.twilio!.sendMessage({ channel, to: e164,
           body: `PrevIA: su código para confirmar este celular es ${code}. Vence en 10 minutos. No lo comparta con nadie.` });
       } catch (error) {
-        if (error instanceof ProviderError && error.code === "recipient_not_allowed") {
-          throw new BadRequestException("Este número no está habilitado para pruebas todavía");
+        const reason = error instanceof ProviderError ? describeProviderError(error.code) : null;
+        if (error instanceof ProviderError && !error.retryable && reason) {
+          // Trial-account and permission problems are fixed in Twilio, not by the family: say what happened.
+          throw new BadRequestException({ code: "CODE_NOT_SENT", message: `No pudimos enviar el código. ${reason}` });
         }
         throw new ServiceUnavailableException("No pudimos enviar el código. Revise el número e intente de nuevo en unos minutos.");
       }

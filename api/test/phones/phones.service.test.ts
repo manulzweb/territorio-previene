@@ -111,7 +111,7 @@ describe("PhonesService with Twilio", () => {
 
   it("honors the optional staging allowlist without blocking production use", async () => {
     const { service, calls } = setup({ twilio: "sms", allowed: ["+573009999999"] });
-    await expect(service.requestCode("u1", "3001234567")).rejects.toThrow(/no está habilitado/);
+    await expect(service.requestCode("u1", "3001234567")).rejects.toThrow(/lista de destinatarios permitidos/);
     expect(calls).toHaveLength(0);
     await service.requestCode("u1", "3009999999");
     expect(calls).toHaveLength(1);

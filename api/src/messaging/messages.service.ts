@@ -6,6 +6,7 @@ import { type DispatchRecord, MESSAGE_STORE, type MessageFilter, type MessageRec
   type MessageStore } from "./message-store.js";
 import { MESSAGE_QUEUE, type MessageJob, type MessageQueue } from "./message-queue.port.js";
 import { type MessageProvider, ProviderError } from "./providers.js";
+import { describeProviderError, isPermanentProviderError } from "./twilio.js";
 import { type MessageChannel, type RenderedMessage, renderMessage, TEMPLATE_VERSION } from "./templates/renderer.js";
 
 export const MESSAGE_PROVIDER = Symbol("MESSAGE_PROVIDER");
@@ -27,7 +28,7 @@ export const serializeMessage = (m: MessageRecord) => ({
   id: m.id, dispatchId: m.dispatchId, householdId: m.householdId, propertyId: m.propertyId, zoneId: m.zoneId, zoneName: m.zoneName,
   channel: m.channel, riskLevel: m.riskLevel, priority: m.priority, templateId: m.templateId,
   templateVersion: m.templateVersion, subject: m.subject, bodyText: m.bodyText, recipientMasked: m.recipientMasked,
-  status: m.status, attempts: m.attempts, lastError: m.lastError, simulated: m.simulated,
+  status: m.status, attempts: m.attempts, lastError: m.lastError, lastErrorMessage: describeProviderError(m.lastError), simulated: m.simulated,
   queuedAt: m.queuedAt.toISOString(), updatedAt: m.updatedAt.toISOString(),
   sentAt: m.sentAt?.toISOString() ?? null, failedAt: m.failedAt?.toISOString() ?? null,
 });
@@ -128,7 +129,7 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
       await this.store.markSent(message.id, simulated ? "sent_simulated" : "sent", result.providerMessageId);
     } catch (error) {
       const code = error instanceof ProviderError ? error.code : "provider_error";
-      const final = attempt.final || (error instanceof ProviderError && !error.retryable);
+      const final = attempt.final || (error instanceof ProviderError && (!error.retryable || isPermanentProviderError(error.code)));
       await this.store.markFailure(message.id, code, final);
       if (!final) throw error;
     }
@@ -154,11 +155,18 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async dashboard() {
-    const [stats, queue, dispatches] = await Promise.all([
+    const [stats, queue, dispatches, failed] = await Promise.all([
       this.store.stats(), this.queue.counts(), this.store.recentDispatches(10),
+      this.store.list({ status: "failed", limit: 200, offset: 0 }),
     ]);
+    // Why messages failed, most frequent first (trial limits, unverified recipient, daily limit...).
+    const reasons = new Map<string, number>();
+    for (const m of failed.items) reasons.set(m.lastError ?? "unknown", (reasons.get(m.lastError ?? "unknown") ?? 0) + 1);
+    const failureReasons = [...reasons].sort((a, b) => b[1] - a[1]).map(([code, count]) =>
+      ({ code, count, message: describeProviderError(code) }));
     return {
       mode: this.provider.simulated ? "simulation" : "live",
+      failureReasons,
       channelModes: { sms: this.mode("sms"), whatsapp: this.mode("whatsapp"), email: this.mode("email") },
       queue: { backend: this.queue.backend, ...this.queue.settings, counts: queue },
       // pending = queued or being sent; the dashboard shows pending, sent and failed side by side.
