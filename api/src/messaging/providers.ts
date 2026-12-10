@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { MessageChannel } from "./templates/renderer.js";
+import { ProviderError } from "./provider-error.js";
+
+export { ProviderError };
 
 export interface OutgoingMessage {
   id: string;
@@ -8,21 +11,23 @@ export interface OutgoingMessage {
   subject: string | null;
   text: string;
   html: string | null;
+  /** Push only: the household whose devices receive the message, the queue priority (1 = critical) and the link to open. */
+  householdId?: string;
+  priority?: number;
+  link?: string;
 }
 
 export interface SendResult {
   providerMessageId: string;
-}
-
-/** A provider throws ProviderError for failures; `retryable: false` stops the retries right away. */
-export class ProviderError extends Error {
-  constructor(readonly code: string, readonly retryable: boolean) {
-    super(code);
-  }
+  /** Set when this one delivery was simulated although the provider is live for other channels. */
+  simulated?: boolean;
 }
 
 export interface MessageProvider {
+  /** True when NO channel reaches real people (full simulation). */
   readonly simulated: boolean;
+  /** True when this channel is simulated. Optional: a provider without it is simulated or live for every channel. */
+  simulatedFor?(channel: MessageChannel): boolean;
   send(message: OutgoingMessage): Promise<SendResult>;
 }
 

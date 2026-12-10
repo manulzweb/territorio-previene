@@ -8,7 +8,15 @@ Free browser push (Web Push, VAPID) as a new alert channel `push` next to sms/wh
 plus an installable PWA for the family page "Su vivienda".
 
 ## Done
-- Branch created from latest `develop`. Nothing implemented yet (this file only).
+- Branch from latest `develop`; PR #28 draft. Work below is WIP and NOT compiled or tested yet.
+- API (in `api/`): `web-push` + `@types/web-push` added; `sql/012_web_push.sql` (push channel in consent/outbound constraints, `push_subscription` table); `src/push/` with vapid.ts, subscription.ts (validation, host allowlist, simulated devices), web-push-sender.ts, push.store.ts, pg-push.store.ts, push.service.ts (deliver, test, 404/410 cleanup), push.provider.ts (PushRoutingProvider wrapping the base provider); `src/messaging/provider-error.ts`; `providers.ts` and `templates/renderer.ts` extended (push channel, renderPush).
+
+## Not yet wired (API)
+- `push.controller.ts` (GET status, POST subscribe/unsubscribe/test under `/api/family/push`, role family), `push.module.ts` (providers PUSH_STORE, PUSH_SENDER from `vapidFromEnv`, PUSH_VAPID) and import in `messaging.module.ts` to wrap `providerFromEnv` with `PushRoutingProvider`.
+- `messages.service.ts`: pass `householdId`, `priority`, `link` to the provider; use `result.simulated ?? provider.simulatedFor?.(channel) ?? provider.simulated`.
+- `audience.ts` / `pg-message.store.ts`: `pushDevices` count per household so push candidates need an active device; add `push` to `CHANNELS`.
+- `consent.service.ts`: allow `push` in `check` (not in field `record`); `family.service.ts`: include push in profile consents and soft-delete subscriptions on anonymize; `messages.controller.ts` channel list.
+- Then run `npm run build` and `npm test` in `api/` (deps already installed with `npm ci`).
 
 ## Pending (in order)
 1. Read existing message queue, templates, consent and family page code (api + web). Check open PRs 24, 25, 27 for overlap.
@@ -26,4 +34,4 @@ plus an installable PWA for the family page "Su vivienda".
 To be filled when implemented.
 
 ## Known issues
-None yet.
+Nothing compiled yet; expect type errors to fix.
