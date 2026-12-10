@@ -75,6 +75,10 @@ services:
       EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
       EMAIL_ALLOWED_RECIPIENTS: ${EMAIL_ALLOWED_RECIPIENTS:-}
       PHONE_ENCRYPTION_KEY: ${PHONE_ENCRYPTION_KEY:-}
+      # Inferencia local QVAC (reto Tether). Vacío = el asistente responde 503. Nunca una API de nube.
+      QVAC_BASE_URL: ${QVAC_BASE_URL:-}
+      QVAC_API_KEY: ${QVAC_API_KEY:-}
+      QVAC_MODEL: ${QVAC_MODEL:-}
     # Sin puertos al host (audit B-02): solo se llega por nginx, que fija la IP real del cliente.
     # Para depurar en local: docker-compose.override.yml con ports: ["127.0.0.1:3020:3000"].
     expose:
