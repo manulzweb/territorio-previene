@@ -29,7 +29,8 @@ export class PushRoutingProvider implements MessageProvider {
     const payload: PushPayload = {
       title: message.subject ?? "PrevIA",
       body: message.text,
-      url: message.link ?? "/familia",
+      // Same-origin path: the service worker only opens links of this site.
+      url: "/family",
       level: LEVEL_BY_PRIORITY[message.priority ?? 3] ?? "medium",
       // One tag per message: two different alerts both stay visible, a retry of the same one does not duplicate.
       tag: message.id.slice(0, 8),

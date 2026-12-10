@@ -1,4 +1,5 @@
-export type Channel = "sms" | "whatsapp";
+/** `push` alerts are delivered through the message queue (see NotificationsService), never through this provider. */
+export type Channel = "sms" | "whatsapp" | "push";
 export type DispatchResult = { accepted: number; failed: number };
 
 export interface NotificationProvider {
@@ -20,6 +21,7 @@ export class TwilioProvider implements NotificationProvider {
   constructor(private readonly env: NodeJS.ProcessEnv, private readonly http: typeof fetch = fetch) {}
 
   async send(channel: Channel, message: string, eligible: number): Promise<DispatchResult> {
+    if (channel === "push") throw new Error("Las alertas push se envían por la cola de mensajes");
     const suffix = channel === "sms" ? "SMS" : "WHATSAPP";
     const prefix = channel === "whatsapp" ? "whatsapp:" : "";
     const sid = this.env.TWILIO_ACCOUNT_SID;

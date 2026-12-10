@@ -12,6 +12,8 @@ export interface HouseholdRow {
   email: string | null;
   riskLevel: string | null;
   hazardLevel: string | null;
+  /** Browser devices the household registered for push (needs at least one to be reachable). */
+  pushDevices?: number;
 }
 
 const LEVEL_ALIASES: Record<string, RiskLevel> = {
@@ -42,6 +44,12 @@ export function maskEmail(email: string): string {
 export function toCandidate(row: HouseholdRow, channel: MessageChannel, allowed: boolean,
   /** Real delivery on this channel: only a number the family verified can receive it (the census phone is masked). */
   requireVerified = false): AudienceCandidate {
+  if (channel === "push") {
+    const devices = row.pushDevices ?? 0;
+    const recipientMasked = devices > 0 ? `${devices} ${devices === 1 ? "celular" : "celulares"}` : null;
+    return { householdId: row.householdId, propertyId: row.propertyId, channel,
+      riskLevel: toRiskLevel(row.riskLevel, row.hazardLevel), eligible: allowed && devices > 0, recipientMasked };
+  }
   const phone = requireVerified ? row.verifiedPhoneMasked ?? null : row.verifiedPhoneMasked ?? row.maskedPhone;
   const recipientMasked = channel === "email" ? (row.email ? maskEmail(row.email) : null) : phone;
   return {
