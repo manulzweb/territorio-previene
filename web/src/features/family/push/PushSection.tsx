@@ -164,7 +164,7 @@ export function PushSection() {
         </>
       )}
 
-      {denied && (
+      {denied && mode === 'live' && (
         <Alert
           type="warning"
           showIcon

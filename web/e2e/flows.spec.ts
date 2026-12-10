@@ -125,11 +125,15 @@ test('family: registers a mobile number with a one-time code', async ({ page }) 
 
 test('family: opts in to browser alerts on this phone, sends a test and turns them off', async ({ page }) => {
   test.skip(LIVE, 'Needs the server in simulation mode (no VAPID keys) so no real push service is contacted');
+  // Counts permission prompts (headless browsers start with the permission already "denied", so the state is no signal).
+  await page.addInitScript(
+    'window.__permissionAsks = 0; if (window.Notification) { const ask = Notification.requestPermission.bind(Notification); Notification.requestPermission = (...args) => { window.__permissionAsks++; return ask(...args); }; }',
+  );
   await login(page, 'family');
   const toggle = page.getByRole('switch', { name: /Avisos en este celular/ });
   await expect(toggle).not.toBeChecked();
   // The page never asks the browser for notification permission on its own.
-  expect(await page.evaluate('Notification.permission')).toBe('default');
+  expect(await page.evaluate('window.__permissionAsks')).toBe(0);
   await toggle.click();
   await expect(toggle).toBeChecked();
   await expect(page.getByText(/Le avisaremos en este celular/)).toBeVisible();
