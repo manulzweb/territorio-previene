@@ -1,5 +1,5 @@
-import { Skeleton } from 'antd';
 import type { ReactNode } from 'react';
+import { StateArt } from '@/brand/Illustrations';
 import { ApiError } from '@/lib/api/client';
 import { Button } from './Button';
 import styles from './shared.module.css';
@@ -7,7 +7,7 @@ import styles from './shared.module.css';
 export function LoadingState({ label = 'Cargando…' }: { label?: string }) {
   return (
     <div role="status" className={styles.state}>
-      <Skeleton.Avatar size="small" shape="square" aria-hidden />
+      <StateArt kind="loading" className={styles.stateArt} style={{ inlineSize: '7rem' }} />
       <p>{label}</p>
     </div>
   );
@@ -20,6 +20,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const noData = api?.code && NO_DATA.has(api.code);
   return (
     <div role="alert" className={styles.state}>
+      <StateArt kind={noData ? 'empty' : 'error'} className={styles.stateArt} />
       <p className={styles.stateTitle}>
         {noData ? 'Todavía no hay datos publicados' : 'No pudimos cargar esta información'}
       </p>
@@ -41,6 +42,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className={styles.state}>
+      <StateArt kind="empty" className={styles.stateArt} />
       <p className={styles.stateTitle}>{title}</p>
       {children && <div className={styles.stateDescription}>{children}</div>}
     </div>

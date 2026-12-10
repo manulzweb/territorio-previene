@@ -3,6 +3,7 @@ import { Alert, Empty, Input, Segmented } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Layer, Source } from 'react-map-gl/maplibre';
+import { RiskLandscape, StateArt } from '@/brand/Illustrations';
 import { formatInt } from '@/config/format';
 import { queries } from '@/lib/api/queries';
 import type { PublicUnit, RiskLevel } from '@/lib/api/types';
@@ -267,10 +268,17 @@ export default function PublicPage() {
       );
   }, [q.data, search]);
 
+  const dominant = useMemo(() => {
+    const tally = new Map<PublicUnit['level'], number>();
+    for (const unit of q.data?.units ?? []) tally.set(unit.level, (tally.get(unit.level) ?? 0) + 1);
+    return [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'low';
+  }, [q.data]);
+
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <div>
+        <RiskLandscape level={dominant} className={styles.headerArt} />
+        <div className={styles.headerText}>
           <h1>Riesgo {level === 'zone' ? 'por zona' : 'por barrio'}</h1>
           <p>
             Busque su {level === 'zone' ? 'zona' : 'barrio'} para ver qué tan expuesto está a inundaciones,
@@ -278,7 +286,7 @@ export default function PublicPage() {
             ni datos de las familias.
           </p>
         </div>
-        <div className={styles.options}>
+        <div className={`${styles.options} ${styles.headerText}`}>
           <Segmented<'zone' | 'neighborhood'>
             name="public-area-level"
             aria-label="Ver por"
@@ -368,7 +376,7 @@ export default function PublicPage() {
                   </ul>
                 ) : (
                   <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    image={<StateArt style={{ inlineSize: '11rem' }} />}
                     description={
                       search.trim()
                         ? `No encontramos «${search.trim()}». Revise cómo lo escribió o pruebe con otro nombre.`
