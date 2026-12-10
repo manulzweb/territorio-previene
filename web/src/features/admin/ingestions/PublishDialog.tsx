@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, Checkbox, Input } from 'antd';
+import { Alert, Input } from 'antd';
 import styles from '../Operations.module.css';
 import { formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
@@ -41,7 +41,6 @@ export function PublishDialog({
   const severe = ingestion.severeIssues ?? [];
   const justificationRequired = production && severe.length > 0;
   const [justification, setJustification] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
   const publish = useMutation({
     mutationFn: async () =>
       unwrap(
@@ -56,7 +55,6 @@ export function PublishDialog({
     },
   });
   const close = () => {
-    setConfirmed(false);
     publish.reset();
     onClose();
   };
@@ -64,7 +62,7 @@ export function PublishDialog({
     <Dialog
       open={open}
       onClose={close}
-      title={current ? 'Reemplazar la edición publicada' : 'Publicar edición'}
+      title={current ? 'Reemplazar los datos de hoy' : 'Publicar datos'}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
@@ -72,39 +70,39 @@ export function PublishDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={!confirmed || (justificationRequired && !justification.trim())}
+            disabled={justificationRequired && !justification.trim()}
             loading={publish.isPending}
             onClick={() => publish.mutate()}
           >
-            {current ? 'Sí, reemplazar y publicar' : 'Publicar'}
+            {current ? 'Sí, publicar' : 'Publicar'}
           </Button>
         </>
       }
     >
       <div className={styles.stack}>
         {current ? (
-          <Alert type="warning" showIcon title="¿Desea reemplazar los datos existentes?" />
+          <Alert type="warning" showIcon title="¿Desea reemplazar los datos que se usan hoy?" />
         ) : (
-          <strong>¿Desea publicar esta edición?</strong>
+          <strong>¿Desea publicar estos datos?</strong>
         )}
         <ul className={styles.notes}>
           <li>
-            Se publicarán {formatInt(ingestion.report?.summary?.propertiesValid)} inmuebles válidos y su
-            riesgo OFICIAL-1 para todos los roles.
+            Todo el equipo verá {formatInt(ingestion.report?.summary?.propertiesValid)} viviendas con su nivel
+            de riesgo.
           </li>
           {current && (
             <li>
-              La edición actual (cargada el {new Date(current.createdAt).toLocaleDateString('es-CO')}) quedará
-              como «Reemplazada» y podrá restaurarla desde el historial. No se borra nada.
+              Los datos de hoy (subidos el {new Date(current.createdAt).toLocaleDateString('es-CO')}) no se
+              borran: puede volver a ellos desde el historial.
             </li>
           )}
-          <li>La acción queda registrada en la auditoría con su usuario y la hora.</li>
+          <li>Queda anotado quién publicó y a qué hora.</li>
         </ul>
         {severe.length > 0 && (
           <Alert
             type="error"
             showIcon
-            title="Problemas graves detectados"
+            title="Hay problemas importantes en los datos"
             description={
               <ul>
                 {severe.map((issue) => (
@@ -115,8 +113,9 @@ export function PublishDialog({
           />
         )}
         <label className={styles.field} htmlFor="ingestion-publish-reason">
-          Justificación{' '}
-          {justificationRequired ? '(obligatoria en producción por los problemas graves)' : '(opcional)'}
+          {justificationRequired
+            ? '¿Por qué publica igual? (obligatorio por los problemas encontrados)'
+            : 'Nota (opcional)'}
           <Input.TextArea
             id="ingestion-publish-reason"
             rows={3}
@@ -125,9 +124,6 @@ export function PublishDialog({
             onChange={(e) => setJustification(e.target.value)}
           />
         </label>
-        <Checkbox checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)}>
-          Revisé la validación y la vista previa del riesgo, y confirmo la publicación.
-        </Checkbox>
         {publish.error && <Alert type="error" showIcon title={publish.error.message} />}
       </div>
     </Dialog>

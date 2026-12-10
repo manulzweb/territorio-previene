@@ -498,3 +498,10 @@
 .keyHatch {
   background: repeating-linear-gradient(45deg, var(--civic-ink) 0 2px, var(--civic-surface) 2px 5px);
 }
+
+.sectionHeading {
+  margin-block-start: 1rem;
+  color: var(--civic-brand);
+  font-size: 1.25rem;
+  font-weight: 650;
+}

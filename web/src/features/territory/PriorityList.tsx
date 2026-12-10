@@ -4,6 +4,7 @@ import { formatScore } from '@/config/format';
 import type { PropertyFeature } from '@/lib/api/types';
 import { HAZARD_LABEL } from '@/lib/labels';
 import { RiskBadge } from '@/ui/RiskBadge';
+import shared from '@/ui/shared.module.css';
 import styles from './Ranking.module.css';
 
 const PAGE = 200;
@@ -34,11 +35,16 @@ export function PriorityList({
   }, [selectedId]);
 
   if (!items.length)
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Sin inmuebles con estos filtros" />;
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="Ningún inmueble cumple estos filtros. Quite alguno para ver más."
+      />
+    );
   const shown = items.slice(0, limit);
   return (
     <div ref={listRef} className={styles.scroll}>
-      <ol aria-label="Ranking de inmuebles por puntaje" className={styles.list}>
+      <ol aria-label="Inmuebles ordenados por riesgo" className={styles.list}>
         {shown.map(({ properties: p }) => {
           const active = p.propertyId === selectedId;
           return (
@@ -46,7 +52,6 @@ export function PriorityList({
               <button
                 ref={active ? selectedRef : undefined}
                 type="button"
-                aria-label={`Abrir ficha de ${p.propertyId}`}
                 aria-current={active || undefined}
                 onClick={() => onSelect(p.propertyId)}
                 className={styles.row}
@@ -54,11 +59,13 @@ export function PriorityList({
                 <span className={styles.rank}>#{p.rank}</span>
                 <span className={styles.property}>
                   <span className={styles.propertyId}>
-                    {p.propertyId}
-                    {p.flags.includes('imputed_data') && <abbr title="Dato imputado">Imp.</abbr>}
+                    {/* The accessible name keeps the visible text (WCAG 2.5.3, label in name). */}
+                    <span className={shared.visuallyHidden}>Abrir ficha de {p.propertyId}: </span>
+                    {p.neighborhood} · {p.people} {p.people === 1 ? 'persona' : 'personas'}
                   </span>
                   <span className={styles.meta}>
-                    {p.neighborhood} · {HAZARD_LABEL[p.hazardType]} · {p.people} pers.
+                    {HAZARD_LABEL[p.hazardType]} · <span aria-hidden>{p.propertyId}</span>
+                    {p.flags.includes('imputed_data') && ' · faltan datos'}
                   </span>
                 </span>
                 <span className={styles.score}>

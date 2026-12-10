@@ -64,3 +64,22 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+
+.hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--civic-muted);
+}
+
+.aside {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: var(--civic-space-16, 1rem);
+  border-top: 1px solid var(--civic-border);
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.aside strong {
+  color: var(--civic-text);
+}

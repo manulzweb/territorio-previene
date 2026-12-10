@@ -133,8 +133,15 @@
 .userDetails {
   display: grid;
   min-width: 0;
+  color: inherit;
   text-align: right;
+  text-decoration: none;
   line-height: 1.25;
+  border-radius: 4px;
+}
+
+.userDetails:hover strong {
+  text-decoration: underline;
 }
 
 .header .user :global(.ant-btn) {

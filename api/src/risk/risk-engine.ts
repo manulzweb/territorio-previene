@@ -128,7 +128,12 @@ export function components(input: RiskInput, ctx: Context, p: RiskProfile = risk
   if (!input.id_inmueble || !input.id_zona || !THREATS.includes(input.tipo_amenaza)) throw new Error('Identificador o tipo de amenaza inválido');
   const n = count(input.num_personas, 'num_personas');
   const share = (v: number, k: string): number => { if (count(v, k) > n) throw new Error(`Conteo mayor que personas: ${k}`); return v; };
-  const vulnerable = share(input.menores_5, 'menores_5') + share(input.adultos_mayores, 'adultos_mayores') + share(input.personas_discapacidad, 'personas_discapacidad');
+  const vulnerableGroups = [
+    { variable: 'childrenUnder5', count: share(input.menores_5, 'menores_5') },
+    { variable: 'olderAdults', count: share(input.adultos_mayores, 'adultos_mayores') },
+    { variable: 'peopleWithDisability', count: share(input.personas_discapacidad, 'personas_discapacidad') },
+  ];
+  const vulnerable = vulnerableGroups.reduce((total, group) => total + group.count, 0);
   nonnegative(input.pendiente_terreno_pct, 'pendiente_terreno_pct'); // se valida aunque solo deslizamiento la use
   if (input.distancia_cauce_m !== null) nonnegative(input.distancia_cauce_m, 'distancia_cauce_m');
   if (input.distancia_vegetacion_m !== null) nonnegative(input.distancia_vegetacion_m, 'distancia_vegetacion_m');
@@ -166,14 +171,22 @@ export function components(input: RiskInput, ctx: Context, p: RiskProfile = risk
 
   // VS · Vulnerabilidad social (sin personas no hay vulnerabilidad social que medir)
   const sw = p.socialWeights;
+  // Counts may overlap. Allocate the capped total proportionally across the three terms.
+  const denominator = Math.max(n, vulnerable, 1);
+  const vulnerableTerms = p.splitVulnerableContributions
+    ? vulnerableGroups.map(group => ({ variable: group.variable, value: sw.vulnerable * group.count / denominator }))
+    : [{ variable: 'poblacion_vulnerable', value: sw.vulnerable * vulnerable / denominator }];
   const VS: Term[] = [
-    { variable: 'poblacion_vulnerable', value: n === 0 ? 0 : sw.vulnerable * Math.min(1, vulnerable / n) },
+    ...vulnerableTerms,
     { variable: 'grupo_sisben', value: n === 0 ? 0 : sw.sisben * unit(input.sisbenScore, 'sisbenScore') },
     { variable: 'tenencia', value: n === 0 ? 0 : sw.tenure * unit(input.tenureScore, 'tenureScore') },
   ];
 
   // E · Exposición
-  const E: Term[] = [{ variable: 'num_personas', value: n === 0 ? 0 : ctx.eRef === 0 ? 1 : Math.min(1, n / ctx.eRef) }];
+  const populationShare = ctx.eRef === 0 ? 1 : Math.min(1, n / ctx.eRef);
+  const floor = p.scale.occupiedExposureFloor;
+  const exposure = n === 0 ? 0 : floor + (1 - floor) * populationShare;
+  const E: Term[] = [{ variable: 'num_personas', value: exposure }];
 
   return { components: { A: sum(A), VF: sum(VF), VS: sum(VS), E: sum(E) }, terms: { A, VF, VS, E } };
 }
@@ -239,32 +252,34 @@ export function classify(score: number, p: RiskProfile = riskProfile): Level {
 /**
  * Shapley exacto de los 4 componentes (16 coaliciones) frente al inmueble de referencia de la misma amenaza:
  * v(S) = 100/R_ref · f(componentes de S reales, el resto de referencia). Como f es multilineal en los componentes
- * y cada componente es una suma de términos, el Shapley exacto de cada variable es φ_componente · Δtérmino / Δcomponente.
+ * y cada componente es una suma de términos, cada variable aporta su diferencia por la pendiente ponderada de su componente.
  */
 function explain(b: Breakdown, ref: Record<Component, Record<string, number>>, k: number, shown: number, total: number, p: RiskProfile): { base: number; aportes: Factor[] } {
   const real = b.components;
   const sumRef = (c: Component): number => b.terms[c].reduce((a, t) => a + (ref[c][t.variable] ?? 0), 0);
   const refC: Components = { A: sumRef('A'), VF: sumRef('VF'), VS: sumRef('VS'), E: sumRef('E') };
   const pick = (c: Component, i: number, mask: number): number => (mask & (1 << i) ? real[c] : refC[c]);
-  const v = (mask: number): number => k * raw({ A: pick('A', 0, mask), VF: pick('VF', 1, mask), VS: pick('VS', 2, mask), E: pick('E', 3, mask) }, p);
+  const coalition = (mask: number): Components => ({
+    A: pick('A', 0, mask), VF: pick('VF', 1, mask), VS: pick('VS', 2, mask), E: pick('E', 3, mask),
+  });
   // Peso de Shapley con 4 jugadores: |S|!(3−|S|)!/4! = 1/4 si |S| ∈ {0,3}, 1/12 si |S| ∈ {1,2}.
   const weight = (size: number): number => (size === 0 || size === 3 ? 1 / 4 : 1 / 12);
-  const phi: Components = { A: 0, VF: 0, VS: 0, E: 0 };
+  const marginal: Components = { A: 0, VF: 0, VS: 0, E: 0 };
   COMPONENTS.forEach((c, i) => {
     for (let mask = 0; mask < 16; mask++) {
       if (mask & (1 << i)) continue;
       const size = (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1) + ((mask >> 3) & 1);
-      phi[c] += weight(size) * (v(mask | (1 << i)) - v(mask));
+      const values = coalition(mask);
+      marginal[c] += weight(size) * k * (raw({ ...values, [c]: 1 }, p) - raw({ ...values, [c]: 0 }, p));
     }
   });
-  const base = v(0);
+  const base = k * raw(coalition(0), p);
   const ratio = total === base ? 1 : (shown - base) / (total - base); // recorte a 100
   const aportes: Factor[] = [];
   for (const c of COMPONENTS) {
-    const delta = real[c] - refC[c];
     for (const t of b.terms[c]) {
       const d = t.value - (ref[c][t.variable] ?? 0);
-      aportes.push({ variable: t.variable, componente: c, aporte: delta === 0 ? 0 : phi[c] * (d / delta) * ratio });
+      aportes.push({ variable: t.variable, componente: c, aporte: marginal[c] * d * ratio });
     }
   }
   return { base, aportes: aportes.sort((x, y) => y.aporte - x.aporte || x.variable.localeCompare(y.variable, 'en')) };

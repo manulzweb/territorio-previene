@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/api/client';
 import { Button } from './Button';
 import styles from './shared.module.css';
 
-export function LoadingState({ label = 'Cargando datos del motor…' }: { label?: string }) {
+export function LoadingState({ label = 'Cargando…' }: { label?: string }) {
   return (
     <div role="status" className={styles.state}>
       <StateArt kind="loading" className={styles.stateArt} style={{ inlineSize: '7rem' }} />
@@ -22,16 +22,17 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     <div role="alert" className={styles.state}>
       <StateArt kind={noData ? 'empty' : 'error'} className={styles.stateArt} />
       <p className={styles.stateTitle}>
-        {noData ? 'Aún no hay resultados publicados' : 'No se pudieron cargar los datos'}
+        {noData ? 'Todavía no hay datos publicados' : 'No pudimos cargar esta información'}
       </p>
       <p className={styles.stateDescription}>
         {noData
-          ? 'Un administrador debe cargar y publicar una edición de datos para que el motor calcule el riesgo.'
-          : (api?.message ?? (error instanceof Error ? error.message : 'Error desconocido.'))}
+          ? 'Cuando el administrador cargue y publique los datos, aquí verá los resultados.'
+          : (api?.message ??
+            (error instanceof Error ? error.message : 'Revise su conexión e intente de nuevo.'))}
       </p>
       {onRetry && !noData && (
         <Button size="sm" onClick={onRetry}>
-          Reintentar
+          Intentar de nuevo
         </Button>
       )}
     </div>

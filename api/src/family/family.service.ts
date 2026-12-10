@@ -20,11 +20,23 @@ interface ProfileRow {
   consents: Array<{ channel: Channel; accepted: boolean }>;
 }
 
+// Family-facing copy in Spanish, always addressed as "usted".
 const recommendations: Record<HazardType, string> = {
-  flood: "Aléjate de los arroyos y evita cruzar vías inundadas.",
-  landslide: "Si observas grietas nuevas o movimiento del suelo, aléjate de la ladera y avisa a emergencias.",
-  wildfire: "Si hay fuego o humo cerca, aléjate de la vegetación y sigue las instrucciones de emergencia.",
+  flood: "Aléjese de los arroyos y no cruce calles inundadas.",
+  landslide: "Si ve grietas nuevas o el suelo se mueve, aléjese de la ladera y avise a emergencias.",
+  wildfire: "Si hay fuego o humo cerca, aléjese de la vegetación y siga las instrucciones de emergencia.",
 };
+const EVACUATION_ROUTE = "Identifique la ruta de evacuación y el punto de encuentro de su barrio.";
+const URGENT_STEPS = [
+  "Tenga listo un morral con documentos, agua, linterna, radio y medicamentos.",
+  "En una emergencia llame a la línea 123.",
+];
+
+/** What a household should do, by hazard and by level (high and critical add preparation steps). */
+export function whatToDoFor(hazard: HazardType, level: string): string[] {
+  const steps = [EVACUATION_ROUTE, recommendations[hazard]];
+  return level === "high" || level === "critical" ? [...steps, ...URGENT_STEPS] : steps;
+}
 
 @Injectable()
 export class FamilyService {
@@ -136,7 +148,7 @@ export class FamilyService {
       }
       return {
         level: profile.level, neighborhood: profile.neighborhood, zoneName: profile.zone_name, hazardType: profile.hazard_type,
-        whatToDo: ["Identifica la ruta de evacuación y el punto de encuentro de tu barrio.", recommendations[profile.hazard_type]],
+        whatToDo: whatToDoFor(profile.hazard_type, profile.level),
         acceptsNotifications: profile.accepts_notifications, updatedAt: profile.updated_at.toISOString(),
         consents: profile.consents.filter(({ channel }) => channel === "sms" || channel === "whatsapp" || channel === "email"),
         provenance: "calculated" as const,

@@ -11,10 +11,10 @@ import { formatDateTime } from './styles';
 
 /** Readable names for the most common actions; any other action is shown as recorded. */
 const ACTION_LABEL: Record<string, string> = {
-  'ingestions.create': 'Subió una edición de datos',
-  'ingestions.publish': 'Publicó una edición',
-  'ingestions.reject': 'Rechazó una edición',
-  'ingestions.restore': 'Restauró una edición',
+  'ingestions.create': 'Subió datos nuevos',
+  'ingestions.publish': 'Publicó datos',
+  'ingestions.reject': 'Decidió no publicar unos datos',
+  'ingestions.restore': 'Volvió a usar datos anteriores',
   'notifications.create': 'Creó un borrador de notificación',
   'notifications.approve': 'Aprobó una notificación',
   'plan.simulate_plan': 'Simuló el plan',
@@ -23,10 +23,10 @@ const ACTION_LABEL: Record<string, string> = {
   'visits.photo_view': 'Vio una foto de visita',
   'visits.deactivate': 'Anuló una visita',
   'visits.assign_zone': 'Asignó zona a un funcionario de campo',
-  'consent.record': 'Registró un consentimiento (Ley 1581)',
+  'consent.record': 'Anotó si un hogar acepta avisos',
   'reports.zone_pdf': 'Descargó el reporte PDF de una zona',
   'reports.all_zones_pdf': 'Descargó el reporte PDF de todas las zonas',
-  'audit_log.export': 'Exportó la bitácora',
+  'audit_log.export': 'Descargó este registro',
   'users.create': 'Creó un usuario',
   'users.set_role': 'Cambió el rol de un usuario',
   'users.deactivate': 'Desactivó un usuario',
@@ -34,10 +34,12 @@ const ACTION_LABEL: Record<string, string> = {
   'users.set_password': 'Cambió la contraseña de un usuario',
   'auth.sign_in': 'Inició sesión',
   'auth.sign_out': 'Cerró sesión',
+  'risk.computed': 'Se calculó el riesgo',
+  'ingestions.discard': 'Descartó datos',
 };
 
 const ROLE_LABEL: Record<string, string> = {
-  admin: 'Admin',
+  admin: 'Administración',
   planner: 'Prevención',
   field: 'Campo',
   planificador: 'Prevención',
@@ -46,11 +48,11 @@ const ROLE_LABEL: Record<string, string> = {
 
 const ACTION_GROUPS = [
   { value: '', label: 'Todas' },
-  { value: 'ingestions.', label: 'Datos (ediciones)' },
+  { value: 'ingestions.', label: 'Datos' },
   { value: 'users.', label: 'Usuarios' },
   { value: 'auth.', label: 'Inicios de sesión' },
   { value: 'visits.', label: 'Visitas de campo' },
-  { value: 'consent.', label: 'Consentimientos' },
+  { value: 'consent.', label: 'Permisos de avisos' },
   { value: 'notifications.', label: 'Notificaciones' },
   { value: 'reports.', label: 'Reportes' },
 ];
@@ -76,29 +78,14 @@ const COLUMNS: TableColumnsType<AuditItem> = [
   {
     title: 'Acción',
     key: 'action',
-    render: (_, item) => (
-      <>
-        {ACTION_LABEL[item.action] ?? item.action}
-        <span className={`${styles.code} ${styles.block}`}>{item.action}</span>
-      </>
-    ),
+    render: (_, item) => <>{ACTION_LABEL[item.action] ?? item.action}</>,
   },
-  {
-    title: 'Sobre',
-    key: 'entity',
-    render: (_, item) => (item.entityType ? `${item.entityType} ${item.entityId ?? ''}` : '—'),
-  },
+
   {
     title: 'Resultado',
     key: 'outcome',
     render: (_, item) =>
-      item.outcome === 'failure' ? (
-        <Tag color="error">
-          Fallido{typeof item.details?.status === 'number' ? ` (${item.details.status})` : ''}
-        </Tag>
-      ) : (
-        <Tag color="success">Exitoso</Tag>
-      ),
+      item.outcome === 'failure' ? <Tag color="error">Con error</Tag> : <Tag color="success">Bien</Tag>,
   },
 ];
 
@@ -116,16 +103,16 @@ export default function AuditLogPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Bitácora de auditoría"
-        description="Acciones de administración, prevención y campo. Los registros no se pueden editar ni borrar; no guardan contraseñas, contactos ni textos escritos por las personas."
+        title="Registro de actividad"
+        description="Quién hizo qué y cuándo. Nadie puede cambiar ni borrar este registro, y no guarda contraseñas ni datos de contacto."
         actions={
           <a className={styles.downloadLink} href={auditCsvUrl(filters)} download>
             <DownloadOutlined aria-hidden />
-            Exportar CSV
+            Descargar para Excel
           </a>
         }
       />
-      <OperationsSection title="Acciones registradas">
+      <OperationsSection title="Actividad">
         <form
           className={styles.filterBar}
           onSubmit={(event) => event.preventDefault()}
@@ -147,8 +134,8 @@ export default function AuditLogPage() {
               value={filters.outcome ?? ''}
               options={[
                 { value: '', label: 'Todos' },
-                { value: 'success', label: 'Exitoso' },
-                { value: 'failure', label: 'Fallido' },
+                { value: 'success', label: 'Bien' },
+                { value: 'failure', label: 'Con error' },
               ]}
               onChange={(value) => set('outcome', value)}
             />
