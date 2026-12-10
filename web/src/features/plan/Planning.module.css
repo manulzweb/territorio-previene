@@ -375,3 +375,133 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---- Arroyo brand layer (charts, KPI numerals, tables) ---- */
+.section {
+  position: relative;
+  border-radius: var(--civic-radius-lg);
+  overflow: hidden;
+}
+.section::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 16px;
+  inline-size: 28px;
+  block-size: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--civic-gold);
+}
+.sectionHeader h2,
+.detailHeader h2 {
+  font-family: var(--civic-font-display);
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+.kpi dt {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.kpi dd {
+  font-family: var(--civic-font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--civic-ink);
+}
+.table th {
+  background: var(--civic-ink);
+  color: var(--civic-paper);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.table .rowHeading svg {
+  margin-inline-end: 8px;
+  vertical-align: -1px;
+}
+
+.chart {
+  height: auto;
+  margin: 0 0 12px;
+  overflow: visible;
+}
+.chartSvg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 15rem;
+  overflow: visible;
+}
+.chartGrid {
+  stroke: var(--civic-border);
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+.chartBase {
+  stroke: var(--civic-ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.chartTick,
+.chartValue,
+.chartLabel {
+  font-family: var(--civic-font);
+  font-variant-numeric: tabular-nums;
+}
+.chartTick {
+  fill: var(--civic-muted);
+  font-size: 10px;
+  paint-order: stroke;
+  stroke: var(--civic-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.chartValue {
+  fill: var(--civic-ink);
+  font-family: var(--civic-font-display);
+  font-size: 13px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.chartLabel {
+  fill: var(--civic-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.chartKey {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-block-start: 8px;
+  color: var(--civic-muted);
+  font-size: 0.75rem;
+}
+.chartKey span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.keySolid,
+.keyHatch {
+  inline-size: 14px;
+  block-size: 10px;
+  border-radius: 3px 3px 0 0;
+  border: 1.5px solid var(--civic-ink);
+}
+.keySolid {
+  background: var(--civic-ink);
+}
+.keyHatch {
+  background: repeating-linear-gradient(45deg, var(--civic-ink) 0 2px, var(--civic-surface) 2px 5px);
+}
+
+.sectionHeading {
+  margin-block-start: 1rem;
+  color: var(--civic-brand);
+  font-size: 1.25rem;
+  font-weight: 650;
+}

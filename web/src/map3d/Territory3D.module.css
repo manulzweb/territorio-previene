@@ -12,7 +12,7 @@
   gap: 2px;
   padding: 6px 10px;
   border-radius: 6px;
-  color: var(--civic-text, #172b3a);
+  color: var(--civic-text, #0b2e3a);
   border: 1px solid var(--material-chrome-border);
   background: var(--material-chrome-bg);
   box-shadow: var(--material-chrome-shadow);
@@ -54,7 +54,7 @@
   box-shadow: var(--material-chrome-shadow);
   -webkit-backdrop-filter: var(--material-chrome-filter);
   backdrop-filter: var(--material-chrome-filter);
-  color: var(--civic-text, #172b3a);
+  color: var(--civic-text, #0b2e3a);
   font-size: 12px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -75,7 +75,7 @@
   box-shadow: var(--material-chrome-shadow);
   -webkit-backdrop-filter: var(--material-chrome-filter);
   backdrop-filter: var(--material-chrome-filter);
-  color: var(--civic-text, #172b3a);
+  color: var(--civic-text, #0b2e3a);
   font-size: 12px;
 }
 
@@ -103,7 +103,7 @@
 }
 
 .legendNote {
-  color: var(--civic-muted, #526575);
+  color: var(--civic-muted, #55615f);
 }
 
 .swatch {

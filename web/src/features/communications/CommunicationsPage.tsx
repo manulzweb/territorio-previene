@@ -9,6 +9,7 @@ import { formatDateTime, formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { Notification, NotificationChannel, RainAlert } from '@/lib/api/types';
+import { DispatchButton } from '@/features/messages/DispatchButton';
 import { PageHeader } from '@/ui/PageHeader';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { EmptyState, QueryBoundary } from '@/ui/states';
@@ -69,29 +70,32 @@ function AlertCard({
       <div className={styles.rowHeader}>
         <div>
           <h3>{alert.zoneName}</h3>
-          <span className={styles.code}>
-            {alert.zoneId} · estación {alert.stationId}
-          </span>
+          <span className={styles.muted}>Pluviómetro {alert.stationId}</span>
         </div>
-        <Tag color={alert.active ? 'warning' : undefined}>{alert.active ? 'Activa' : 'Histórica'}</Tag>
+        <Tag color={alert.active ? 'error' : undefined}>{alert.active ? 'Activa' : 'Histórica'}</Tag>
       </div>
       <dl className={styles.measurements}>
         <div>
-          <dt>Pico</dt>
+          <dt>Lluvia más fuerte</dt>
           <dd>{alert.peakMmH} mm/h</dd>
         </div>
         <div>
-          <dt>Umbral</dt>
+          <dt>Límite de la zona</dt>
           <dd>{alert.thresholdMmH} mm/h</dd>
         </div>
         <div>
-          <dt>Excedencias</dt>
+          <dt>Veces que lo superó</dt>
           <dd>{alert.exceedances}</dd>
         </div>
       </dl>
       <div className={styles.rowHeader}>
-        <span className={styles.muted}>Último pico: {alert.peakAt}</span>
-        {canCreate && <Button onClick={onPrepare}>Preparar alerta</Button>}
+        <span className={styles.muted}>Lluvia más fuerte el {alert.peakAt}</span>
+        {/* Only active alerts can be turned into a notice; past peaks are context. */}
+        {canCreate && alert.active && (
+          <Button type="primary" onClick={onPrepare}>
+            Preparar alerta
+          </Button>
+        )}
       </div>
     </li>
   );
@@ -160,8 +164,8 @@ function NotificationWizard({
         {!draft.data && (
           <>
             <p>
-              El motor genera el texto con una plantilla fija y lo envía solo a hogares que aceptaron avisos
-              por el canal elegido.
+              El mensaje usa una plantilla fija y solo llega a los hogares que aceptaron avisos por el canal
+              elegido. En el siguiente paso verá el texto y a cuántos hogares llega antes de aprobar el envío.
             </p>
             <Radio.Group
               aria-label="Canal"
@@ -212,33 +216,52 @@ export default function CommunicationsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Alertas y comunicaciones"
-        description="Alertas calculadas con la lluvia horaria de las estaciones frente al umbral de cada zona. Modo de prueba: los envíos son simulados y se marcan como PRUEBA."
+        title="Alertas por lluvia"
+        description="Cuando llueve más de lo que aguanta una zona, aparece aquí una alerta. Prepare el aviso y apruébelo para que llegue a los hogares que aceptaron recibirlo. En modo de prueba los envíos son simulados y se marcan como PRUEBA."
+        actions={<DispatchButton label="Enviar por la cola de mensajes" />}
       />
       <div className={styles.split}>
-        <OperationsSection title="Alertas por lluvia" actions={<ProvenanceTag provenance="calculated" />}>
+        <OperationsSection title="Zonas con alerta">
           <QueryBoundary query={alerts}>
-            {(list) =>
-              list.length ? (
-                <ul className={styles.rows}>
-                  {[...list]
-                    .sort((a, b) => Number(b.active) - Number(a.active) || b.peakMmH - a.peakMmH)
-                    .map((a) => (
-                      <AlertCard
-                        key={`${a.zoneId}-${a.stationId}`}
-                        alert={a}
-                        canCreate={canCreate}
-                        onPrepare={() => setZone({ zoneId: a.zoneId, zoneName: a.zoneName })}
-                      />
-                    ))}
-                </ul>
-              ) : (
-                <EmptyState title="Sin alertas por lluvia" />
-              )
-            }
+            {(list) => {
+              if (!list.length)
+                return (
+                  <EmptyState title="No hay alertas por lluvia">
+                    Cuando una zona supere su límite de lluvia, la verá aquí.
+                  </EmptyState>
+                );
+              const byPeak = [...list].sort((a, b) => b.peakMmH - a.peakMmH);
+              const active = byPeak.filter((a) => a.active);
+              const past = byPeak.filter((a) => !a.active);
+              const card = (a: RainAlert) => (
+                <AlertCard
+                  key={`${a.zoneId}-${a.stationId}`}
+                  alert={a}
+                  canCreate={canCreate}
+                  onPrepare={() => setZone({ zoneId: a.zoneId, zoneName: a.zoneName })}
+                />
+              );
+              return (
+                <>
+                  {active.length ? (
+                    <ul className={styles.rows}>{active.map(card)}</ul>
+                  ) : (
+                    <EmptyState title="No hay alertas activas">
+                      Ninguna estación supera hoy el umbral de su zona.
+                    </EmptyState>
+                  )}
+                  {past.length > 0 && (
+                    <details className={styles.pastAlerts}>
+                      <summary>Alertas históricas ({formatInt(past.length)})</summary>
+                      <ul className={styles.rows}>{past.map(card)}</ul>
+                    </details>
+                  )}
+                </>
+              );
+            }}
           </QueryBoundary>
         </OperationsSection>
-        <OperationsSection title="Historial de notificaciones">
+        <OperationsSection title="Avisos enviados">
           <QueryBoundary query={notifications}>
             {(list) =>
               list.length ? (
@@ -251,10 +274,10 @@ export default function CommunicationsPage() {
                   scroll={{ x: 580 }}
                 />
               ) : (
-                <EmptyState title="Aún no hay notificaciones">
+                <EmptyState title="Aún no ha enviado avisos">
                   {canCreate
-                    ? 'Prepare una alerta desde la lista de la izquierda.'
-                    : 'Solo el rol de prevención puede crear avisos.'}
+                    ? 'Pulse «Preparar alerta» en una zona con alerta activa.'
+                    : 'Los avisos los prepara el equipo de prevención.'}
                 </EmptyState>
               )
             }

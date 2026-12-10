@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { RiskGlyph } from '@/brand/RiskGlyph';
 import { formatInt, formatPct } from '@/config/format';
 import { RISK_LEVELS, type LevelCounts } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
@@ -18,6 +19,7 @@ export function RiskDistribution({
 }) {
   const total = RISK_LEVELS.reduce((sum, level) => sum + counts[level], 0);
   const rows = RISK_LEVELS.map((level) => ({
+    level,
     label: LEVEL_LABEL[level],
     color: RISK_HEX[level],
     actual: counts[level],
@@ -48,7 +50,7 @@ export function RiskDistribution({
           {rows.map((row) => (
             <tr key={row.label}>
               <td className={styles.rowHeading}>
-                <span className={styles.swatch} style={{ backgroundColor: row.color }} aria-hidden="true" />
+                <RiskGlyph level={row.level} size={11} />
                 {row.label}
               </td>
               <td className={styles.right}>{formatInt(row.actual)}</td>

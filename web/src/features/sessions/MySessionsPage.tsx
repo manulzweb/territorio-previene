@@ -33,7 +33,7 @@ export default function MySessionsPage() {
     <PageContainer>
       <PageHeader
         title="Mis sesiones"
-        description="Dispositivos donde su cuenta tiene una sesión abierta. Si no reconoce alguno, cierre sesión en todos los dispositivos."
+        description="Equipos donde su cuenta está abierta. Si no reconoce alguno, cierre la sesión en todos."
         actions={
           <Button danger onClick={() => setConfirm(true)}>
             Cerrar sesión en todos los dispositivos

@@ -34,11 +34,10 @@ const osmRaster: StyleSpecification = {
       type: 'raster',
       source: 'base',
       paint: {
-        'raster-brightness-min': 0.18,
-        'raster-brightness-max': 0.95,
-        'raster-saturation': -0.85,
-        'raster-contrast': -0.1,
-        'raster-opacity': 0.85,
+        // Light and slightly desaturated: streets and water stay readable under the risk layers.
+        'raster-saturation': -0.35,
+        'raster-contrast': 0.05,
+        'raster-opacity': 1,
       },
     },
   ],

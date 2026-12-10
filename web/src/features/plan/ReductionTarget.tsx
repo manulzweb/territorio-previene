@@ -10,7 +10,7 @@ const VULNERABLE = [
   ['peopleWithDisability', 'Personas con discapacidad'],
 ] as const;
 
-/** Reduction target projected by the Intervention Engine. */
+/** Reduction target projected for the plan (a projection, not a measurement). */
 export function ReductionTargetView({
   target,
   title = 'Meta de reducción',
@@ -29,7 +29,7 @@ export function ReductionTargetView({
         <Metric
           label="Inmuebles que bajan de nivel"
           value={formatInt(target.propertiesLowered)}
-          detail={`${formatInt(target.propertiesLoweredByMitigation)} por mitigación · ${formatInt(target.propertiesLoweredByRelocation)} por reubicación`}
+          detail={`${formatInt(target.propertiesLoweredByMitigation)} con obras · ${formatInt(target.propertiesLoweredByRelocation)} con reubicación`}
         />
         <Metric
           label="Personas que salen de riesgo crítico"
@@ -43,12 +43,12 @@ export function ReductionTargetView({
         <table className={styles.table} aria-label="Población vulnerable en riesgo crítico">
           <thead>
             <tr>
-              <th scope="col">Población vulnerable en crítico</th>
+              <th scope="col">Personas vulnerables en riesgo crítico</th>
               <th scope="col" className={styles.right}>
                 Antes
               </th>
               <th scope="col" className={styles.right}>
-                Proyección
+                Con el plan
               </th>
             </tr>
           </thead>

@@ -157,7 +157,7 @@ function MapAttachments({ layer, buildings }: { layer: RiskColumnsLayer; buildin
           'source-layer': 'building',
           minzoom: 14,
           paint: {
-            'fill-extrusion-color': '#c9d1db',
+            'fill-extrusion-color': '#ddd3bf',
             'fill-extrusion-opacity': 0.62,
             'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
             'fill-extrusion-height': [
@@ -420,7 +420,7 @@ export default function Territory3D({
                 type="line"
                 filter={['==', ['get', 'zoneId'], zoneId ?? '']}
                 layout={{ visibility: showZones ? 'visible' : 'none' }}
-                paint={{ 'line-color': '#172b3a', 'line-width': 3 }}
+                paint={{ 'line-color': '#0b2e3a', 'line-width': 3 }}
               />
             </Source>
             <Source id="waterways-3d" type="geojson" data={subset(zones, 'watercourse')}>
@@ -428,7 +428,7 @@ export default function Territory3D({
                 id="waterway-3d"
                 type="line"
                 layout={{ visibility: showWaterways ? 'visible' : 'none' }}
-                paint={{ 'line-color': '#26738f', 'line-width': 3, 'line-opacity': 0.9 }}
+                paint={{ 'line-color': '#0a6b68', 'line-width': 3, 'line-opacity': 0.9 }}
               />
             </Source>
           </>

@@ -134,3 +134,9 @@ El orden en disco es `007_drop_legacy_views.sql`, `008_message_queue.sql` y `009
 Verificación local del 2026-12-09: compilación de API y frontend, 193 pruebas de API con PostgreSQL y Redis, 27 pruebas de frontend y siete pruebas HTTP de integración. La prueba del motor combinó los CSV de muestra versionados y las geometrías del repositorio, reconstruyendo las filas de entrada del ejercicio. Reprodujo 910 inmuebles con niveles 408 / 315 / 121 / 66 y una proyección de 66 → 4 críticos. No se desplegó el stack.
 
 Playwright pasó los ocho casos con respuestas grabadas y dos casos adicionales de plan e indicadores contra la API en vivo y PostgreSQL. Las migraciones 001 a 009 aplicaron en bases desechables nuevas.
+
+### Paquete de entrega (T14) · VERIFICACIÓN PARCIAL
+- Codex · `feature/delivery-package` · Demo, datos, entregables y viabilidad · ETA 9:35 a. m. Bogotá.
+- ZIP original recibido el 2026-12-10 e incorporado desde el adjunto de Susie. El motor, el optimizador y sus pruebas quedan a cargo de sus responsables.
+- Evidencia del 2026-12-10: `./scripts/demo.sh config --quiet`, `npm run build` (API), migraciones 001–009 y dos ejecuciones del seed contra PostgreSQL 15 y Redis 7. La primera publicó el ZIP sintético y la segunda conservó esa edición. Dos exportaciones HTTP coincidieron byte por byte (910 inmuebles y 14 zonas). PDF renderizado y revisado, dos páginas.
+- Pendiente del gate F: la compilación completa de Docker en este entorno se detuvo con `ENOSPC` al instalar dependencias. La comprobación [delivery-ci](../../.github/workflows/delivery-ci.yml) arranca desde un checkout limpio, compara ambos CSV y comprueba que la edición se conserva al reiniciar.

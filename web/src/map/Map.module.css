@@ -24,16 +24,16 @@
 .legend {
   display: grid;
   gap: 10px;
-  color: var(--civic-text, #172b3a);
+  color: var(--civic-text, #0b2e3a);
   font-size: 13px;
 }
 
-.legend h3,
+.legend .legendTitle,
 .legend p {
   margin: 0 0 4px;
 }
 
-.legend h3 {
+.legend .legendTitle {
   font-size: 13px;
   font-weight: 650;
 }
@@ -86,7 +86,7 @@
   max-width: min(420px, calc(100% - 76px));
   padding: 8px 12px;
   border-radius: 6px;
-  color: var(--civic-text, #172b3a);
+  color: var(--civic-text, #0b2e3a);
   border: 1px solid var(--material-chrome-border);
   background: var(--material-chrome-bg);
   box-shadow: var(--material-chrome-shadow);

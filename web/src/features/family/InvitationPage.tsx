@@ -39,24 +39,40 @@ export default function InvitationPage() {
   }
 
   const expired = signup.error instanceof ApiError && signup.error.status === 410;
+  const errorText = !signup.error
+    ? null
+    : signup.error instanceof ApiError && signup.error.status === 409
+      ? 'Ya existe una cuenta con ese correo. Inicie sesión con él o use otro correo.'
+      : signup.error instanceof ApiError && signup.error.status === 400
+        ? 'Revise los datos: el correo debe ser válido y la contraseña tener al menos 10 caracteres.'
+        : 'No pudimos crear la cuenta. Revise su conexión e intente de nuevo.';
   return (
-    <AccessLayout title="Activar ficha familiar">
+    <AccessLayout title="Cree su cuenta familiar">
       {!token || expired ? (
-        <Alert type="error" title="El enlace no está disponible. Solicite una nueva invitación." showIcon />
+        <Alert
+          type="error"
+          title="Este enlace ya no funciona"
+          description="Puede que esté incompleto, ya se haya usado o haya vencido. Pida uno nuevo al equipo de la Alcaldía que visitó su vivienda."
+          showIcon
+        />
       ) : accountCreated ? (
         <Alert
           type="success"
-          title="Su cuenta fue creada. Puede iniciar sesión con su correo y contraseña."
+          title="Su cuenta está lista. Inicie sesión con su correo y contraseña para ver su ficha."
           showIcon
         />
       ) : (
         <form onSubmit={submit} className={styles.form}>
+          <p className={styles.description}>
+            Con esta cuenta podrá ver qué tan expuesta está su vivienda a inundaciones, deslizamientos o
+            incendios, qué hacer para protegerse y elegir si quiere recibir avisos cuando llueva fuerte.
+          </p>
           <div className={styles.field}>
-            <label htmlFor="invitation-name">Nombre</label>
+            <label htmlFor="invitation-name">Su nombre (opcional)</label>
             <Input id="invitation-name" name="name" autoComplete="name" maxLength={120} />
           </div>
           <div className={styles.field}>
-            <label htmlFor="invitation-email">Correo</label>
+            <label htmlFor="invitation-email">Correo electrónico</label>
             <Input
               id="invitation-email"
               name="email"
@@ -75,16 +91,20 @@ export default function InvitationPage() {
               minLength={10}
               maxLength={128}
               required
+              aria-describedby="invitation-password-hint"
             />
+            <p id="invitation-password-hint" className={styles.hint}>
+              Use al menos 10 caracteres. Anótela en un lugar seguro.
+            </p>
           </div>
-          {signup.error && <Alert type="error" title={signup.error.message} showIcon />}
+          {errorText && <Alert type="error" title={errorText} showIcon />}
           <Button htmlType="submit" type="primary" block loading={signup.isPending}>
             Crear cuenta
           </Button>
         </form>
       )}
       <Link to="/login" className={styles.link}>
-        Iniciar sesión
+        ¿Ya tiene cuenta? Inicie sesión
       </Link>
     </AccessLayout>
   );

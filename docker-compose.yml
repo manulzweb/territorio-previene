@@ -75,7 +75,7 @@ services:
     depends_on:
       - api
     ports:
-      - "${FRONTEND_PORT:-3021}:8080"
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-3021}:8080"
     networks:
       - backend
 

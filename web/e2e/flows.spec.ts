@@ -69,9 +69,9 @@ test('planner: plan by zone and plan simulation computed by the engine', async (
     .click();
   await expect(page.getByRole('table', { name: 'Comparación de mitigar y reubicar' })).toBeVisible();
   await page.goto('/planner/simulation');
-  await page.getByRole('button', { name: 'Simular intervención' }).click();
+  await page.getByRole('button', { name: /calcular/i }).click();
   const result = page.getByTestId('sim-result');
-  await expect(result).toContainText('Escenario proyectado');
+  await expect(result).toContainText('Proyección');
   await expect(result.getByText('Críticos que bajan de nivel')).toBeVisible();
   await expect(result.getByRole('region', { name: 'Resultado de la simulación' })).toContainText(
     LIVE ? '89 → 0 críticos' : '66 → 4 críticos',
@@ -96,7 +96,7 @@ test('indicators: reduction target visible without simulating', async ({ page })
   await page.goto('/planner/indicators');
   const target = page.getByRole('region', { name: 'Meta de reducción' });
   await expect(target.getByText('Críticos que bajan de nivel')).toBeVisible();
-  await expect(target).toContainText('Escenario proyectado');
+  await expect(target).toContainText('Proyección');
 });
 
 test('communications: rain alert → draft PRUEBA → approval → simulated send', async ({ page }) => {
@@ -121,15 +121,13 @@ test('role restrictions: field sees neither administration nor family', async ({
 
 test('admin: data quality report of the published edition', async ({ page }) => {
   await login(page, 'admin');
-  await expect(page.getByRole('heading', { name: 'Calidad de datos y publicación' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Reporte del pipeline de calidad' })).toContainText(
-    'Duplicados',
-  );
+  await expect(page.getByRole('heading', { name: 'Estado de los datos' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Qué se corrigió en los datos' })).toContainText('repetidas');
 });
 
 test('family: level and what to do, printable, no technical data', async ({ page }) => {
   await login(page, 'family');
-  await expect(page.getByRole('heading', { name: 'Ficha para la familia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Su vivienda', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Qué hacer' })).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/puntaje/i);
   expect(await seriousViolations(page)).toEqual([]);
