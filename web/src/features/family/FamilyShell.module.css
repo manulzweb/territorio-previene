@@ -128,6 +128,14 @@
   }
 }
 
+/* Household sheet on a computer: wider page so it can use two columns. */
+@media (min-width: 64rem) {
+  .main:has([data-desktop-wide]),
+  .shell:has([data-desktop-wide]) .footer {
+    max-width: 72rem;
+  }
+}
+
 @media print {
   .main {
     max-width: none;
