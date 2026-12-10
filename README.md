@@ -30,6 +30,7 @@ Amenazas: inundación por desbordamiento, deslizamiento e incendio de cobertura 
 - **Datos:** PostgreSQL. **Despliegue:** Docker, servidor propio (posible Oracle Cloud).
 - **Roles (borrador, `docs/sdd/27-roles-vistas-rbac.md`):** admin (valida datos, dashboard KPIs), planificador, campo, familia y consulta pública (solo agregados).
 - **Notificaciones (bonus, P1):** `NotificationProvider` simulado + Twilio SMS/WhatsApp con números de prueba y consentimiento.
+- **Avisos push del navegador:** Web Push gratuito (VAPID) como canal adicional, con la ficha «Su vivienda» instalable en el celular. Ver `api/README.md` y `docs/handoff/web-push.md`.
 
 ## Orden de trabajo (D-022)
 P0 Data Quality → Risk Engine → mapa → priorización → Intervention Engine → simulación antes/después → indicadores. P1 interfaz, notificaciones, alerta por lluvia (≥ 1 bonus funcionando). P2 optimización avanzada e IA.

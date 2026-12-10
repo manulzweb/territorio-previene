@@ -8,7 +8,6 @@ import {
 } from '@ant-design/icons';
 import { Alert, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { RiskLandscape } from '@/brand/Illustrations';
 import { formatDateTime } from '@/config/format';
@@ -17,6 +16,7 @@ import { queries } from '@/lib/api/queries';
 import { RISK_LEVELS, type FamilyProfile, type HazardType, type RiskLevel } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
 import { CitizenError, CitizenLoading } from './CitizenState';
+import { PushSection } from './push/PushSection';
 import PhoneSection from './PhoneSection';
 import styles from './FamilyPage.module.css';
 
@@ -75,26 +75,6 @@ function LevelScale({ level }: { level: RiskLevel }) {
 }
 
 export default function FamilyPage() {
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
-  const enablePush = async () => {
-    setPushBusy(true);
-    try {
-      const registration = await navigator.serviceWorker.ready;
-      if (Notification.permission === 'default') await Notification.requestPermission();
-      if (Notification.permission === 'denied') return;
-      const subscription = await registration.pushManager.getSubscription();
-      await fetch('/api/family/push/subscribe', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(subscription ? { subscription: subscription.toJSON() } : { simulated: true }),
-      });
-      setPushEnabled(true);
-    } finally {
-      setPushBusy(false);
-    }
-  };
   const qc = useQueryClient();
   const q = useQuery(queries.familyProfile());
   const consent = useMutation({
@@ -197,20 +177,7 @@ export default function FamilyPage() {
           />
         )}
       </section>
-      <section aria-labelledby="push-notices" className={`${styles.card} no-print`}>
-        <h2 id="push-notices">Avisarme en este celular</h2>
-        <p className={styles.muted}>
-          Reciba avisos preventivos en este navegador y puede apagarlos cuando quiera.
-        </p>
-        <Switch
-          aria-label="Avisarme en este celular"
-          checked={pushEnabled}
-          loading={pushBusy}
-          onChange={(value) => {
-            if (value) void enablePush();
-          }}
-        />
-      </section>
+      <PushSection />
 
       <PhoneSection />
 
