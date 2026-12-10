@@ -17,7 +17,8 @@ import { api, unwrap } from '@/lib/api/client';
 import type { PropertyFeature, RiskLevel, ZoneCollection } from '@/lib/api/types';
 import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
 import { HAZARD_HEX, RISK_HEX } from '@/lib/tokens';
-import { resolveMapStyle } from '@/map/baseStyle';
+import { useBasemap } from '@/map/basemap';
+import { BasemapNotice } from '@/map/BasemapNotice';
 import { boundsOf, type Bounds } from '@/map/geo';
 import { prefersReducedMotion } from './capability';
 import { RiskColumnsLayer, type ColumnInput } from './RiskColumnsLayer';
@@ -80,6 +81,8 @@ export interface Territory3DProps {
   showWaterways: boolean;
   /** Planners can compare today's risk with the projected risk after the intervention plan. */
   canSimulate: boolean;
+  /** Extruded basemap buildings; turned off on constrained devices. */
+  buildings?: boolean;
 }
 
 /** Everything the tour needs to know about a zone. */
@@ -133,22 +136,54 @@ function tourStops(zones: ZoneCollection | undefined, stats: Map<string, ZoneSta
   return stops.sort((a, b) => b.share - a.share).slice(0, 5);
 }
 
-/** Adds the Babylon.js layer to the MapLibre map once the style is ready. */
-function ColumnsAttachment({ layer }: { layer: RiskColumnsLayer }) {
+const BUILDINGS_LAYER_ID = 'basemap-buildings-3d';
+
+/**
+ * Adds the Babylon.js layer, and (when the vector basemap is active) extruded OpenStreetMap buildings
+ * underneath it. Re-runs after a basemap switch, because changing the style removes custom layers.
+ */
+function MapAttachments({ layer, buildings }: { layer: RiskColumnsLayer; buildings: boolean }) {
   const { current: ref } = useMap();
   useEffect(() => {
     const map = ref?.getMap();
     if (!map) return;
     const attach = () => {
+      if (buildings && !map.getLayer(BUILDINGS_LAYER_ID) && map.getSource('openmaptiles')) {
+        // Neutral, translucent volumes: context for the risk columns, never competition for them.
+        map.addLayer({
+          id: BUILDINGS_LAYER_ID,
+          type: 'fill-extrusion',
+          source: 'openmaptiles',
+          'source-layer': 'building',
+          minzoom: 14,
+          paint: {
+            'fill-extrusion-color': '#c9d1db',
+            'fill-extrusion-opacity': 0.62,
+            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+            'fill-extrusion-height': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              14,
+              0,
+              15.2,
+              ['coalesce', ['get', 'render_height'], 7],
+            ],
+          },
+        });
+      }
       if (!map.getLayer(COLUMNS_LAYER_ID)) map.addLayer(layer);
     };
     if (map.isStyleLoaded()) attach();
-    else map.once('load', attach);
+    map.on('style.load', attach);
     return () => {
-      map.off('load', attach);
-      if (map.getStyle() && map.getLayer(COLUMNS_LAYER_ID)) map.removeLayer(COLUMNS_LAYER_ID);
+      map.off('style.load', attach);
+      if (map.getStyle()) {
+        if (map.getLayer(COLUMNS_LAYER_ID)) map.removeLayer(COLUMNS_LAYER_ID);
+        if (map.getLayer(BUILDINGS_LAYER_ID)) map.removeLayer(BUILDINGS_LAYER_ID);
+      }
     };
-  }, [ref, layer]);
+  }, [ref, layer, buildings]);
   return null;
 }
 
@@ -166,9 +201,10 @@ export default function Territory3D({
   showZones,
   showWaterways,
   canSimulate,
+  buildings = true,
 }: Territory3DProps) {
   const mapRef = useRef<MapRef>(null);
-  const style = useMemo(resolveMapStyle, []);
+  const basemap = useBasemap();
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
   const layer = useMemo(
@@ -334,7 +370,9 @@ export default function Territory3D({
         ref={mapRef}
         initialViewState={INITIAL}
         maxPitch={75}
-        mapStyle={style}
+        mapStyle={basemap.style}
+        onError={basemap.onError}
+        onSourceData={basemap.onSourceData}
         style={{ width: '100%', height: '100%' }}
         interactiveLayerIds={['zone-extrusion']}
         onMouseMove={pointerMove}
@@ -395,8 +433,9 @@ export default function Territory3D({
             </Source>
           </>
         )}
-        <ColumnsAttachment layer={layer} />
+        <MapAttachments layer={layer} buildings={buildings} />
       </MapGL>
+      <BasemapNotice basemap={basemap} />
 
       {hovered && hover && (
         <div className={styles.tooltip} style={{ left: hover.x, top: hover.y }} role="presentation">

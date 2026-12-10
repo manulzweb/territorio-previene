@@ -52,6 +52,9 @@ test('3D territory map: Babylon columns, plan scenario, tour and flat-map fallba
       ),
   ).toEqual([]);
 
+  // Both base map providers are blocked in replay: the app must say so instead of showing a silent blank map.
+  await expect(page.getByText('No se pudo cargar el mapa de fondo.')).toBeVisible({ timeout: 20_000 });
+
   // Flat map stays available and keeps the same data.
   await view.getByText('Mapa plano').click();
   await expect(page.getByText(/910\s+de\s+910 inmuebles/)).toBeVisible();

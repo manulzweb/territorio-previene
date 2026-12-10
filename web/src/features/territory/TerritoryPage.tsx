@@ -299,6 +299,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
                 showZones={visibility.hazardZones}
                 showWaterways={visibility.waterways}
                 canSimulate={canSimulate}
+                buildings={!support3d.constrained}
               />
             </Suspense>
           ) : (

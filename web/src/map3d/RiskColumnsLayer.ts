@@ -111,6 +111,7 @@ export class RiskColumnsLayer implements CustomLayerInterface {
   private startedAt = 0;
   /** Metres per screen pixel at the origin; recomputed when the zoom changes. */
   private mpp = 20;
+  private pulseTimer: number | null = null;
   private readonly buffers = new Map<string, Float32Array>();
   private dirtyColors = true;
   private dirtyMatrices = true;
@@ -310,6 +311,8 @@ export class RiskColumnsLayer implements CustomLayerInterface {
   }
 
   onRemove() {
+    if (this.pulseTimer !== null) window.clearTimeout(this.pulseTimer);
+    this.pulseTimer = null;
     this.scene?.dispose();
     this.engine?.dispose();
     this.engine = null;
@@ -345,7 +348,8 @@ export class RiskColumnsLayer implements CustomLayerInterface {
       // Hand the GL state back to MapLibre.
       gl.bindVertexArray(null);
       engine.wipeCaches(true);
-      if (animating || (this.pulse && this.hasCritical())) this.map.triggerRepaint();
+      if (animating) this.map.triggerRepaint();
+      else if (this.pulse && this.hasCritical()) this.schedulePulse();
     } catch (error) {
       this.onError(error);
     }
@@ -358,6 +362,15 @@ export class RiskColumnsLayer implements CustomLayerInterface {
     if (!item) return 0;
     const after = this.after?.get(item.id);
     return columnUnits(after ? Math.min(item.score, LEVEL_SCORE[after]) : item.score);
+  }
+
+  /** The pulse only needs ~15 fps: repainting the whole map every frame would drain batteries and software GL. */
+  private schedulePulse() {
+    if (this.pulseTimer !== null) return;
+    this.pulseTimer = window.setTimeout(() => {
+      this.pulseTimer = null;
+      this.map?.triggerRepaint();
+    }, 66);
   }
 
   /** Keeps column size proportional to the screen when the zoom changes. */

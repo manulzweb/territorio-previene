@@ -2,7 +2,7 @@ import type { Layer as DeckLayer, PickingInfo } from '@deck.gl/core';
 import { MapLibreOverlay } from '@deck.gl/maplibre';
 import { setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import MapGL, {
   NavigationControl,
   ScaleControl,
@@ -11,7 +11,8 @@ import MapGL, {
   type MapRef,
 } from 'react-map-gl/maplibre';
 import styles from './Map.module.css';
-import { resolveMapStyle } from './baseStyle';
+import { useBasemap } from './basemap';
+import { BasemapNotice } from './BasemapNotice';
 import type { Bounds } from './geo';
 
 setWorkerUrl(`${import.meta.env.BASE_URL}maplibre/maplibre-gl-worker.mjs`);
@@ -60,7 +61,7 @@ export default function MapView({
   className,
 }: MapViewProps) {
   const ref = useRef<MapRef>(null);
-  const style = useMemo(resolveMapStyle, []);
+  const basemap = useBasemap();
   useEffect(() => {
     if (!fitBounds || !ref.current) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -76,7 +77,9 @@ export default function MapView({
       <MapGL
         ref={ref}
         initialViewState={INITIAL}
-        mapStyle={style}
+        mapStyle={basemap.style}
+        onError={basemap.onError}
+        onSourceData={basemap.onSourceData}
         style={{ width: '100%', height: '100%' }}
         onLoad={() =>
           fitBounds && ref.current?.fitBounds(fitBounds, { padding: 48, duration: 0, maxZoom: 16.5 })
@@ -100,6 +103,7 @@ export default function MapView({
         {children}
         <DeckOverlay layers={deckLayers} onClick={onPick} getTooltip={tooltip} />
       </MapGL>
+      <BasemapNotice basemap={basemap} />
     </div>
   );
 }
