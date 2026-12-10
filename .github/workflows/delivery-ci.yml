@@ -1,0 +1,48 @@
+name: delivery-ci
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/delivery-ci.yml
+      - .dockerignore
+      - api/**
+      - web/**
+      - data/**
+      - deliverables/*.csv
+      - docs/contracts/**
+      - docker-compose.yml
+      - compose.demo.yaml
+      - scripts/demo.sh
+      - scripts/export-deliverables.py
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the jury demo from a clean checkout
+        run: ./scripts/demo.sh
+      - name: Check the web proxy and regenerate the CSV files
+        run: |
+          curl --fail --silent --show-error http://localhost:3021/ > /dev/null
+          python3 scripts/export-deliverables.py --output "$RUNNER_TEMP/previa-deliverables"
+          cmp deliverables/risk-results.csv "$RUNNER_TEMP/previa-deliverables/risk-results.csv"
+          cmp deliverables/prevention-plan.csv "$RUNNER_TEMP/previa-deliverables/prevention-plan.csv"
+      - name: Check that restarting preserves the published edition
+        run: |
+          before=$(curl --fail --silent --show-error http://localhost:3021/api/config)
+          ./scripts/demo.sh stop
+          ./scripts/demo.sh up --wait
+          after=$(curl --fail --silent --show-error http://localhost:3021/api/config)
+          test "$before" = "$after"
+      - name: Collect logs on failure
+        if: failure()
+        run: ./scripts/demo.sh logs --no-color
+      - name: Stop the temporary stack
+        if: always()
+        run: ./scripts/demo.sh down --volumes
