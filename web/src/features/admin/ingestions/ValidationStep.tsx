@@ -72,7 +72,7 @@ function RecordsView({
   );
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const rows = filtered.slice(page * PAGE, page * PAGE + PAGE);
-  if (!records.length) return <EmptyState title="Ningún registro requirió corrección" />;
+  if (!records.length) return <EmptyState title="No hubo que corregir nada" />;
   return (
     <div className={styles.stack}>
       <div className={styles.controlRow} role="group" aria-label="Filtrar por problema">
@@ -93,8 +93,8 @@ function RecordsView({
           type="search"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="Buscar ID…"
-          aria-label="Buscar registro por ID"
+          placeholder="Buscar código…"
+          aria-label="Buscar vivienda por código"
           className={styles.search}
         />
       </div>
@@ -102,9 +102,9 @@ function RecordsView({
         <table className={table.root}>
           <thead>
             <tr>
-              <th className={table.th}>ID</th>
+              <th className={table.th}>Código</th>
               <th className={table.th}>Problema</th>
-              <th className={table.th}>Datos mínimos</th>
+              <th className={table.th}>Dónde</th>
             </tr>
           </thead>
           <tbody>
@@ -124,7 +124,7 @@ function RecordsView({
       </div>
       <div className={styles.actionBar}>
         <span>
-          {formatInt(filtered.length)} registros · página {page + 1} de {pages}
+          {formatInt(filtered.length)} viviendas · página {page + 1} de {pages}
         </span>
         <div className={styles.controlRow}>
           <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => onPage(page - 1)}>
@@ -139,7 +139,7 @@ function RecordsView({
   );
 }
 
-/** Step 2: pipeline result (915 → 910 on the sample), severe issues and the records it corrected. */
+/** Review: quality result (915 → 910 on the sample), severe issues and the records it corrected. */
 export function ValidationStep({ ingestion }: { ingestion: Ingestion }) {
   const s = ingestion.report?.summary;
   const severe = ingestion.severeIssues ?? [];
@@ -147,32 +147,28 @@ export function ValidationStep({ ingestion }: { ingestion: Ingestion }) {
     <div className={styles.stack}>
       <div className={styles.metrics}>
         <Stat
-          label="Inmuebles válidos"
+          label="Viviendas listas"
           value={formatInt(s?.propertiesValid)}
-          hint={`de ${formatInt(s?.propertiesReceived)} recibidos`}
+          hint={`de ${formatInt(s?.propertiesReceived)} que venían en el archivo`}
           tone="accent"
         />
+        <Stat label="Repetidas" value={formatInt(s?.duplicates)} hint="Se dejó una sola copia" />
         <Stat
-          label="Duplicados descartados"
-          value={formatInt(s?.duplicates)}
-          hint="Se conserva un registro"
-        />
-        <Stat
-          label="Correcciones marcadas"
+          label="Datos corregidos"
           value={formatInt((s?.coordinatesCorrected ?? 0) + (s?.neighborhoodsNormalized ?? 0))}
-          hint={`${formatInt(s?.coordinatesCorrected)} coordenadas · ${formatInt(s?.neighborhoodsNormalized)} barrios`}
+          hint={`${formatInt(s?.coordinatesCorrected)} ubicaciones · ${formatInt(s?.neighborhoodsNormalized)} nombres de barrio`}
         />
         <Stat
-          label="Vacíos imputados"
+          label="Datos que faltaban"
           value={formatInt(s?.blanksHandled)}
-          hint={`${formatInt(s?.households)} hogares · ${formatInt(s?.zones)} zonas`}
+          hint="Se completaron y quedan marcados"
         />
       </div>
       {severe.length > 0 ? (
         <Alert
           type="error"
           showIcon
-          title="Problemas graves de calidad"
+          title="Hay problemas importantes en los datos"
           description={
             <>
               <ul className={styles.notes}>
@@ -181,23 +177,25 @@ export function ValidationStep({ ingestion }: { ingestion: Ingestion }) {
                 ))}
               </ul>
               <p>
-                No bloquean la publicación, pero en modo producción exigen una justificación que queda
-                auditada.
+                Puede publicar igual, pero en uso real tendrá que explicar por qué. La explicación queda
+                anotada.
               </p>
             </>
           }
         />
       ) : (
-        <Alert type="success" showIcon title="Sin problemas graves de calidad." />
+        <Alert type="success" showIcon title="Los datos están bien. Puede publicarlos." />
       )}
-      <section aria-label="Pasos del pipeline de calidad">
-        <h3 className={styles.subheading}>Embudo del pipeline</h3>
-        {ingestion.report && <QualityFunnel report={ingestion.report} />}
-      </section>
-      <section aria-label="Registros corregidos o marcados">
-        <p className={styles.subheading}>Registros corregidos o marcados (solo campos mínimos)</p>
-        <RecordsTable ingestionId={ingestion.id} />
-      </section>
+      <details className={styles.details}>
+        <summary>Ver qué se corrigió, paso por paso</summary>
+        <div className={styles.stack}>
+          {ingestion.report && <QualityFunnel report={ingestion.report} />}
+          <section aria-label="Registros corregidos o marcados">
+            <p className={styles.subheading}>Viviendas con algún dato corregido</p>
+            <RecordsTable ingestionId={ingestion.id} />
+          </section>
+        </div>
+      </details>
     </div>
   );
 }

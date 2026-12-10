@@ -17,7 +17,7 @@ import { ErrorNotice, LevelBadge, Loading } from './ui';
 import { formatDateTime } from './styles';
 import { useQuery } from '@tanstack/react-query';
 
-const STATE_LABEL = { good: 'Bueno', fair: 'Regular', poor: 'Malo', unknown: 'No se pudo observar' } as const;
+const STATE_LABEL = { good: 'Bueno', fair: 'Regular', poor: 'Malo', unknown: 'No se pudo ver' } as const;
 
 /** Planner view: assign zones to field officers and review recorded visits with photo and location. */
 export default function FieldTeamPage() {
@@ -32,31 +32,36 @@ export default function FieldTeamPage() {
     <PageContainer>
       <PageHeader
         title="Equipo de campo"
-        description="Cada funcionario de campo trabaja una zona. Las visitas guardan la ubicación del dispositivo y hasta tres fotos sin metadatos."
+        description="Asigne una zona a cada persona del equipo de campo y revise las visitas que van registrando."
       />
       <div className={styles.split}>
-        <OperationsSection title="Asignación de zonas">
+        <OperationsSection title="¿Quién visita cada zona?">
           <div className={styles.body}>
             {users.isPending || zones.isPending ? (
               <Loading />
             ) : users.isError ? (
               <ErrorNotice error={users.error} />
             ) : users.data.length === 0 ? (
-              <p className={styles.muted}>No hay usuarios con rol de campo activos.</p>
+              <p className={styles.muted}>
+                Aún no hay personas en el equipo de campo. Pida al administrador que las agregue.
+              </p>
             ) : (
               <ul className={styles.rows}>
                 {users.data.map((u) => (
                   <li key={u.id} className={styles.field}>
-                    <label htmlFor={`zone-${u.id}`}>{u.name ?? u.email}</label>
+                    <label htmlFor={`zone-${u.id}`}>
+                      <strong>{u.name ?? u.email}</strong>
+                      {u.name && <span className={`${styles.block} ${styles.muted}`}>{u.email}</span>}
+                    </label>
                     <Select
                       id={`zone-${u.id}`}
                       value={u.zoneId ?? ''}
                       disabled={assign.isPending || zones.isError}
                       options={[
-                        { value: '', label: 'Sin zona', disabled: true },
+                        { value: '', label: 'Elija una zona…', disabled: true },
                         ...(zones.data ?? []).map((zone) => ({
                           value: zone.zoneId,
-                          label: `${zone.zoneId} · ${zone.zoneName ?? ''}`,
+                          label: zone.zoneName ?? zone.zoneId,
                         })),
                       ]}
                       onChange={(zoneId) => assign.mutate({ userId: u.id, zoneId })}
@@ -70,7 +75,7 @@ export default function FieldTeamPage() {
         </OperationsSection>
 
         <OperationsSection
-          title="Visitas registradas"
+          title="Visitas hechas"
           actions={
             <label className={styles.field} htmlFor="visit-zone">
               Zona
@@ -80,7 +85,10 @@ export default function FieldTeamPage() {
                 onChange={setZoneFilter}
                 options={[
                   { value: '', label: 'Todas' },
-                  ...(zones.data ?? []).map((zone) => ({ value: zone.zoneId, label: zone.zoneId })),
+                  ...(zones.data ?? []).map((zone) => ({
+                    value: zone.zoneId,
+                    label: zone.zoneName ?? zone.zoneId,
+                  })),
                 ]}
               />
             </label>
@@ -92,7 +100,10 @@ export default function FieldTeamPage() {
             ) : visits.isError ? (
               <ErrorNotice error={visits.error} />
             ) : visits.data.length === 0 ? (
-              <p className={styles.muted}>Aún no hay visitas registradas.</p>
+              <p className={styles.muted}>
+                Aún no hay visitas. Cuando el equipo de campo registre una, la verá aquí con su ubicación y
+                fotos.
+              </p>
             ) : (
               <ul className={styles.rows}>
                 {visits.data.map((v) => (
@@ -124,25 +135,22 @@ function VisitCard({
   return (
     <li>
       <Space wrap>
-        <strong>{v.propertyId}</strong>
+        <strong>{v.approxAddress ?? v.propertyId}</strong>
         <LevelBadge level={v.level} />
         <span className={styles.code}>{v.visitedAt ? formatDateTime(v.visitedAt) : ''}</span>
       </Space>
       <p>
-        {v.neighborhood} · {v.approxAddress}
-        {v.observedStructuralState && <> · Estado observado: {STATE_LABEL[v.observedStructuralState]}</>}
+        {[v.neighborhood, `Código ${v.propertyId}`].filter(Boolean).join(' · ')}
+        {v.observedStructuralState && <> · Estado de la vivienda: {STATE_LABEL[v.observedStructuralState]}</>}
       </p>
       {v.notes && <p>“{v.notes}”</p>}
-      <p className={styles.muted}>
-        Ubicación: a {v.distanceToPropertyM ?? '—'} m del inmueble
-        {v.accuracyM !== undefined && <> (precisión ±{Math.round(v.accuracyM)} m)</>}
-      </p>
+      <p className={styles.muted}>Registrada a {v.distanceToPropertyM ?? '—'} m de la vivienda</p>
       <Space orientation="vertical">
         {v.locationMismatch && (
           <Alert
             type="warning"
             showIcon
-            title="La ubicación capturada está lejos del inmueble: confirme la visita con el funcionario."
+            title="La visita se registró lejos de la vivienda: confírmela con la persona que la hizo."
           />
         )}
         {!!v.photoIds?.length && (
