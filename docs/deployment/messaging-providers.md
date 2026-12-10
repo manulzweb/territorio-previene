@@ -24,6 +24,8 @@ WHATSAPP_BUSINESS_ACCOUNT_ID=
 WHATSAPP_API_VERSION=v21.0
 WHATSAPP_TEMPLATE_NAME=previa_risk_alert
 WHATSAPP_TEMPLATE_LANGUAGE=es
+WHATSAPP_OTP_TEMPLATE_NAME=previa_codigo
+WHATSAPP_OTP_TEMPLATE_LANGUAGE=es
 WHATSAPP_VERIFY_TOKEN=
 WHATSAPP_APP_SECRET=
 WHATSAPP_ALLOWED_RECIPIENTS=+573001234567
@@ -58,6 +60,7 @@ https://previa.manulz.dev/api/webhooks/whatsapp
 10. Copia el **App Secret** desde **App settings > Basic** y guárdalo como `WHATSAPP_APP_SECRET`.
 11. En [WhatsApp Manager > Message templates](https://business.facebook.com/wa/manage/message-templates/) crea y envía a aprobación una plantilla Utility en español. Usa tres variables en este orden: zona, nivel de riesgo y enlace.
 12. Cuando la plantilla aparezca como aprobada, copia su nombre exacto en `WHATSAPP_TEMPLATE_NAME` y usa su código de idioma en `WHATSAPP_TEMPLATE_LANGUAGE`, normalmente `es` o `es_CO`.
+13. Para el código que confirma el celular de la familia crea otra plantilla de categoría **Authentication** (no Utility) con el botón **Copiar código**. Meta no permite enviar códigos con texto libre ni con plantillas Utility. Cuando esté aprobada, pon su nombre en `WHATSAPP_OTP_TEMPLATE_NAME` y su idioma en `WHATSAPP_OTP_TEMPLATE_LANGUAGE` (si se deja vacío usa `WHATSAPP_TEMPLATE_LANGUAGE`). Mientras no exista, la ficha de la familia ofrece el código solo por mensaje de texto.
 
 Documentación oficial de referencia
 

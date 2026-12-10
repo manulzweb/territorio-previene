@@ -29,8 +29,8 @@ export default function PhoneSection() {
     qc.setQueryData(queries.familyPhone().queryKey, data);
 
   const request = useMutation({
-    mutationFn: async () =>
-      unwrap(await api.POST('/family/phone/request-code', { body: { phone, channel } })),
+    mutationFn: async (via: 'sms' | 'whatsapp') =>
+      unwrap(await api.POST('/family/phone/request-code', { body: { phone, channel: via } })),
     onSuccess: (data) => {
       setSent(data);
       setCode('');
@@ -59,6 +59,11 @@ export default function PhoneSection() {
   if (status.error || !status.data) return null; // The page still works without this section.
   const registered = status.data.phone;
   const editing = !registered || changing;
+  // Only offer the channels the server can deliver right now (older servers don't say: offer both).
+  const channels: readonly ('sms' | 'whatsapp')[] = status.data.channels?.length
+    ? status.data.channels
+    : ['sms', 'whatsapp'];
+  const via = channels.includes(channel) ? channel : (channels[0] ?? 'sms');
 
   return (
     <section aria-labelledby="phone-title" className={`${styles.card} no-print`}>
@@ -94,7 +99,7 @@ export default function PhoneSection() {
           className={styles.form}
           onSubmit={(e) => {
             e.preventDefault();
-            request.mutate();
+            request.mutate(via);
           }}
         >
           <label htmlFor="family-phone">Número de celular</label>
@@ -108,27 +113,33 @@ export default function PhoneSection() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
-          <fieldset className={styles.choice}>
-            <legend>¿Cómo quiere recibir el código?</legend>
-            <label>
-              <input
-                type="radio"
-                name="code-channel"
-                checked={channel === 'sms'}
-                onChange={() => setChannel('sms')}
-              />{' '}
-              Mensaje de texto
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="code-channel"
-                checked={channel === 'whatsapp'}
-                onChange={() => setChannel('whatsapp')}
-              />{' '}
-              WhatsApp
-            </label>
-          </fieldset>
+          {channels.length > 1 ? (
+            <fieldset className={styles.choice}>
+              <legend>¿Cómo quiere recibir el código?</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="code-channel"
+                  checked={via === 'sms'}
+                  onChange={() => setChannel('sms')}
+                />{' '}
+                Mensaje de texto
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="code-channel"
+                  checked={via === 'whatsapp'}
+                  onChange={() => setChannel('whatsapp')}
+                />{' '}
+                WhatsApp
+              </label>
+            </fieldset>
+          ) : (
+            <p className={styles.muted}>
+              Le enviaremos el código por {via === 'sms' ? 'mensaje de texto' : 'WhatsApp'}.
+            </p>
+          )}
           <div className={styles.row}>
             <button
               type="submit"

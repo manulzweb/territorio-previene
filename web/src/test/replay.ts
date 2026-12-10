@@ -151,6 +151,7 @@ const pushStatus = (state: ReplayState) => ({
 
 const phoneStatus = (state: ReplayState) => ({
   mode: 'simulation' as const,
+  channels: ['sms', 'whatsapp'] as const,
   phone: state.phone,
   pending: state.pendingPhone,
 });

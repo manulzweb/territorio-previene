@@ -876,6 +876,10 @@ components:
       required: [mode, phone, pending]
       properties:
         mode: { type: string, enum: [simulation, live], description: "simulation: no Twilio credentials, codes are shown on screen (demo)" }
+        channels:
+          type: array
+          description: Channels that can deliver the verification code right now (both in simulation). Missing on older servers.
+          items: { type: string, enum: [sms, whatsapp] }
         phone:
           nullable: true
           type: object

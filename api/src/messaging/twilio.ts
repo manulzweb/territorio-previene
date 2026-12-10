@@ -162,6 +162,18 @@ const PROVIDER_ERRORS: Record<string, { text: string; retryable: boolean }> = {
   twilio_60203: { text: "Se alcanzó el máximo de códigos para este número. Intente más tarde.", retryable: false },
   twilio_60410: { text: "Twilio bloqueó el número por sospecha de fraude.", retryable: false },
   twilio_http_429: { text: "Límite diario o por minuto de la cuenta alcanzado. Se reintenta.", retryable: true },
+  sms_sender_not_configured: { text: "El envío por mensaje de texto todavía no está disponible.", retryable: false },
+  whatsapp_sender_not_configured: { text: "El envío por WhatsApp todavía no está disponible. Elija mensaje de texto.", retryable: false },
+  // Brevo transactional SMS (https://developers.brevo.com/reference/sendtransacsms)
+  sms_http_400: { text: "Brevo rechazó el SMS: revise el remitente (BREVO_SMS_SENDER) y que el número sea un celular válido.", retryable: false },
+  sms_http_401: { text: "La llave de Brevo no es válida (BREVO_API_KEY).", retryable: false },
+  sms_http_402: { text: "La cuenta de Brevo no tiene créditos de SMS.", retryable: false },
+  sms_http_403: { text: "La cuenta de Brevo no tiene permiso para enviar SMS.", retryable: false },
+  // Meta WhatsApp Cloud API (https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes)
+  whatsapp_template_not_configured: { text: "WhatsApp: falta la plantilla aprobada en la configuración.", retryable: false },
+  whatsapp_http_400: { text: "WhatsApp rechazó el mensaje: revise que la plantilla exista, esté aprobada y el número tenga WhatsApp.", retryable: false },
+  whatsapp_http_401: { text: "El token de WhatsApp no es válido o venció (WHATSAPP_ACCESS_TOKEN).", retryable: false },
+  whatsapp_http_403: { text: "El token de WhatsApp no tiene permiso para enviar mensajes.", retryable: false },
   email_http_429: { text: "El proveedor de correo alcanzó el límite diario de envíos. Se reintenta.", retryable: true },
   email_http_401: { text: "La llave del proveedor de correo no es válida.", retryable: false },
   email_http_403: { text: "El remitente del correo no está verificado en el proveedor.", retryable: false },

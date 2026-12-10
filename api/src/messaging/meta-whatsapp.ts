@@ -6,6 +6,9 @@ export interface MetaWhatsAppConfig {
   apiVersion: string;
   templateName?: string;
   templateLanguage: string;
+  /** Approved Authentication template (one code variable + copy-code button) used for phone verification codes. */
+  otpTemplateName?: string;
+  otpTemplateLanguage?: string;
   allowedRecipients?: string[];
 }
 
@@ -19,6 +22,8 @@ export function metaWhatsAppConfigFromEnv(env: NodeJS.ProcessEnv): MetaWhatsAppC
     apiVersion: env.WHATSAPP_API_VERSION?.trim() || "v21.0",
     templateName: env.WHATSAPP_TEMPLATE_NAME?.trim() || undefined,
     templateLanguage: env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "es",
+    otpTemplateName: env.WHATSAPP_OTP_TEMPLATE_NAME?.trim() || undefined,
+    otpTemplateLanguage: env.WHATSAPP_OTP_TEMPLATE_LANGUAGE?.trim() || undefined,
     allowedRecipients: list.length ? list : undefined,
   };
 }
@@ -29,15 +34,38 @@ export class MetaWhatsAppClient {
 
   get canSend() { return Boolean(this.config.templateName); }
 
-  async sendMessage(to: string, body: string, variables?: Record<string, string>): Promise<string> {
+  get canSendOtp() { return Boolean(this.config.otpTemplateName); }
+
+  private assertAllowed(to: string) {
     if (this.config.allowedRecipients && !this.config.allowedRecipients.includes(to)) {
       throw new ProviderError("recipient_not_allowed", false);
     }
+  }
+
+  async sendMessage(to: string, body: string, variables?: Record<string, string>): Promise<string> {
+    this.assertAllowed(to);
     if (!this.config.templateName) throw new ProviderError("whatsapp_template_not_configured", false);
     const components = variables ? [{ type: "body", parameters: Object.keys(variables).sort().map((key) => ({ type: "text", text: variables[key] })) }] : [];
+    return this.sendTemplate(to, this.config.templateName, this.config.templateLanguage, components);
+  }
+
+  /**
+   * One-time code through an approved Authentication template. Meta only lets a business start a conversation with
+   * a template, and codes must use the Authentication category: the code fills the body and the copy-code button.
+   */
+  async sendOtp(to: string, code: string): Promise<string> {
+    this.assertAllowed(to);
+    if (!this.config.otpTemplateName) throw new ProviderError("whatsapp_template_not_configured", false);
+    return this.sendTemplate(to, this.config.otpTemplateName, this.config.otpTemplateLanguage ?? this.config.templateLanguage, [
+      { type: "body", parameters: [{ type: "text", text: code }] },
+      { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] },
+    ]);
+  }
+
+  private async sendTemplate(to: string, name: string, language: string, components: unknown[]): Promise<string> {
     const payload = {
       messaging_product: "whatsapp", to, type: "template",
-      template: { name: this.config.templateName, language: { code: this.config.templateLanguage }, components },
+      template: { name, language: { code: language }, components },
     };
     let response: Response;
     try {

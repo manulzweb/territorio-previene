@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { MAX_ATTEMPTS, PhonesService, RESEND_WAIT_MS } from "../../src/phones/phones.service.js";
 import { TwilioClient } from "../../src/messaging/twilio.js";
+import { BrevoSmsClient } from "../../src/messaging/brevo-sms.js";
+import { MetaWhatsAppClient } from "../../src/messaging/meta-whatsapp.js";
 import { decryptPhone } from "../../src/phones/phone.js";
 import { MemoryPhoneStore } from "./memory-phone-store.js";
 
@@ -94,10 +96,12 @@ describe("PhonesService with Twilio", () => {
     expect((await service.confirm("u1", code)).phone).not.toBeNull();
   });
 
-  it("sends the code by WhatsApp when the family chooses it", async () => {
+  it("says plainly that WhatsApp is not available when no WhatsApp sender is configured", async () => {
     const { service, calls } = setup({ twilio: "sms" });
-    await expect(service.requestCode("u1", "3001234567", "whatsapp")).rejects.toThrow(/No pudimos enviar/); // no WhatsApp sender configured
+    await expect(service.requestCode("u1", "3001234567", "whatsapp")).rejects.toMatchObject({
+      response: { code: "CODE_NOT_SENT", message: expect.stringMatching(/WhatsApp todavía no está disponible/) } });
     expect(calls).toHaveLength(0);
+    expect((await service.status("u1")).channels).toEqual(["sms"]);
   });
 
   it("uses Twilio Verify when a verify service is configured", async () => {
@@ -115,5 +119,58 @@ describe("PhonesService with Twilio", () => {
     expect(calls).toHaveLength(0);
     await service.requestCode("u1", "3009999999");
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("PhonesService with Brevo SMS and Meta WhatsApp", () => {
+  const clock = () => new Date("2026-12-10T16:00:00Z");
+  const metaConfig = { accessToken: "tok", phoneNumberId: "123", apiVersion: "v21.0", templateLanguage: "es" };
+
+  function providers(opts: { brevoStatus?: number; otpTemplate?: string } = {}) {
+    const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      requests.push({ url, body: JSON.parse(String(init.body)) });
+      if (url.includes("brevo")) {
+        return opts.brevoStatus ? new Response("{}", { status: opts.brevoStatus }) : new Response(JSON.stringify({ messageId: 1 }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ messages: [{ id: "wamid.1" }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const brevo = new BrevoSmsClient({ apiKey: "k", sender: "PrevIA" }, fetchMock);
+    const meta = new MetaWhatsAppClient({ ...metaConfig, otpTemplateName: opts.otpTemplate }, fetchMock);
+    const service = new PhonesService(new MemoryPhoneStore(clock), null, clock, brevo, meta);
+    return { service, requests };
+  }
+
+  it("sends the WhatsApp code with the approved authentication template and lets the family confirm it", async () => {
+    const { service, requests } = providers({ otpTemplate: "previa_codigo" });
+    expect((await service.status("u1")).channels).toEqual(["sms", "whatsapp"]);
+    const sent = await service.requestCode("u1", "3001234567", "whatsapp");
+    expect(sent).not.toHaveProperty("demoCode");
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toBe("https://graph.facebook.com/v21.0/123/messages");
+    const template = requests[0].body.template as { name: string; components: Array<{ type: string; parameters: Array<{ text: string }> }> };
+    expect(template.name).toBe("previa_codigo");
+    const code = template.components[0].parameters[0].text;
+    expect(code).toMatch(/^\d{6}$/);
+    expect(template.components[1]).toMatchObject({ type: "button", sub_type: "url", index: "0" });
+    expect((await service.confirm("u1", code)).phone).not.toBeNull();
+  });
+
+  it("only offers SMS while the WhatsApp authentication template is missing", async () => {
+    const { service, requests } = providers();
+    expect((await service.status("u1")).channels).toEqual(["sms"]);
+    await expect(service.requestCode("u1", "3001234567", "whatsapp")).rejects.toThrow(/WhatsApp todavía no está disponible/);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("explains Brevo account problems instead of a generic message", async () => {
+    const { service } = providers({ brevoStatus: 402 });
+    await expect(service.requestCode("u1", "3001234567")).rejects.toMatchObject({
+      response: { code: "CODE_NOT_SENT", message: expect.stringMatching(/créditos de SMS/) } });
+  });
+
+  it("keeps the generic retry message for temporary Brevo failures", async () => {
+    const { service } = providers({ brevoStatus: 503 });
+    await expect(service.requestCode("u1", "3001234567")).rejects.toMatchObject({ status: 503 });
   });
 });
