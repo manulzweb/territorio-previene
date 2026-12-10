@@ -4,7 +4,7 @@ import { Alert, Button, Checkbox, Empty, InputNumber, Segmented, Slider } from '
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useMap, type MapRef } from 'react-map-gl/maplibre';
 import { PageContainer } from '@/app/Shell';
-import { formatInt } from '@/config/format';
+import { formatFactor, formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { PlanSimulationRequest, PlanSimulationResult, RiskLevel } from '@/lib/api/types';
@@ -216,8 +216,8 @@ function Result({ result }: { result: PlanSimulationResult }) {
                   <tr key={scenario.label}>
                     <td>{SCENARIO_LABEL[scenario.label] ?? scenario.label}</td>
                     <td className={styles.right}>
-                      {scenario.factors.hazard?.toFixed(2)} /{' '}
-                      {scenario.factors.physicalVulnerability?.toFixed(2)}
+                      {formatFactor(scenario.factors.hazard)} /{' '}
+                      {formatFactor(scenario.factors.physicalVulnerability)}
                     </td>
                     <td className={styles.right}>{formatInt(scenario.criticalAfter)}</td>
                     <td className={styles.right}>{formatInt(scenario.peopleLowered)}</td>
@@ -293,6 +293,9 @@ function Result({ result }: { result: PlanSimulationResult }) {
   );
 }
 
+/** A factor of 0.6 means the component keeps 60 %: shown to people as "−40 %". */
+const reductionLabel = (factor: number) => `−${Math.round((1 - factor) * 100)}\u00a0%`;
+
 type WorkQuantity = { linearMeters?: number | undefined; hectares?: number | undefined };
 
 function Coefficient({
@@ -308,10 +311,11 @@ function Coefficient({
     <div>
       <div className={styles.factorLabel}>
         <span>{label}</span>
-        <output className={styles.numeric}>{value.toFixed(2)}</output>
+        <output className={styles.numeric}>{reductionLabel(value)}</output>
       </div>
       <Slider
         ariaLabelForHandle={label}
+        ariaValueTextFormatterForHandle={(v) => `Reduce ${Math.round((1 - (v ?? 0)) * 100)} %`}
         min={0}
         max={1}
         step={0.05}
@@ -334,6 +338,7 @@ export default function SimulationPage() {
   const hazardValue = hazard ?? defaults?.hazard ?? 0.6;
   const vfValue = vf ?? defaults?.physicalVulnerability ?? 0.5;
 
+  const autoRun = useRef(false);
   const sim = useMutation({
     mutationFn: async (body: PlanSimulationRequest) => unwrap(await api.POST('/simulations', { body })),
   });
@@ -347,6 +352,7 @@ export default function SimulationPage() {
     }));
   };
   const run = () => {
+    autoRun.current = true;
     const workQuantities = Object.fromEntries(
       Object.entries(works).filter(([id]) => zoneIds.length === 0 || zoneIds.includes(id)),
     );
@@ -357,11 +363,18 @@ export default function SimulationPage() {
     });
   };
 
+  // Show the full-plan scenario as soon as the page opens; the button recalculates with new parameters.
+  useEffect(() => {
+    if (autoRun.current || summary.isPending) return;
+    run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once, after the plan defaults load
+  }, [summary.isPending]);
+
   return (
     <PageContainer>
       <PageHeader
         title="Simular intervención"
-        description="Compare el riesgo calculado con OFICIAL-1 y la reducción proyectada al aplicar las medidas del plan."
+        description="Qué pasa con el riesgo si se ejecutan las medidas del plan. Al abrir se muestra el plan completo; cambie zonas o parámetros y vuelva a calcular."
       />
       <div className={styles.controlsLayout}>
         <PlanningSection title="Parámetros del escenario">
@@ -399,15 +412,19 @@ export default function SimulationPage() {
                   </ul>
                 </fieldset>
                 <div className={styles.stack}>
-                  <Coefficient label="Obra de control: amenaza ×" value={hazardValue} onChange={setHazard} />
                   <Coefficient
-                    label="Mejoramiento: vulnerabilidad física ×"
+                    label="Obra de mitigación: reduce la amenaza"
+                    value={hazardValue}
+                    onChange={setHazard}
+                  />
+                  <Coefficient
+                    label="Mejoramiento de vivienda: reduce la vulnerabilidad física"
                     value={vfValue}
                     onChange={setVf}
                   />
                   <p className={styles.metadata}>
-                    Valores por defecto del plan (A × {defaults?.hazard ?? '—'}, VF ×{' '}
-                    {defaults?.physicalVulnerability ?? '—'}).
+                    Valores del plan: amenaza {reductionLabel(defaults?.hazard ?? 0.6)}, vulnerabilidad física{' '}
+                    {reductionLabel(defaults?.physicalVulnerability ?? 0.5)}.
                   </p>
                 </div>
                 {zoneIds.length > 0 && (
@@ -450,7 +467,7 @@ export default function SimulationPage() {
                 )}
                 {sim.isSuccess && (
                   <p role="status" className={styles.metadata}>
-                    Escenario calculado. Consulte los resultados.
+                    Escenario calculado.
                   </p>
                 )}
                 {sim.error && <Alert type="error" showIcon title={sim.error.message} />}
@@ -462,10 +479,14 @@ export default function SimulationPage() {
           <Result result={sim.data} />
         ) : (
           <PlanningSection title="Resultado">
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="Configure el escenario y pulse «Simular intervención». Si deja las zonas sin marcar, se simula el plan completo."
-            />
+            {sim.error ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No se pudo calcular el escenario. Revise los parámetros y vuelva a intentarlo."
+              />
+            ) : (
+              <LoadingState label="Calculando el plan completo…" />
+            )}
           </PlanningSection>
         )}
       </div>

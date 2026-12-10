@@ -26,6 +26,13 @@ const baseTheme: ThemeConfig = {
     colorBgContainer: civic.surface,
     colorText: civic.text,
     colorTextSecondary: civic.muted,
+    // AA contrast: Ant Design derives these from the base text and status colors, too light on white.
+    colorTextDescription: civic.muted,
+    colorTextTertiary: civic.muted,
+    colorSuccessBg: '#e6f4ec',
+    colorWarningBg: '#fbf1e2',
+    colorErrorBg: '#fbe9eb',
+    colorInfoBg: '#e8f0fa',
     colorBorder: civic.controlBorder,
     colorBorderSecondary: civic.border,
     fontFamily: civic.font,

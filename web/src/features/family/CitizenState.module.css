@@ -1,0 +1,64 @@
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1.25rem;
+  color: var(--civic-muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.title {
+  color: var(--civic-text);
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.spinner {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 3px solid var(--civic-border);
+  border-top-color: var(--civic-action);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+.retry {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--civic-control-border);
+  border-radius: 999px;
+  background: var(--civic-surface);
+  color: var(--civic-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.retry:focus-visible {
+  outline: 2px solid var(--civic-action);
+  outline-offset: 2px;
+}
+
+.emergency {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.emergency a {
+  color: var(--civic-action);
+  font-weight: 650;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.5s;
+  }
+}

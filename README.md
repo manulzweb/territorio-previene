@@ -4,6 +4,19 @@ Herramienta web de planeación de la prevención del riesgo para el reto **Terri
 
 **Fuente de verdad:** el documento oficial del reto. Su resumen y la verificación del sample están en [`docs/sdd/24-reto-oficial-y-sample.md`](docs/sdd/24-reto-oficial-y-sample.md), que prevalece sobre cualquier otro documento.
 
+## Guía para el jurado
+
+Requisitos: Docker con Compose v2, una terminal POSIX y al menos 5 GB libres para las imágenes y caché de compilación. En Windows, usa WSL con la integración de Docker Desktop. La primera ejecución requiere Internet para descargar imágenes y dependencias. Las teselas del mapa base también se descargan por Internet.
+
+1. Clona el repositorio y entra en su carpeta.
+2. Ejecuta `./scripts/demo.sh`. El comando construye y levanta PostgreSQL, Redis, la API y la web, aplica las migraciones, crea el administrador y publica el [sample oficial sintético](data/README.md). La web espera a que la API esté lista.
+3. Abre **http://localhost:3021** e inicia sesión con `admin@demo.test` y `previa-demo-2026`. La cuenta es exclusiva de la demo local. El script genera secretos de infraestructura en `.env.demo.local`, ignorado por Git.
+4. En **Datos y calidad**, revisa la edición publicada y el embudo de calidad. El sample trae 915 filas de inmuebles y quedan 910 válidas tras la limpieza.
+5. En **Territorio**, abre un inmueble del mapa o del listado. Revisa las variables, sus aportes y el nivel de riesgo. En **Plan de prevención**, abre una zona para ver su prioridad y la medida recomendada, y en **Indicadores** revisa la reducción proyectada.
+6. Abre **[Entregables](deliverables/README.md)** para descargar los dos CSV y el documento de integración en PDF. La [estimación de costos](docs/sdd/26-viabilidad.md) documenta el presupuesto de un piloto.
+
+`./scripts/demo.sh down` detiene la demo y conserva la base. El mismo comando de arranque reutiliza el volumen y conserva la edición publicada. Para un despliegue con configuración propia, consulta la [guía de la API](api/README.md).
+
 ## Qué responde
 - ¿Qué zonas se atienden primero, con qué medida y por qué?
 - ¿Cuántos inmuebles críticos (y cuántas personas) bajarían de nivel si se ejecuta el plan?
