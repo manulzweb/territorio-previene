@@ -202,6 +202,12 @@ function Result({ result }: { result: PlanSimulationResult }) {
                     Reducción por obras / por mejorar viviendas
                   </th>
                   <th scope="col" className={styles.right}>
+                    Críticos que se mitigan
+                  </th>
+                  <th scope="col" className={styles.right}>
+                    Críticos que se reubican
+                  </th>
+                  <th scope="col" className={styles.right}>
                     Críticos después
                   </th>
                   <th scope="col" className={styles.right}>
@@ -217,6 +223,8 @@ function Result({ result }: { result: PlanSimulationResult }) {
                       {reductionLabel(scenario.factors.hazard)} /{' '}
                       {reductionLabel(scenario.factors.physicalVulnerability)}
                     </td>
+                    <td className={styles.right}>{formatInt(scenario.criticalMitigated)}</td>
+                    <td className={styles.right}>{formatInt(scenario.criticalRelocated)}</td>
                     <td className={styles.right}>{formatInt(scenario.criticalAfter)}</td>
                     <td className={styles.right}>{formatInt(scenario.peopleLowered)}</td>
                   </tr>

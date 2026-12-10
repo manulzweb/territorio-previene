@@ -56,8 +56,8 @@ describe('RiskService.computeIngestion', () => {
   it('persists the whole edition and is idempotent', async () => {
     const { store, service } = setup();
     const first = await service.computeIngestion(ID);
-    expect(first).toMatchObject({ ingestionId: ID, methodId: 'OFICIAL-1', revision: '1.3.0-calibrated-cuts', propertyCount: 910, eRef: 11,
-      propertiesByLevel: { low: 126, medium: 520, high: 175, critical: 89 } });
+    expect(first).toMatchObject({ ingestionId: ID, methodId: 'OFICIAL-1', revision: '1.4.0-matrix-cuts', propertyCount: 910, eRef: 11,
+      propertiesByLevel: { low: 189, medium: 388, high: 244, critical: 89 } });
     const before = await store.allResults(ID);
     expect(await service.computeIngestion(ID)).toEqual(first);
     expect(await store.allResults(ID)).toEqual(before);

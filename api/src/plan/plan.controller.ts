@@ -14,6 +14,7 @@ import type { PlanSimulationResult, PlanSummary, PlanZone, PlanZoneDetail } from
 export const PLAN_CSV_HEADER = [
   "prioridad", "id_zona", "medida_principal", "inmuebles", "personas", "indice_prioridad",
   "criticos_antes", "criticos_despues", "criticos_que_bajan", "personas_que_bajan", "regla", "personas_que_salen_de_critico",
+  "criticos_mitigados", "criticos_reubicados",
 ];
 
 /** Plan by zone (T06). Read: admin, planner, field. */
@@ -42,6 +43,7 @@ export class PlanController {
     const rows = zones.map((z) => [
       z.priority, z.zoneId, MEASURE_LABEL[z.measure], z.propertyCount, z.peopleCount, z.priorityIndex.toFixed(2),
       z.target.criticalBefore, z.target.criticalAfter, z.target.criticalLowered, z.target.peopleLowered, z.rule, z.target.criticalPeopleLowered,
+      z.target.criticalMitigated, z.target.criticalRelocated,
     ].map(csvCell).join(","));
     return [PLAN_CSV_HEADER.join(","), ...rows].join("\n") + "\n";
   }

@@ -76,3 +76,7 @@ node api/test/risk/risk-regression.cjs /tmp/risk/risk-engine.js /tmp/fx.json res
 La revisión `1.3.0-calibrated-cuts` conserva los puntajes y su orden. Con el corte medio en 20 y los cortes alto/crítico en 55/75, el sample queda en 126 bajos, 520 medios, 175 altos y 89 críticos. Hay 33 críticos en inmuebles ocupados por 1–4 residentes. Los cortes son fijos y provisionales para el reto. No se recalculan por cuantil para forzar cuotas en ediciones futuras.
 
 La recomendación de reubicar exige una restricción física según el tipo de amenaza o que la mitigación base deje el inmueble en crítico. El historial de eventos contribuye al puntaje de riesgo. En la prueba del sample, el plan recomienda mitigar 54 críticos y reubicar 35.
+
+### Cortes 25/50/75 (revisión `1.4.0-matrix-cuts`)
+
+La revisión `1.4.0-matrix-cuts` conserva los puntajes y el orden de la 1.3.0 y cambia los cortes a 25/50/75: el sample queda en 189 bajos, 388 medios, 244 altos y 89 críticos. El plan sigue recomendando mitigar 54 críticos y reubicar 35. La justificación comparada de los cortes está en `docs/sdd/09-risk-engine.md`.

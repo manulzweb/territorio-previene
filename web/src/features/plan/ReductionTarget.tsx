@@ -20,7 +20,12 @@ export function ReductionTargetView({
 }) {
   return (
     <PlanningSection title={title} actions={<ProvenanceTag provenance="projected_scenario" />} flush>
-      <dl className={`${styles.kpis} ${styles.three}`}>
+      <dl className={`${styles.kpis} ${styles.four}`}>
+        <Metric
+          label="Críticos atendidos"
+          value={formatInt(target.criticalBefore)}
+          detail={`${formatInt(target.criticalMitigated)} se mitigan con obras · ${formatInt(target.criticalRelocated)} se reubican`}
+        />
         <Metric
           label="Críticos que bajan de nivel"
           value={formatInt(target.criticalLowered)}

@@ -50,13 +50,24 @@ export const vulnerabilityBalancedRiskProfile: RiskProfile = {
   splitVulnerableContributions: true,
 };
 
-// Fixed cuts calibrated on the cleaned challenge sample, with the same score and ranking.
-export const riskProfile: RiskProfile = {
+// 1.3.0 kept for reproducible historical editions (cuts 20/55/75).
+export const calibratedCutsRiskProfile: RiskProfile = {
   ...vulnerabilityBalancedRiskProfile,
   revision: '1.3.0-calibrated-cuts',
   thresholds: { medio: 20, alto: 55, critico: 75 },
 };
 
+/**
+ * Same score and ranking as 1.3.0; only the cuts change. 25/50/75 follow the classic hazard × structural-condition
+ * matrix (docs/sdd/09-risk-engine.md, "Justificación de los cortes"): the median score of "high hazard + poor
+ * condition" is 75.4, "high + fair" 58.5, "medium + poor" 50.1. Fixed cuts, never recomputed by quantile.
+ */
+export const riskProfile: RiskProfile = {
+  ...vulnerabilityBalancedRiskProfile,
+  revision: '1.4.0-matrix-cuts',
+  thresholds: { medio: 25, alto: 50, critico: 75 },
+};
+
 export function profileForRevision(revision: string): RiskProfile | undefined {
-  return [riskProfile, vulnerabilityBalancedRiskProfile, legacyRiskProfile].find(profile => profile.revision === revision);
+  return [riskProfile, calibratedCutsRiskProfile, vulnerabilityBalancedRiskProfile, legacyRiskProfile].find(profile => profile.revision === revision);
 }

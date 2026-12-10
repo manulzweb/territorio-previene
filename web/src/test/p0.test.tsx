@@ -20,6 +20,9 @@ describe('P-01 reduction target in Indicators', () => {
     expect(within(section).getByText('Críticos que bajan de nivel').parentElement).toHaveTextContent(
       String(t.criticalLowered),
     );
+    expect(within(section).getByText('Críticos atendidos').parentElement).toHaveTextContent(
+      `${t.criticalMitigated} se mitigan con obras · ${t.criticalRelocated} se reubican`,
+    );
     expect(within(section).getByText('Personas que salen de riesgo crítico').parentElement).toHaveTextContent(
       '625',
     );
