@@ -8,7 +8,7 @@ import type { Role, Session } from '@/lib/api/types';
 import { signOut, sessionQuery } from '@/lib/auth/session';
 import { ROLE_LABEL } from '@/lib/labels';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
-import { navFor } from './nav';
+import { NAV_GROUP_LABEL, navFor, type NavGroup } from './nav';
 import styles from './Shell.module.css';
 
 export function Brand() {
@@ -25,14 +25,18 @@ export function Brand() {
   );
 }
 
+/** Only says something when it matters to the user: in simulation nothing reaches real people. */
 function ModeBadge() {
   const { data } = useQuery(queries.config());
-  if (!data) return null;
+  if (!data || data.appMode !== 'simulation') return null;
 
   return (
-    <span className={styles.mode} data-mode={data.appMode}>
-      <span>{data.appMode === 'simulation' ? 'Modo simulación' : 'Producción'}</span>
-      {data.methodId && <span className={styles.method}>{data.methodId}</span>}
+    <span
+      className={styles.mode}
+      data-mode={data.appMode}
+      title="Los datos son de prueba y ningún mensaje llega a personas reales."
+    >
+      <span>Datos de prueba</span>
     </span>
   );
 }
@@ -40,25 +44,18 @@ function ModeBadge() {
 const WORKSPACE: Record<Role, string> = {
   admin: 'Administración',
   planner: 'Planeación territorial',
-  field: 'Operaciones de campo',
+  field: 'Visitas de campo',
   family: 'Prevención familiar',
   public: 'Consulta pública',
 };
-
-const NAV_GROUPS = [
-  { label: 'Operación', match: (to: string) => to.startsWith('/admin') },
-  { label: 'Planeación', match: (to: string) => to.startsWith('/planner') },
-  { label: 'Trabajo en campo', match: (to: string) => to.startsWith('/field') },
-  { label: 'Hogar', match: (to: string) => to === '/family' },
-  { label: 'Servicios', match: (to: string) => to.startsWith('/account') || to === '/public' },
-];
 
 function Navigation({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const items = navFor(role);
   return (
     <nav aria-label="Secciones" className={styles.navigation}>
-      {NAV_GROUPS.map(({ label, match }) => {
-        const group = items.filter(({ to }) => match(to));
+      {(Object.keys(NAV_GROUP_LABEL) as NavGroup[]).map((key) => {
+        const label = NAV_GROUP_LABEL[key];
+        const group = items.filter((item) => item.group === key);
         if (!group.length) return null;
         return (
           <div key={label} className={styles.navGroup}>
@@ -116,19 +113,22 @@ function UserMenu({ session }: { session: Session | null | undefined }) {
 
   return (
     <div className={styles.user}>
-      <div className={styles.userDetails}>
-        <strong title={session.email}>{session.email}</strong>
+      <Link
+        to="/account/sessions"
+        className={styles.userDetails}
+        title="Mi cuenta: equipos donde está conectado"
+      >
+        <strong>{session.email}</strong>
         <span>{ROLE_LABEL[session.role]}</span>
-      </div>
+      </Link>
       <Button
         type="text"
         icon={<LogoutOutlined aria-hidden />}
         loading={isSigningOut}
         onClick={() => void leave()}
-        aria-label="Salir"
         className={styles.logout}
       >
-        <span className={styles.logoutLabel}>Salir</span>
+        Salir
       </Button>
       {error && (
         <p className={styles.logoutError} role="alert">

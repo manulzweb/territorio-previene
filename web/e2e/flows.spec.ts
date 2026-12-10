@@ -47,9 +47,12 @@ test('planner: territory with the 910 engine results, property sheet and what-if
   await expect(page.getByText(/910\s+de\s+910 inmuebles/)).toBeVisible();
   await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible({ timeout: 20_000 });
   await page.goto('/planner/territory?level=critical');
-  await expect(page.getByText(/66\s+de\s+910 inmuebles/)).toBeVisible();
-  await page.getByRole('button', { name: 'Abrir ficha de INM-00473' }).click();
-  const sheet = page.getByRole('dialog', { name: /Ficha del inmueble INM-00473/ });
+  await expect(page.getByText(new RegExp(`${LIVE ? 89 : 66}\\s+de\\s+910 inmuebles`))).toBeVisible();
+  await page
+    .getByRole('button', { name: LIVE ? /^Abrir ficha de INM-/ : 'Abrir ficha de INM-00473' })
+    .first()
+    .click();
+  const sheet = page.getByRole('dialog', { name: /Ficha del inmueble INM-/ });
   await expect(sheet.getByText('Componentes del riesgo')).toBeVisible();
   await expect(sheet.getByText('Qué explica el puntaje')).toBeVisible();
   await sheet.getByRole('button', { name: /Reubicación/ }).click();
@@ -60,13 +63,18 @@ test('planner: plan by zone and plan simulation computed by the engine', async (
   await login(page, 'planner');
   await page.goto('/planner/plan');
   await expect(page.getByRole('heading', { name: 'Plan de prevención por zona' })).toBeVisible();
+  await page
+    .getByRole('button', { name: /ver plan de la zona/i })
+    .first()
+    .click();
+  await expect(page.getByRole('table', { name: 'Comparación de mitigar y reubicar' })).toBeVisible();
   await page.goto('/planner/simulation');
-  await page.getByRole('button', { name: 'Simular intervención' }).click();
+  await page.getByRole('button', { name: /calcular/i }).click();
   const result = page.getByTestId('sim-result');
-  await expect(result).toContainText('Escenario proyectado');
+  await expect(result).toContainText('Proyección');
   await expect(result.getByText('Críticos que bajan de nivel')).toBeVisible();
   await expect(result.getByRole('region', { name: 'Resultado de la simulación' })).toContainText(
-    '66 → 4 críticos',
+    LIVE ? '89 → 0 críticos' : '66 → 4 críticos',
   );
   await result.getByText('Lado a lado', { exact: true }).click();
   const before = result.getByRole('region', { name: 'Mapa del riesgo antes de intervenir' });
@@ -88,7 +96,7 @@ test('indicators: reduction target visible without simulating', async ({ page })
   await page.goto('/planner/indicators');
   const target = page.getByRole('region', { name: 'Meta de reducción' });
   await expect(target.getByText('Críticos que bajan de nivel')).toBeVisible();
-  await expect(target).toContainText('Escenario proyectado');
+  await expect(target).toContainText('Proyección');
 });
 
 test('communications: rain alert → draft PRUEBA → approval → simulated send', async ({ page }) => {
@@ -113,15 +121,13 @@ test('role restrictions: field sees neither administration nor family', async ({
 
 test('admin: data quality report of the published edition', async ({ page }) => {
   await login(page, 'admin');
-  await expect(page.getByRole('heading', { name: 'Calidad de datos y publicación' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Reporte del pipeline de calidad' })).toContainText(
-    'Duplicados',
-  );
+  await expect(page.getByRole('heading', { name: 'Estado de los datos' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Qué se corrigió en los datos' })).toContainText('repetidas');
 });
 
 test('family: level and what to do, printable, no technical data', async ({ page }) => {
   await login(page, 'family');
-  await expect(page.getByRole('heading', { name: 'Ficha para la familia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Su vivienda', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Qué hacer' })).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/puntaje/i);
   expect(await seriousViolations(page)).toEqual([]);
@@ -181,20 +187,20 @@ test.describe('QR codes and invitations', () => {
     await page.goto(INVITATION_LINK);
     await expect(page.getByText(/Invitación válida para el barrio Villa Paraíso/)).toBeVisible();
     expect(page.url()).not.toContain('invitation=');
-    await page.getByLabel('Nombre', { exact: true }).fill('Familia Prueba');
-    await page.getByLabel('Correo', { exact: true }).fill('family@demo.test');
+    await page.getByLabel('Su nombre (opcional)').fill('Familia Prueba');
+    await page.getByLabel('Correo electrónico').fill('family@demo.test');
     await page.getByLabel(/Contraseña/).fill(PASSWORD);
     const submit = page.getByRole('button', { name: 'Crear cuenta' });
     await expect(submit).toBeDisabled();
     await page.getByRole('checkbox', { name: /Ley\s+1581/ }).check();
     expect(await seriousViolations(page)).toEqual([]);
     await submit.click();
-    await expect(page.getByRole('heading', { name: 'Ficha para la familia' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Su vivienda', exact: true })).toBeVisible();
   });
 
   test('family: an expired or unknown QR explains what to do', async ({ page }) => {
     await page.goto('/family/invitation#invitation=0198a1b2-c3d4-7e5f-8a6b-000000000000');
-    await expect(page.getByText('Este código ya no sirve.')).toBeVisible();
+    await expect(page.getByText('Este código ya no funciona')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Crear cuenta' })).toHaveCount(0);
   });
 

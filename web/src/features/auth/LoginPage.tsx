@@ -35,7 +35,11 @@ export default function LoginPage() {
       }
       await navigate({ to: session ? HOME_BY_ROLE[session.role] : '/public' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.');
+      setError(
+        err instanceof Error && err.message === 'Correo o contraseña incorrectos.'
+          ? 'El correo o la contraseña no coinciden. Revíselos e intente de nuevo.'
+          : 'No pudimos iniciar sesión. Revise su conexión e intente de nuevo en unos minutos.',
+      );
     } finally {
       setBusy(false);
     }
@@ -43,7 +47,10 @@ export default function LoginPage() {
 
   return (
     <AccessLayout title="Iniciar sesión">
-      <p className={styles.description}>Gestión del riesgo de desastres en Barranquilla</p>
+      <p className={styles.description}>
+        Entre con el correo y la contraseña de su cuenta para ver la ficha de su vivienda o su trabajo en la
+        prevención de desastres.
+      </p>
       <form onSubmit={(e) => void onSubmit(e)} className={styles.form} aria-label="Iniciar sesión">
         <div className={styles.field}>
           <label htmlFor="login-email">Correo electrónico</label>
@@ -58,9 +65,15 @@ export default function LoginPage() {
           Ingresar
         </Button>
       </form>
-      <Link to="/public" className={styles.link}>
-        Consulta pública
-      </Link>
+      <div className={styles.aside}>
+        <p>
+          <strong>¿Aún no tiene cuenta?</strong> Si un equipo de la Alcaldía visitó su vivienda, abra el
+          enlace o escanee el código QR que le entregaron para crearla.
+        </p>
+        <Link to="/public" className={styles.link}>
+          Ver el riesgo de mi barrio sin iniciar sesión
+        </Link>
+      </div>
     </AccessLayout>
   );
 }

@@ -31,6 +31,7 @@ const VARIABLE: Readonly<Record<string, string>> = {
   distancia_vegetacion_m: 'vegetationDistanceM', historial_zona: 'zoneEventHistory',
   material_predominante: 'mainMaterial', estado_estructural: 'structuralCondition', tipo_ocupacion: 'occupancyType',
   eventos_previos: 'previousEvents', sin_alcantarillado: 'noSewerage', sin_muro_contencion: 'noRetainingWall', sin_obra: 'noMitigationWorks',
+  childrenUnder5: 'childrenUnder5', olderAdults: 'olderAdults', peopleWithDisability: 'peopleWithDisability',
   poblacion_vulnerable: 'vulnerablePeopleShare', grupo_sisben: 'sisbenGroup', tenencia: 'tenure', num_personas: 'people',
 };
 

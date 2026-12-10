@@ -90,8 +90,8 @@ export default function ActiveSessionsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Sesiones activas"
-        description="Sesiones abiertas de todos los usuarios (máximo 1000, más recientes primero). Cada cierre queda auditado. No se pueden cerrar sesiones de otro administrador."
+        title="Quién está conectado"
+        description="Equipos donde hay alguien con la sesión abierta. Si ve algo raro, cierre esa sesión. No puede cerrar la de otro administrador."
         actions={
           userId && (
             <Button danger loading={revokeUser.isPending} onClick={() => revokeUser.mutate(userId)}>
@@ -100,7 +100,7 @@ export default function ActiveSessionsPage() {
           )
         }
       />
-      <OperationsSection title="Sesiones">
+      <OperationsSection title="Sesiones abiertas">
         <div className={styles.filterBar}>
           <label className={styles.field} htmlFor="session-user">
             Usuario

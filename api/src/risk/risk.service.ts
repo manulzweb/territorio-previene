@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { calibrate, profileSnapshot, rank, simulate, type Calibration, type Changes } from './risk-engine.js';
-import { riskProfile } from './risk-profile.js';
+import { profileForRevision, riskProfile, type RiskProfile } from './risk-profile.js';
 import { resultsCsv, toSimulationResult, toStored, type PropertySimulationResult, type RiskLevel } from './risk-api.mapper.js';
 import { parsePropertyQuery, toCollection, toDetail, type PropertyCollection, type PropertyDetail, type Provenance } from './property.presenter.js';
 import { EDITION_READER, RESULT_STORE, type PropertyFilter, type PublishedEditionReader, type RiskResultStore } from './risk.ports.js';
@@ -76,7 +76,7 @@ export class RiskService {
   }
 
   /** Published edition + its persisted calibration, checked against the running profile. */
-  private async published(): Promise<{ ingestionId: string; calibration: Calibration }> {
+  private async published(): Promise<{ ingestionId: string; calibration: Calibration; profile: RiskProfile }> {
     const ingestionId = await this.reader.publishedIngestionId();
     if (!ingestionId) throw riskError('NO_PUBLISHED_EDITION', 'No hay una edición de datos publicada');
     let calibration: Calibration | null;
@@ -87,11 +87,12 @@ export class RiskService {
       throw e;
     }
     if (!calibration) throw riskError('RISK_UNAVAILABLE', 'La edición publicada aún no tiene riesgo calculado', { ingestionId });
-    if (calibration.revision !== riskProfile.revision) {
+    const profile = profileForRevision(calibration.revision);
+    if (!profile) {
       throw riskError('INCONSISTENT_RISK_PROFILE', 'El riesgo guardado se calculó con otra revisión del perfil; recalcule la edición',
         { ingestionId, storedRevision: calibration.revision, currentRevision: riskProfile.revision });
     }
-    return { ingestionId, calibration };
+    return { ingestionId, calibration, profile };
   }
 
   private provenance(): Provenance {
@@ -115,11 +116,11 @@ export class RiskService {
   /** What-if without persistence, with the persisted calibration of the published edition (never recalibrated). */
   async simulateProperty(propertyId: string, body: unknown): Promise<PropertySimulationResult> {
     const changes = parseSimulationRequest(body);
-    const { ingestionId, calibration } = await this.published();
+    const { ingestionId, calibration, profile } = await this.published();
     const edition = await this.reader.readEdition(ingestionId);
     const input = edition?.properties.find(p => p.id_inmueble === propertyId);
     if (!input) throw riskError('NOT_FOUND', 'Inmueble no encontrado en la edición publicada', { propertyId });
-    return toSimulationResult(simulate(input, calibration, changes));
+    return toSimulationResult(simulate(input, calibration, changes, profile));
   }
 
   async resultsCsv(): Promise<string> {

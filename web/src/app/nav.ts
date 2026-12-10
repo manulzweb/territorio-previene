@@ -1,77 +1,138 @@
 import type { Role } from '@/lib/api/types';
 
+export type NavGroup = 'data' | 'decide' | 'act' | 'field' | 'home' | 'control' | 'more';
+
 export interface NavItem {
   to: string;
   label: string;
   hint: string;
+  group: NavGroup;
   roles: readonly Role[];
 }
 
-/** Navigation per role (D-029). The backend enforces the same matrix (`x-roles`). */
+/** Group titles, in display order: the menu follows the task, not the code structure. */
+export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
+  data: 'Datos',
+  decide: 'Decidir',
+  act: 'Actuar',
+  field: 'Mi trabajo',
+  home: 'Mi hogar',
+  control: 'Control',
+  more: 'Más',
+};
+
+/**
+ * Navigation per role (D-029), in task order and kept short on purpose: indicators live inside "Antes y después",
+ * and "Mis sesiones" is reached from the account link in the header. The backend enforces the same matrix
+ * (`x-roles`); routes left out of the menu still work.
+ */
 export const NAV: NavItem[] = [
-  { to: '/admin', label: 'Datos y calidad', hint: 'Calidad y edición vigente', roles: ['admin'] },
+  {
+    to: '/admin',
+    label: 'Estado de los datos',
+    hint: 'Qué datos usa hoy el equipo',
+    group: 'data',
+    roles: ['admin'],
+  },
   {
     to: '/admin/ingestions',
-    label: 'Carga de datos',
-    hint: 'Subir, validar, previsualizar y publicar',
+    label: 'Cargar datos nuevos',
+    hint: 'Subir, revisar y publicar',
+    group: 'data',
     roles: ['admin'],
   },
   {
     to: '/planner/territory',
-    label: 'Territorio',
-    hint: 'Mapa y ranking de inmuebles',
+    label: 'Dónde está el riesgo',
+    hint: 'Mapa y viviendas a atender primero',
+    group: 'decide',
     roles: ['planner', 'admin'],
   },
-  { to: '/planner/plan', label: 'Plan de prevención', hint: 'Medidas por zona', roles: ['planner', 'admin'] },
+  {
+    to: '/planner/plan',
+    label: 'Plan por zona',
+    hint: 'Qué hacer en cada zona y en qué orden',
+    group: 'decide',
+    roles: ['planner', 'admin'],
+  },
   {
     to: '/planner/simulation',
-    label: 'Simulación',
-    hint: 'Escenarios what-if del plan',
+    label: 'Antes y después',
+    hint: 'Cuánto baja el riesgo con el plan',
+    group: 'decide',
     roles: ['planner', 'admin'],
   },
-  { to: '/planner/indicators', label: 'Indicadores', hint: 'Meta de reducción', roles: ['planner', 'admin'] },
   {
     to: '/planner/communications',
-    label: 'Alertas y avisos',
-    hint: 'Lluvia y notificaciones',
+    label: 'Alertas por lluvia',
+    hint: 'Avisar a los hogares',
+    group: 'act',
     roles: ['planner', 'admin'],
   },
-  { to: '/admin/audit', label: 'Auditoría', hint: 'Bitácora de operaciones', roles: ['admin'] },
-  { to: '/planner/reports', label: 'Reportes', hint: 'Reportes PDF por zona', roles: ['planner', 'admin'] },
   {
     to: '/planner/invitations',
     label: 'Códigos QR',
-    hint: 'Invitaciones familiares y etiquetas',
+    hint: 'Invitar familias y marcar viviendas',
+    group: 'act',
     roles: ['planner', 'admin'],
   },
   {
     to: '/planner/field-team',
     label: 'Equipo de campo',
-    hint: 'Asignación de zonas',
+    hint: 'Quién visita cada zona',
+    group: 'act',
     roles: ['planner', 'admin'],
   },
-  { to: '/field', label: 'Visitas', hint: 'Inmuebles por visitar', roles: ['field'] },
-  { to: '/field/scan', label: 'Escanear QR', hint: 'Abrir la visita de un inmueble', roles: ['field'] },
-  { to: '/field/map', label: 'Mapa de campo', hint: 'Riesgo por inmueble', roles: ['field'] },
-  { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', roles: ['family'] },
-  { to: '/admin/messages', label: 'Mensajes', hint: 'Cola de correo, SMS y WhatsApp', roles: ['admin'] },
   {
-    to: '/admin/sessions',
-    label: 'Sesiones activas',
-    hint: 'Dispositivos de todos los usuarios',
+    to: '/planner/reports',
+    label: 'Reportes',
+    hint: 'Para imprimir o enviar',
+    group: 'act',
+    roles: ['planner', 'admin'],
+  },
+  { to: '/field', label: 'Mis visitas', hint: 'Viviendas por visitar', group: 'field', roles: ['field'] },
+  {
+    to: '/field/scan',
+    label: 'Escanear vivienda',
+    hint: 'Abrir la visita con el código QR',
+    group: 'field',
+    roles: ['field'],
+  },
+  {
+    to: '/field/map',
+    label: 'Mapa de mi zona',
+    hint: 'Dónde queda cada vivienda',
+    group: 'field',
+    roles: ['field'],
+  },
+  { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', group: 'home', roles: ['family'] },
+  {
+    to: '/admin/messages',
+    label: 'Mensajes a hogares',
+    hint: 'Avisos enviados por correo, SMS y WhatsApp',
+    group: 'control',
     roles: ['admin'],
   },
   {
-    to: '/account/sessions',
-    label: 'Mis sesiones',
-    hint: 'Dispositivos con su cuenta',
-    roles: ['admin', 'planner', 'field', 'family'],
+    to: '/admin/audit',
+    label: 'Registro de actividad',
+    hint: 'Quién hizo qué y cuándo',
+    group: 'control',
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/sessions',
+    label: 'Quién está conectado',
+    hint: 'Sesiones abiertas',
+    group: 'control',
+    roles: ['admin'],
   },
   {
     to: '/public',
     label: 'Consulta pública',
-    hint: 'Riesgo agregado por zona',
-    roles: ['admin', 'planner', 'field', 'family', 'public'],
+    hint: 'Lo que ve cualquier persona',
+    group: 'more',
+    roles: ['admin', 'planner', 'public'],
   },
 ];
 

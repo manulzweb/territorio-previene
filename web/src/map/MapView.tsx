@@ -42,6 +42,8 @@ export interface MapViewProps {
   onFeatureClick?: (properties: Record<string, unknown>) => void;
   children?: ReactNode;
   className?: string;
+  /** Tilts the camera (degrees) for 3D layers; 0 keeps the flat map. */
+  pitch?: number;
 }
 
 const INITIAL = { longitude: -74.8, latitude: 10.98, zoom: 11.6 };
@@ -58,14 +60,28 @@ export default function MapView({
   onFeatureClick,
   children,
   className,
+  pitch = 0,
 }: MapViewProps) {
   const ref = useRef<MapRef>(null);
   const style = useMemo(resolveMapStyle, []);
+  const camera = useMemo(() => ({ pitch, bearing: pitch ? -17 : 0 }), [pitch]);
   useEffect(() => {
     if (!fitBounds || !ref.current) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    ref.current.fitBounds(fitBounds, { padding: 48, duration: reduce ? 0 : 280, maxZoom: 16.5 });
+    ref.current.fitBounds(fitBounds, { ...camera, padding: 48, duration: reduce ? 0 : 280, maxZoom: 16.5 });
+    // `camera` changes only with `pitch`, which has its own effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitBounds, fitKey]);
+  useEffect(() => {
+    const map = ref.current;
+    if (!map) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reduce ? 0 : 600;
+    if (fitBounds) map.fitBounds(fitBounds, { ...camera, padding: 48, duration, maxZoom: 16.5 });
+    else map.easeTo({ ...camera, duration });
+    // Only a pitch change re-frames here; bounds changes are handled by the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera]);
 
   return (
     <div
@@ -75,11 +91,13 @@ export default function MapView({
     >
       <MapGL
         ref={ref}
-        initialViewState={INITIAL}
+        initialViewState={{ ...INITIAL, ...camera }}
+        maxPitch={70}
         mapStyle={style}
         style={{ width: '100%', height: '100%' }}
         onLoad={() =>
-          fitBounds && ref.current?.fitBounds(fitBounds, { padding: 48, duration: 0, maxZoom: 16.5 })
+          fitBounds &&
+          ref.current?.fitBounds(fitBounds, { ...camera, padding: 48, duration: 0, maxZoom: 16.5 })
         }
         interactiveLayerIds={interactiveLayerIds}
         onClick={(e: MapLayerMouseEvent) => {
@@ -90,12 +108,13 @@ export default function MapView({
         locale={{
           'NavigationControl.ZoomIn': 'Acercar el mapa',
           'NavigationControl.ZoomOut': 'Alejar el mapa',
+          'NavigationControl.ResetBearing': 'Volver a mirar hacia el norte',
           'AttributionControl.ToggleAttribution': 'Créditos cartográficos',
         }}
-        dragRotate={false}
-        touchPitch={false}
+        dragRotate={pitch > 0}
+        touchPitch={pitch > 0}
       >
-        <NavigationControl showCompass={false} position="top-right" />
+        <NavigationControl showCompass={pitch > 0} visualizePitch position="top-right" />
         <ScaleControl position="bottom-right" />
         {children}
         <DeckOverlay layers={deckLayers} onClick={onPick} getTooltip={tooltip} />

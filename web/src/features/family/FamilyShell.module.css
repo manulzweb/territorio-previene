@@ -1,0 +1,135 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--civic-bg);
+}
+
+.skipLink {
+  position: absolute;
+  left: -999px;
+}
+
+.skipLink:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--civic-surface);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem clamp(1rem, 4vw, 1.5rem);
+  background: var(--civic-surface);
+  border-bottom: 1px solid var(--civic-border);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.demo {
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--civic-bg);
+  color: var(--civic-muted);
+  font-size: 0.8125rem;
+}
+
+.leave {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--civic-control-border);
+  border-radius: 999px;
+  background: var(--civic-surface);
+  color: var(--civic-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.leave:focus-visible {
+  outline: 2px solid var(--civic-action);
+  outline-offset: 2px;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 36rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.footer {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 36rem;
+  width: 100%;
+  margin-inline: auto;
+  padding: 1rem clamp(1rem, 4vw, 1.5rem) 2rem;
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.footer a {
+  color: var(--civic-action);
+  font-weight: 600;
+}
+
+.footer nav a[data-status='active'] {
+  color: var(--civic-text);
+  text-decoration: none;
+}
+
+/* Public map: the page fills the screen and scrolls inside its panels. */
+.shell[data-wide] {
+  height: 100dvh;
+}
+
+.shell[data-wide] .main {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+}
+
+.shell[data-wide] .main > * {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 48rem) {
+  .shell[data-wide] {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .demo {
+    display: none;
+  }
+}
+
+@media print {
+  .main {
+    max-width: none;
+  }
+}

@@ -1,6 +1,6 @@
 # 25 · Documento de integración (entregable 4, máx. 3 páginas)
 
-Borrador de contenido. Se exporta a PDF/Word al cierre.
+Versión de entrega. Consulta el [PDF para el jurado](../../deliverables/integration.pdf).
 
 ## 1. Qué es
 Territorio Previene es una herramienta web que clasifica el riesgo de cada inmueble y propone un plan de prevención por zona. En el reto opera sobre un sample sintético; este documento describe cómo se conectaría con los sistemas de una entidad pública. **Ninguna de estas integraciones está construida; no se usan datos ni teléfonos reales.**

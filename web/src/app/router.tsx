@@ -15,6 +15,7 @@ import { HOME_BY_ROLE, ROUTE_ROLES } from '@/lib/auth/roles';
 import { ensureSession } from '@/lib/auth/session';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { LoadingState } from '@/ui/states';
+import { CitizenShell, FamilyShell } from '@/features/family/FamilyShell';
 import { Shell } from './Shell';
 import styles from './RouteMessage.module.css';
 
@@ -44,7 +45,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
     </ErrorBoundary>
   ),
   notFoundComponent: () => <Message code="404" title="Página no encontrada" text="La dirección no existe." />,
-  pendingComponent: () => <LoadingState />,
+  pendingComponent: () => <LoadingState label="Cargando…" />,
 });
 
 /** Complementary guard: real authorization is the backend's (401/403). */
@@ -87,6 +88,8 @@ const publicLayout = createRoute({
   beforeLoad: async ({ context }) => ({ session: await ensureSession(context.queryClient) }),
   component: function PublicLayout() {
     const { session } = publicLayout.useRouteContext();
+    // Citizens (anonymous visitors and households) get the simple layout; the team keeps its sidebar.
+    if (!session || session.role === 'family') return <CitizenShell signedIn={Boolean(session)} wide />;
     return <Shell session={session} />;
   },
 });
@@ -206,9 +209,13 @@ const adminMessages = createRoute({
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account',
-  beforeLoad: async ({ context }) => ({
-    session: await requireRole(context.queryClient, ['admin', 'planner', 'field', 'family']),
-  }),
+  beforeLoad: async ({ context, location }) => {
+    const session = await requireRole(context.queryClient, ['admin', 'planner', 'field', 'family']);
+    // Households manage their devices inside their own simple layout.
+    if (session.role === 'family' && location.pathname === '/account/sessions')
+      throw redirect({ to: '/family/devices', replace: true });
+    return { session };
+  },
   component: function Account() {
     const { session } = accountRoute.useRouteContext();
     return <Shell session={session} />;
@@ -258,15 +265,18 @@ const familyRoute = createRoute({
   beforeLoad: async ({ context }) => ({
     session: await requireRole(context.queryClient, ROUTE_ROLES.family),
   }),
-  component: function Family() {
-    const { session } = familyRoute.useRouteContext();
-    return <Shell session={session} />;
-  },
+  component: FamilyShell,
 });
 const familyIndex = createRoute({
   getParentRoute: () => familyRoute,
   path: '/',
   component: lazyRouteComponent(() => import('@/features/family/FamilyPage')),
+});
+
+const familyDevices = createRoute({
+  getParentRoute: () => familyRoute,
+  path: '/devices',
+  component: lazyRouteComponent(() => import('@/features/family/FamilyDevicesPage')),
 });
 
 const familyInvitation = createRoute({
@@ -334,7 +344,7 @@ const routeTree = rootRoute.addChildren([
   adminRoute.addChildren([adminIndex, adminIngestions, adminSessions, adminMessages, adminAudit]),
   accountRoute.addChildren([accountSessions]),
   fieldRoute.addChildren([fieldIndex, fieldScan, fieldMap]),
-  familyRoute.addChildren([familyIndex]),
+  familyRoute.addChildren([familyIndex, familyDevices]),
   familyInvitation,
   legacyFamily,
   ...legacyRoutes.map(([path, to]) =>

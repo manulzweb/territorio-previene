@@ -66,16 +66,23 @@ export default function InvitationPage() {
   }
 
   const expired = signup.error instanceof ApiError && signup.error.status === 410;
+  const errorText = !signup.error
+    ? null
+    : signup.error instanceof ApiError && signup.error.status === 409
+      ? 'Ya existe una cuenta con ese correo. Inicie sesión con él o use otro correo.'
+      : signup.error instanceof ApiError && signup.error.status === 400
+        ? 'Revise los datos: el correo debe ser válido y la contraseña tener al menos 10 caracteres.'
+        : 'No pudimos crear la cuenta. Revise su conexión e intente de nuevo.';
   const rateLimited = check.error instanceof ApiError && check.error.status === 429;
   const invalid = !token || expired || (check.isSuccess && !check.data.valid);
   return (
-    <AccessLayout title="Active su ficha familiar">
+    <AccessLayout title="Cree su cuenta familiar">
       {invalid ? (
         <Alert
           type="error"
           showIcon
-          title="Este código ya no sirve."
-          description="Pudo vencer, usarse o ser reemplazado por otro. Pida una nueva tarjeta de invitación al equipo de PrevIA."
+          title="Este código ya no funciona"
+          description="Puede que ya se haya usado, haya vencido o lo hayan reemplazado por uno nuevo. Pida otra tarjeta al equipo de la Alcaldía que visitó su vivienda."
         />
       ) : accountCreated ? (
         <Alert type="success" title="Su cuenta fue creada. Estamos abriendo su ficha." showIcon />
@@ -96,11 +103,11 @@ export default function InvitationPage() {
           </p>
           <form onSubmit={submit} className={styles.form}>
             <div className={styles.field}>
-              <label htmlFor="invitation-name">Nombre</label>
+              <label htmlFor="invitation-name">Su nombre (opcional)</label>
               <Input id="invitation-name" name="name" autoComplete="name" maxLength={120} size="large" />
             </div>
             <div className={styles.field}>
-              <label htmlFor="invitation-email">Correo</label>
+              <label htmlFor="invitation-email">Correo electrónico</label>
               <Input
                 id="invitation-email"
                 name="email"
@@ -113,7 +120,7 @@ export default function InvitationPage() {
               />
             </div>
             <div className={styles.field}>
-              <label htmlFor="invitation-password">Contraseña (mínimo 10 caracteres)</label>
+              <label htmlFor="invitation-password">Contraseña</label>
               <Input.Password
                 id="invitation-password"
                 name="password"
@@ -122,14 +129,18 @@ export default function InvitationPage() {
                 maxLength={128}
                 size="large"
                 required
+                aria-describedby="invitation-password-hint"
               />
+              <p id="invitation-password-hint" className={styles.hint}>
+                Use al menos 10 caracteres. Anótela en un lugar seguro.
+              </p>
             </div>
             <Checkbox checked={accepted} onChange={(e) => setAccepted(e.target.checked)}>
               Autorizo el tratamiento de mis datos personales para gestionar el riesgo de mi hogar, conforme a
               la Ley 1581 de 2012. Los avisos por SMS, WhatsApp o correo solo se activan si usted los acepta
               después, en su ficha, y puede retirarlos cuando quiera.
             </Checkbox>
-            {signup.error && !expired && <Alert type="error" title={signup.error.message} showIcon />}
+            {errorText && !expired && <Alert type="error" title={errorText} showIcon />}
             <Button
               htmlType="submit"
               type="primary"
@@ -144,7 +155,7 @@ export default function InvitationPage() {
         </>
       )}
       <Link to="/login" className={styles.link}>
-        Iniciar sesión
+        ¿Ya tiene cuenta? Inicie sesión
       </Link>
     </AccessLayout>
   );
