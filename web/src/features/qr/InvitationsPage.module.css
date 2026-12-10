@@ -61,22 +61,23 @@
   font-weight: 600;
 }
 .status[data-status='none'] {
-  background: #f5efe3;
-  color: #55615f;
+  background: color-mix(in srgb, var(--civic-ink) 8%, var(--civic-paper));
+  color: var(--civic-muted);
 }
 .status[data-status='active'] {
-  background: #dcefee;
-  color: #0a5552;
+  background: color-mix(in srgb, var(--civic-arroyo) 14%, var(--civic-paper));
+  color: var(--civic-arroyo);
 }
 .status[data-status='used'] {
-  background: #e1f0e6;
-  color: #2b6e46;
+  background: var(--civic-ink);
+  color: var(--civic-paper);
 }
 .status[data-status='expired'] {
-  background: #fbecc8;
-  color: #7a5200;
+  background: color-mix(in srgb, var(--civic-gold) 30%, var(--civic-paper));
+  color: var(--civic-ink);
 }
 .status[data-status='revoked'] {
-  background: #f6dde3;
-  color: #8e1b3a;
+  background: color-mix(in srgb, var(--civic-ink) 8%, var(--civic-paper));
+  color: var(--civic-risk-critical-text);
+  text-decoration: line-through;
 }

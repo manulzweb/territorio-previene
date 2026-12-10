@@ -14,8 +14,13 @@
   border: 0.4mm dashed #837866;
   border-radius: 3mm;
   padding: 4mm;
-  background: #fff;
+  background: var(--civic-paper);
   min-height: 52mm;
+}
+.brand svg {
+  width: 5mm;
+  height: 5mm;
+  flex: none;
 }
 .card img {
   width: 38mm;
@@ -24,6 +29,8 @@
 }
 .card h3 {
   margin: 0 0 1mm;
+  font-family: var(--civic-font-display), var(--civic-font), sans-serif;
+  font-weight: 800;
   font-size: 11pt;
   line-height: 1.2;
 }
