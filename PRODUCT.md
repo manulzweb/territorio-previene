@@ -18,7 +18,7 @@ web
 
 ## Product Purpose
 
-Risk-prevention planning tool for the "Territorio Previene" challenge (Hackatón Territorios Inteligentes). It answers: which zones are treated first, with which measure (mitigate, relocate, monitor and control occupation, communicate) and why; and how many critical properties and people would drop a risk level if the plan is executed. Threats: river flooding, landslide and vegetation fire.
+PrevIA is a risk-prevention planning tool for the "Territorio Previene" challenge (Hackatón Territorios Inteligentes). It answers: which zones are treated first, with which measure (mitigate, relocate, monitor and control occupation, communicate) and why; and how many critical properties and people would drop a risk level if the plan is executed. Threats: river flooding, landslide and vegetation fire.
 
 Success for the demo (5 min + 5 min Q&A): show the data-quality funnel, open a property and its explanation, show the plan by zone and the before/after simulation with the vulnerable-population indicator, and one working bonus feature.
 
@@ -43,7 +43,7 @@ Every score is explained variable by variable, every plan decision cites the rul
 
 ## Brand Commitments
 
-- Product name: "Territorio Previene". _(inferred: some older files say "Barranquilla Previene" / "prevenia"; confirm the current public name)_
+- Product name: **PrevIA** (confirmed by the product owner). "Territorio Previene" is the name of the hackathon challenge, used as a subtitle (e.g. "PrevIA · Territorio Previene"). Older names ("Barranquilla Previene", "prevenia") are retired.
 
 ## Evidence on Hand
 
