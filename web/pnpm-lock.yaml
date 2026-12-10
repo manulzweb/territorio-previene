@@ -14,6 +14,9 @@ importers:
       '@ant-design/icons':
         specifier: 6.3.4
         version: 6.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@babylonjs/core':
+        specifier: ^9.39.0
+        version: 9.39.0
       '@deck.gl/core':
         specifier: ^9.4.2
         version: 9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.3)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.3)))
@@ -382,6 +385,9 @@ packages:
   '@babel/types@7.29.18':
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
+
+  '@babylonjs/core@9.39.0':
+    resolution: {integrity: sha512-tXII0dqWPRdBy2LuOrLhPWttFAkCz8rE0oiJuAOGb9gzX7UHqqbY7czJ71Jkmepgp2k66HwUSFvoUnUglmos4A==}
 
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
@@ -3827,6 +3833,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
+
+  '@babylonjs/core@9.39.0': {}
 
   '@bcoe/v8-coverage@1.0.2': {}
 

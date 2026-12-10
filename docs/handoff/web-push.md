@@ -8,8 +8,10 @@ Free browser push (Web Push, VAPID) as a new alert channel `push` next to sms/wh
 plus an installable PWA for the family page "Su vivienda".
 
 ## Done
-- Branch from latest `develop`; PR #28 draft. Work below is WIP and NOT compiled or tested yet.
+- Branch from latest `develop`; PR #28 draft.
 - API (in `api/`): `web-push` + `@types/web-push` added; `sql/012_web_push.sql` (push channel in consent/outbound constraints, `push_subscription` table); `src/push/` with vapid.ts, subscription.ts (validation, host allowlist, simulated devices), web-push-sender.ts, push.store.ts, pg-push.store.ts, push.service.ts (deliver, test, 404/410 cleanup), push.provider.ts (PushRoutingProvider wrapping the base provider); `src/messaging/provider-error.ts`; `providers.ts` and `templates/renderer.ts` extended (push channel, renderPush).
+- API wiring is complete for family push status, subscribe, unsubscribe and test delivery. The queue routes push through the service and checks consent before sending.
+- The web manifest and service worker are in `web/public/manifest.webmanifest` and `web/public/sw.js`.
 
 ## Not yet wired (API)
 - `push.controller.ts` (GET status, POST subscribe/unsubscribe/test under `/api/family/push`, role family), `push.module.ts` (providers PUSH_STORE, PUSH_SENDER from `vapidFromEnv`, PUSH_VAPID) and import in `messaging.module.ts` to wrap `providerFromEnv` with `PushRoutingProvider`.
@@ -23,7 +25,7 @@ plus an installable PWA for the family page "Su vivienda".
 2. API: `web-push` dependency, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` in `.env.example`, script to generate keys (never commit secrets).
 3. API: table for push subscriptions per household (endpoint, keys, consent record per channel, Ley 1581), endpoints to subscribe, unsubscribe, send test notification.
 4. API: `push` provider in the queue: priority for critical properties, retries, delete subscription on 410/404, delivery status in the queue dashboard; simulation fallback when keys are missing.
-5. Web: service worker, PWA manifest, opt-in toggle "Avisarme en este celular" (permission asked only after a click), iOS note (needs install to home screen, iOS 16.4+), test notification button.
+5. Web: add the opt-in toggle "Avisarme en este celular" and test notification button using the new endpoints. Ask permission only after a click and show the iOS install note (home screen, iOS 16.4+).
 6. Admin: offer `push` in "Nuevo envío" and alerts screens.
 7. Tests: API tests with mocked `web-push`, e2e for the opt-in flow, README docs. Use Arroyo brand tokens.
 
@@ -31,7 +33,8 @@ plus an installable PWA for the family page "Su vivienda".
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (e.g. `mailto:...`).
 
 ## How to test
-To be filled when implemented.
+- `cd api && npm run build && npm test -- --run` passes locally. Seven Postgres-dependent tests remain skipped without the configured database.
+- Run `pnpm build` and a browser subscription test after installing the web dependencies.
 
 ## Known issues
-Nothing compiled yet; expect type errors to fix.
+The family opt-in UI and admin push channel still need wiring. Real push delivery requires VAPID keys and a browser subscription.

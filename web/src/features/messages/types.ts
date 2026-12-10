@@ -25,6 +25,8 @@ export interface OutboundMessage {
   status: MessageStatus;
   attempts: number;
   lastError: string | null;
+  /** Plain-Spanish reason for known provider errors (trial limits, unverified recipient...). */
+  lastErrorMessage?: string | null;
   simulated: boolean;
   queuedAt: string;
   updatedAt: string;
@@ -68,6 +70,10 @@ export interface MessagesDashboard {
   byChannel: Record<MessageChannel, Record<MessageStatus, number>>;
   byLevel: Record<RiskLevel, number>;
   lastHour: { sent: number; failed: number };
+  delivered?: number;
+  /** Why messages failed, most frequent first. */
+  failureReasons?: { code: string; count: number; message: string | null }[];
+  channelModes?: Record<MessageChannel, 'simulation' | 'live'>;
   recentDispatches: Dispatch[];
 }
 

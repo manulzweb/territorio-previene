@@ -7,6 +7,7 @@ import type { VapidConfig } from "./vapid.js";
 
 export const PUSH_SENDER = Symbol("PUSH_SENDER");
 export const PUSH_VAPID = Symbol("PUSH_VAPID");
+export const PUSH_SERVICE = Symbol("PUSH_SERVICE");
 
 /** What the service worker receives (`sw.js` builds the notification from it). Keep it small: push payloads cap near 4 KB. */
 export interface PushPayload {

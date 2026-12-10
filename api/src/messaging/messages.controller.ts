@@ -6,7 +6,7 @@ import { MESSAGE_STATUSES, type MessageStatus } from "./message-store.js";
 import { MessagesService, publicLink } from "./messages.service.js";
 import { type MessageChannel, renderMessage, TEMPLATE_VERSION } from "./templates/renderer.js";
 
-const CHANNELS: readonly MessageChannel[] = ["email", "sms", "whatsapp"];
+const CHANNELS: readonly MessageChannel[] = ["email", "sms", "whatsapp", "push"];
 const isChannel = (value: unknown): value is MessageChannel => CHANNELS.includes(value as MessageChannel);
 const isLevel = (value: unknown): value is RiskLevel => RISK_LEVELS.includes(value as RiskLevel);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,7 +48,7 @@ export class MessagesController {
       throw new BadRequestException("Indica una zona o una notificación aprobada");
     }
     if (!Array.isArray(channels) || !channels.length || !channels.every(isChannel)) {
-      throw new BadRequestException("Indica al menos un canal: email, sms o whatsapp");
+      throw new BadRequestException("Indica al menos un canal: email, sms, whatsapp o push");
     }
     if (minLevel !== undefined && !isLevel(minLevel)) throw new BadRequestException("Nivel de riesgo no válido");
     return this.messages.dispatch({

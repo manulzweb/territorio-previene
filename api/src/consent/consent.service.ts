@@ -4,7 +4,7 @@ import {
 import type { Pool, PoolClient } from "pg";
 import { PG_POOL } from "../db/db.module.js";
 
-export const CONSENT_CHANNELS = ["sms", "whatsapp", "email"] as const;
+export const CONSENT_CHANNELS = ["sms", "whatsapp", "email", "push"] as const;
 /** Channels the census already asked about (`canal_contacto_preferido`); email always needs explicit consent. */
 const IMPORTABLE_CHANNELS: readonly string[] = ["sms", "whatsapp"];
 export type ConsentChannel = (typeof CONSENT_CHANNELS)[number];
@@ -86,7 +86,7 @@ function invalid(message: string) {
 }
 
 export function parseChannel(v: unknown): ConsentChannel {
-  if (!CONSENT_CHANNELS.includes(v as ConsentChannel)) throw invalid("channel debe ser sms, whatsapp o email");
+  if (!CONSENT_CHANNELS.includes(v as ConsentChannel)) throw invalid("channel debe ser sms, whatsapp, email o push");
   return v as ConsentChannel;
 }
 

@@ -85,7 +85,11 @@ export default function InvitationPage() {
           description="Puede que ya se haya usado, haya vencido o lo hayan reemplazado por uno nuevo. Pida otra tarjeta al equipo de la Alcaldía que visitó su vivienda."
         />
       ) : accountCreated ? (
-        <Alert type="success" title="Su cuenta fue creada. Estamos abriendo su ficha." showIcon />
+        <Alert
+          type="success"
+          title="Su cuenta fue creada. Estamos abriendo la información de su vivienda."
+          showIcon
+        />
       ) : rateLimited ? (
         <Alert type="warning" showIcon title="Demasiados intentos. Espere un minuto y escanee de nuevo." />
       ) : check.isPending || check.isError ? (
@@ -138,7 +142,7 @@ export default function InvitationPage() {
             <Checkbox checked={accepted} onChange={(e) => setAccepted(e.target.checked)}>
               Autorizo el tratamiento de mis datos personales para gestionar el riesgo de mi hogar, conforme a
               la Ley 1581 de 2012. Los avisos por SMS, WhatsApp o correo solo se activan si usted los acepta
-              después, en su ficha, y puede retirarlos cuando quiera.
+              después, en la página de su vivienda, y puede retirarlos cuando quiera.
             </Checkbox>
             {errorText && !expired && <Alert type="error" title={errorText} showIcon />}
             <Button

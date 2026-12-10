@@ -68,7 +68,7 @@ export function renderEmail(level: RiskLevel, vars: TemplateVars): RenderedMessa
     "Qué hacer ahora:",
     ...copy.actions.map((action, i) => `${i + 1}. ${action}`),
     "",
-    `Ver mi ficha y recomendaciones: ${values.link}`,
+    `Ver recomendaciones para mi vivienda: ${values.link}`,
     "En una emergencia llama a la línea 123.",
     "",
     "Recibes este mensaje porque autorizaste avisos preventivos (Ley 1581 de 2012). Puedes retirar tu autorización desde tu perfil familiar.",
