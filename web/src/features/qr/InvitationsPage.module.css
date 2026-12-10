@@ -61,22 +61,22 @@
   font-weight: 600;
 }
 .status[data-status='none'] {
-  background: #eef2f6;
-  color: #3e4c59;
+  background: #f5efe3;
+  color: #55615f;
 }
 .status[data-status='active'] {
-  background: #dff1f8;
-  color: #0b4f6c;
+  background: #dcefee;
+  color: #0a5552;
 }
 .status[data-status='used'] {
-  background: #e0f3e6;
-  color: #1b5e34;
+  background: #e1f0e6;
+  color: #2b6e46;
 }
 .status[data-status='expired'] {
-  background: #ffefcf;
-  color: #7a4a00;
+  background: #fbecc8;
+  color: #7a5200;
 }
 .status[data-status='revoked'] {
-  background: #fde6e6;
-  color: #8a1c1c;
+  background: #f6dde3;
+  color: #8e1b3a;
 }
