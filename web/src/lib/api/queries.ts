@@ -142,6 +142,13 @@ export const queries = {
       queryFn: async ({ signal }) => unwrap(await api.GET('/family/profile', { signal })),
     }),
 
+  familyPhone: () =>
+    queryOptions({
+      queryKey: ['family', 'phone'],
+      retry: false,
+      queryFn: async ({ signal }) => unwrap(await api.GET('/family/phone', { signal })),
+    }),
+
   mySessions: () =>
     queryOptions({
       queryKey: ['sessions', 'me'],

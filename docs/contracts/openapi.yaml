@@ -867,6 +867,44 @@ components:
       properties:
         channel: { $ref: '#/components/schemas/ConsentChannel' }
         accepted: { type: boolean }
+    FamilyPhoneStatus:
+      type: object
+      required: [mode, phone, pending]
+      properties:
+        mode: { type: string, enum: [simulation, live], description: "simulation: no Twilio credentials, codes are shown on screen (demo)" }
+        phone:
+          nullable: true
+          type: object
+          required: [masked, verifiedAt]
+          properties:
+            masked: { type: string, example: '+57 *** *** 4567', description: The full number is never returned. }
+            verifiedAt: { type: string, format: date-time }
+        pending:
+          nullable: true
+          type: object
+          required: [masked, expiresAt]
+          properties:
+            masked: { type: string }
+            expiresAt: { type: string, format: date-time }
+    PhoneCodeRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone: { type: string, example: '300 123 4567', description: Colombian mobile number (+57 optional). }
+        channel: { type: string, enum: [sms, whatsapp], default: sms, description: How the one-time code is delivered. }
+    PhoneCodeSent:
+      type: object
+      required: [masked, expiresAt, mode]
+      properties:
+        masked: { type: string }
+        expiresAt: { type: string, format: date-time }
+        mode: { type: string, enum: [simulation, live] }
+        demoCode: { type: string, description: Only in simulation mode (nothing was sent). Never present with real delivery. }
+    PhoneCodeConfirm:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, pattern: '^[0-9]{6}$' }
 
     # ---------- Notifications ----------
     NewNotification:
@@ -1584,6 +1622,50 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyProfile' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /family/phone:
+    get:
+      tags: [family]
+      operationId: getFamilyPhone
+      x-roles: [family]
+      summary: Verified mobile number of the household (masked) and any pending verification
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPhoneStatus' } } } }, '403': { $ref: '#/components/responses/Forbidden' } }
+    delete:
+      tags: [family]
+      operationId: removeFamilyPhone
+      x-roles: [family]
+      summary: Remove the registered number (SMS and WhatsApp stop reaching the household)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPhoneStatus' } } } } }
+  /family/phone/request-code:
+    post:
+      tags: [family]
+      operationId: requestFamilyPhoneCode
+      x-roles: [family]
+      summary: Send a one-time code (10 min, 5 attempts) to a Colombian mobile number by SMS or WhatsApp (Twilio)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhoneCodeRequest' } } } }
+      responses:
+        '200': { description: Code sent, content: { application/json: { schema: { $ref: '#/components/schemas/PhoneCodeSent' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { description: Too many requests (1 per minute, 5 per hour per household and per number) }
+  /family/phone/confirm:
+    post:
+      tags: [family]
+      operationId: confirmFamilyPhoneCode
+      x-roles: [family]
+      summary: Confirm the code; the number is stored encrypted and becomes reachable by SMS and WhatsApp
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhoneCodeConfirm' } } } }
+      responses:
+        '200': { description: Verified, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPhoneStatus' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '410': { description: The code expired }
+        '429': { description: No attempts left }
+  /webhooks/twilio/status:
+    post:
+      tags: [messages]
+      operationId: twilioStatusCallback
+      x-roles: []
+      summary: Twilio delivery status callback (form-encoded, authenticated with X-Twilio-Signature)
+      requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object } } } }
+      responses: { '204': { description: Applied }, '401': { $ref: '#/components/responses/Unauthorized' } }
 
   # ---------- Notifications ----------
   /notifications:

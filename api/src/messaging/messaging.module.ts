@@ -4,6 +4,7 @@ import { BullMqMessageQueue } from "./bullmq.queue.js";
 import { InMemoryMessageQueue } from "./memory.queue.js";
 import { MESSAGE_QUEUE, queueSettingsFromEnv } from "./message-queue.port.js";
 import { MESSAGE_STORE } from "./message-store.js";
+import { TwilioWebhookController } from "./twilio-webhook.controller.js";
 import { MessagesController } from "./messages.controller.js";
 import { MESSAGE_PROVIDER, MessagesService } from "./messages.service.js";
 import { PgMessageStore } from "./pg-message.store.js";
@@ -15,7 +16,7 @@ import { providerFromEnv } from "./providers.js";
  */
 @Module({
   imports: [ConsentModule],
-  controllers: [MessagesController],
+  controllers: [MessagesController, TwilioWebhookController],
   providers: [
     MessagesService,
     { provide: MESSAGE_STORE, useClass: PgMessageStore },

@@ -81,7 +81,7 @@ function MessageDetail({ id, onClose }: { id: string | null; onClose: () => void
               {m.lastError && (
                 <>
                   <dt className={styles.muted}>Último error</dt>
-                  <dd>{m.lastError}</dd>
+                  <dd>{m.lastErrorMessage ?? m.lastError}</dd>
                 </>
               )}
             </dl>
@@ -190,6 +190,33 @@ export default function MessagesPage() {
                 }
               />
             </div>
+            {d.channelModes && (
+              <p className={styles.muted}>
+                {(['sms', 'whatsapp', 'email'] as const)
+                  .map(
+                    (c) =>
+                      `${CHANNEL_LABEL[c]}: ${d.channelModes?.[c] === 'live' ? 'envío real' : 'simulación'}`,
+                  )
+                  .join(' · ')}
+                {d.delivered ? ` · ${formatInt(d.delivered)} entregados` : ''}
+              </p>
+            )}
+            {d.failureReasons && d.failureReasons.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                title="Por qué fallaron los mensajes"
+                description={
+                  <ul>
+                    {d.failureReasons.map((r) => (
+                      <li key={r.code}>
+                        {formatInt(r.count)} · {r.message ?? r.code}
+                      </li>
+                    ))}
+                  </ul>
+                }
+              />
+            )}
             <div className={styles.split}>
               <OperationsSection title="Por canal">
                 <Table

@@ -11,7 +11,7 @@ export function FamilyInvitationCard({ card }: { card: InvitationCard }) {
       <img src={svgDataUrl(card.qrSvg)} alt={`Código QR de la invitación del hogar ${card.householdId}`} />
       <div>
         <p className={styles.brand}>PrevIA · Territorio Previene</p>
-        <h3>Active su ficha familiar</h3>
+        <h3>Reciba avisos de su vivienda</h3>
         <p>
           Abra la cámara de su celular y apunte al código. Podrá ver el nivel de riesgo de su vivienda y qué
           hacer.

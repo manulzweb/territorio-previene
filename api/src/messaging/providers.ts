@@ -1,28 +1,34 @@
 import { randomUUID } from "node:crypto";
+import { Logger } from "@nestjs/common";
 import type { MessageChannel } from "./templates/renderer.js";
+import { type EmailSender, emailSenderFromEnv } from "./email-sender.js";
+import { ProviderError } from "./provider-error.js";
+import { TwilioClient, twilioConfigFromEnv } from "./twilio.js";
+
+export { ProviderError };
 
 export interface OutgoingMessage {
   id: string;
   channel: MessageChannel;
   recipientMasked: string | null;
+  /** Full E.164 number or email address. Only lives in memory while sending: it is never stored or logged. */
+  recipient?: string | null;
   subject: string | null;
   text: string;
   html: string | null;
+  /** Values of the approved WhatsApp template ({{1}} zone, {{2}} risk level, {{3}} link). */
+  whatsappTemplate?: Record<string, string>;
 }
 
 export interface SendResult {
   providerMessageId: string;
 }
 
-/** A provider throws ProviderError for failures; `retryable: false` stops the retries right away. */
-export class ProviderError extends Error {
-  constructor(readonly code: string, readonly retryable: boolean) {
-    super(code);
-  }
-}
-
 export interface MessageProvider {
+  /** True when NO channel reaches real people (full simulation). */
   readonly simulated: boolean;
+  /** True when this channel is simulated (it has no real sender configured). */
+  simulatedFor(channel: MessageChannel): boolean;
   send(message: OutgoingMessage): Promise<SendResult>;
 }
 
@@ -37,22 +43,64 @@ export class SimulatedProvider implements MessageProvider {
 
   constructor(private readonly failureRate = 0, private readonly random: () => number = Math.random) {}
 
+  simulatedFor() { return true; }
+
   async send(message: OutgoingMessage): Promise<SendResult> {
     if (this.failureRate > 0 && this.random() < this.failureRate) {
       throw new ProviderError("simulated_transient_failure", true);
     }
     const providerMessageId = `sim_${randomUUID()}`;
-    this.outbox.push({ ...message, providerMessageId, at: new Date() });
+    const { recipient: _discard, ...safe } = message;
+    this.outbox.push({ ...safe, providerMessageId, at: new Date() });
     if (this.outbox.length > 200) this.outbox.shift();
     return { providerMessageId };
   }
 }
 
-export function providerFromEnv(env: NodeJS.ProcessEnv): MessageProvider {
-  // Real providers are out of scope while APP_MODE=simulation; production must plug one in explicitly.
-  if (env.APP_MODE === "production" && env.MESSAGE_PROVIDER && env.MESSAGE_PROVIDER !== "simulated") {
-    throw new Error(`MESSAGE_PROVIDER=${env.MESSAGE_PROVIDER} is not implemented yet`);
+/**
+ * Real delivery: SMS and WhatsApp through Twilio, email through Twilio Email (SendGrid) or Resend. A channel without a configured sender
+ * stays simulated (and is marked as such), so a partial setup never fails silently.
+ */
+export class LiveProvider implements MessageProvider {
+  constructor(
+    private readonly twilio: TwilioClient | null,
+    private readonly email: EmailSender | null,
+    private readonly fallback: SimulatedProvider = new SimulatedProvider(),
+  ) {}
+
+  get simulated() {
+    return (["sms", "whatsapp", "email"] as const).every((c) => this.simulatedFor(c));
   }
+
+  simulatedFor(channel: MessageChannel) {
+    if (channel === "email") return !this.email;
+    return channel === "sms" ? !this.twilio?.canSendSms : !this.twilio?.canSendWhatsapp;
+  }
+
+  async send(message: OutgoingMessage): Promise<SendResult> {
+    if (this.simulatedFor(message.channel)) return this.fallback.send(message);
+    if (!message.recipient) throw new ProviderError("no_verified_recipient", false);
+    if (message.channel === "email") {
+      const id = await this.email!.send({ to: message.recipient, subject: message.subject ?? "PrevIA",
+        text: message.text, html: message.html, idempotencyKey: message.id });
+      return { providerMessageId: id };
+    }
+    const sid = await this.twilio!.sendMessage({ channel: message.channel, to: message.recipient, body: message.text,
+      whatsappTemplate: message.whatsappTemplate });
+    return { providerMessageId: sid };
+  }
+}
+
+export function providerFromEnv(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch = fetch): MessageProvider {
   const rate = Number(env.MESSAGE_SIMULATED_FAILURE_RATE ?? 0);
-  return new SimulatedProvider(Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 0);
+  const simulated = new SimulatedProvider(Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 0);
+  // Real delivery needs APP_MODE=production and credentials. Without them everything is simulated and marked "PRUEBA".
+  if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated") return simulated;
+  const twilioConfig = twilioConfigFromEnv(env);
+  const email = emailSenderFromEnv(env, fetchImpl);
+  if (!twilioConfig && !email) {
+    new Logger("MessageProvider").warn("APP_MODE=production but no Twilio/email credentials: messages are SIMULATED");
+    return simulated;
+  }
+  return new LiveProvider(twilioConfig ? new TwilioClient(twilioConfig, fetchImpl) : null, email, simulated);
 }

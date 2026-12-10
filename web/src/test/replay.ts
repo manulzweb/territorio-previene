@@ -46,6 +46,10 @@ const ROLES: Record<string, readonly string[]> = {
   'POST /api/notifications/:id/approve': ['planner'],
   'GET /api/family/profile': ['family'],
   'POST /api/family/consent': ['family'],
+  'GET /api/family/phone': ['family'],
+  'POST /api/family/phone/request-code': ['family'],
+  'POST /api/family/phone/confirm': ['family'],
+  'DELETE /api/family/phone': ['family'],
   'GET /api/zones/:id/invitations': ['admin', 'planner'],
   'POST /api/zones/:id/invitations': ['planner'],
   'POST /api/households/:id/invitation': ['planner'],
@@ -112,15 +116,29 @@ export interface ReplayState {
   calls: { method: string; path: string; body?: unknown }[];
   notifications: unknown[];
   family: typeof familyProfile;
+  /** Verified number (masked) and pending code, as the simulation-mode API returns them. */
+  phone: { masked: string; verifiedAt: string } | null;
+  pendingPhone: { masked: string; expiresAt: string } | null;
   invitations: InvitationRow[];
 }
+
+/** The replayed API always issues this code (simulation mode shows it on screen). */
+export const REPLAY_PHONE_CODE = '123456';
 
 export const createReplayState = (role: TestRole): ReplayState => ({
   role,
   calls: [],
   notifications: [],
   family: structuredClone(familyProfile),
+  phone: null,
+  pendingPhone: null,
   invitations: invitationRows(),
+});
+
+const phoneStatus = (state: ReplayState) => ({
+  mode: 'simulation' as const,
+  phone: state.phone,
+  pending: state.pendingPhone,
 });
 
 export interface Replayed {
@@ -293,6 +311,31 @@ export function replay(state: ReplayState, method: string, url: URL, body: unkno
       state.family = { ...state.family, consents: [...others, { channel: b.channel, accepted: b.accepted }] };
       return { status: 200, body: state.family };
     }
+    case 'GET /api/family/phone':
+      return { status: 200, body: phoneStatus(state) };
+    case 'POST /api/family/phone/request-code': {
+      const digits = String((body as { phone?: string }).phone ?? '').replace(/\D/g, '');
+      if (!/^(57)?3\d{9}$/.test(digits))
+        return err(
+          400,
+          'VALIDATION_ERROR',
+          'Escriba un celular colombiano de 10 dígitos, por ejemplo 300 123 4567',
+        );
+      const masked = `+57 *** *** ${digits.slice(-4)}`;
+      const expiresAt = new Date(Date.now() + 600_000).toISOString();
+      state.pendingPhone = { masked, expiresAt };
+      return { status: 200, body: { masked, expiresAt, mode: 'simulation', demoCode: REPLAY_PHONE_CODE } };
+    }
+    case 'POST /api/family/phone/confirm':
+      if (!state.pendingPhone || (body as { code?: string }).code !== REPLAY_PHONE_CODE)
+        return err(400, 'CODE_INVALID', 'Código incorrecto. Le quedan 4 intentos.');
+      state.phone = { masked: state.pendingPhone.masked, verifiedAt: new Date().toISOString() };
+      state.pendingPhone = null;
+      return { status: 200, body: phoneStatus(state) };
+    case 'DELETE /api/family/phone':
+      state.phone = null;
+      state.pendingPhone = null;
+      return { status: 200, body: phoneStatus(state) };
     default:
       return err(404, 'NOT_FOUND', `Sin respuesta grabada para ${key}`);
   }

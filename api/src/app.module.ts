@@ -19,6 +19,7 @@ import { FamilyController, FamilyInvitationsController } from "./family/family.c
 import { SessionsController } from "./sessions/sessions.controller.js";
 import { SessionsService } from "./sessions/sessions.service.js";
 import { FamilyService } from "./family/family.service.js";
+import { PhonesModule } from "./phones/phones.module.js";
 import { MessagingModule } from "./messaging/messaging.module.js";
 import { AuditModule } from "./audit/audit.module.js";
 import { ConsentModule } from "./consent/consent.module.js";
@@ -27,7 +28,7 @@ import { ReportsModule } from "./reports/reports.module.js";
 
 @Module({
   imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule,
-    MessagingModule, AuditModule, FieldModule, ConsentModule, ReportsModule],
+    MessagingModule, PhonesModule, AuditModule, FieldModule, ConsentModule, ReportsModule],
   controllers: [HealthController, MeController, IngestionsController, AlertsController, IndicatorsController,
     NotificationsController, FamilyController, FamilyInvitationsController, SessionsController, UsersController],
   providers: [IngestionsService, PipelineRunner, NotificationsService, FamilyService, SessionsService],
