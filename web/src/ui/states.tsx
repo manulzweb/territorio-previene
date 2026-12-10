@@ -7,7 +7,7 @@ import styles from './shared.module.css';
 export function LoadingState({ label = 'Cargando datos del motor…' }: { label?: string }) {
   return (
     <div role="status" className={styles.state}>
-      <StateArt kind="loading" className={styles.stateArt} style={{ inlineSize: "7rem" }} />
+      <StateArt kind="loading" className={styles.stateArt} style={{ inlineSize: '7rem' }} />
       <p>{label}</p>
     </div>
   );

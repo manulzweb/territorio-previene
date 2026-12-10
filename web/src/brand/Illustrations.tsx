@@ -13,7 +13,7 @@ const wave = (y: number, amp: number, w = 240) =>
 
 /** Used by EmptyState / ErrorState. A dry creek bed with a lone roof: nothing published yet. */
 export function StateArt({
-  kind = "empty",
+  kind = 'empty',
   className,
   style,
 }: {
