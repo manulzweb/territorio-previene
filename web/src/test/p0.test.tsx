@@ -23,9 +23,11 @@ describe('P-01 reduction target in Indicators', () => {
     expect(within(section).getByText('Críticos atendidos').parentElement).toHaveTextContent(
       `${t.criticalMitigated} se mitigan con obras · ${t.criticalRelocated} se reubican`,
     );
-    expect(within(section).getByText('Personas que salen de riesgo crítico').parentElement).toHaveTextContent(
-      '625',
-    );
+    // People and vulnerable groups are never displayed (src/config/privacy.ts).
+    expect(section).not.toHaveTextContent('Personas que salen de riesgo crítico');
+    expect(section).not.toHaveTextContent('discapacidad');
+    expect(screen.queryByText('Personas por nivel')).not.toBeInTheDocument();
+    expect(screen.queryByText('Personas vulnerables en riesgo crítico hoy')).not.toBeInTheDocument();
     // Official sample: 408 / 315 / 121 / 66
     const levels = screen.getByRole('region', { name: 'Inmuebles por nivel' });
     for (const n of ['408', '315', '121', '66']) expect(levels).toHaveTextContent(n);
@@ -48,9 +50,8 @@ describe('P-04 full plan by zone', () => {
     const comparison = screen.getByRole('table', { name: 'Comparación de mitigar y reubicar' });
     expect(within(comparison).getByRole('columnheader', { name: 'Mitigar' })).toBeVisible();
     expect(within(comparison).getByRole('columnheader', { name: 'Reubicar' })).toBeVisible();
-    expect(within(comparison).getByRole('row', { name: /Personas que salen de crítico/ })).toHaveTextContent(
-      '66',
-    );
+    expect(within(comparison).queryByRole('row', { name: /Personas que salen de crítico/ })).toBeNull();
+    expect(within(comparison).getByRole('row', { name: /Inmuebles que salen de crítico/ })).toBeVisible();
     const zoneLink = screen.getByRole('link', { name: `Ver en el mapa: zona ${first.zoneId}` });
     expect(zoneLink).toHaveAttribute('href', expect.stringContaining(`zoneId=${first.zoneId}`));
     const propertyLinks = screen.getAllByRole('link', { name: /Ver INM-\d+ en el mapa/ });

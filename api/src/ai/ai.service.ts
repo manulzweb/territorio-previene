@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { showPeople } from "../common/privacy.js";
 import { PlanService } from "../plan/plan.service.js";
 import type { PlanZone } from "../plan/types.js";
 import { MEASURE_LABEL } from "../plan/plan.engine.js";
@@ -41,14 +42,13 @@ export function zoneFacts(z: PlanZone) {
     medida_principal: MEASURE_LABEL[z.measure],
     regla: z.rule,
     inmuebles: z.propertyCount,
-    personas: z.peopleCount,
+    ...(showPeople() ? { personas: z.peopleCount, personas_que_salen_de_critico: z.target.criticalPeopleLowered } : {}),
     altos_y_criticos: z.highCriticalProperties,
     porcentaje_altos_y_criticos: Math.round(z.highCriticalShare * 1000) / 10,
     criticos_antes: z.target.criticalBefore,
     criticos_despues: z.target.criticalAfter,
     criticos_se_mitigan: z.target.criticalMitigated,
     criticos_se_reubican: z.target.criticalRelocated,
-    personas_que_salen_de_critico: z.target.criticalPeopleLowered,
     hogares_alcanzables_por_aviso: z.reachableHouseholds,
     visitas_tecnicas_pendientes: z.technicalVisits,
     costo_conocido_cop: z.cost?.knownTotalCop ?? null,
@@ -69,7 +69,7 @@ const TOOLS: ChatTool[] = [
     type: "function",
     function: {
       name: "get_zone_plan",
-      description: "Devuelve el plan de una zona (por ejemplo ZI-01): medida, críticos que se mitigan o reubican, personas y costo.",
+      description: "Devuelve el plan de una zona (por ejemplo ZI-01): medida, críticos que se mitigan o reubican y costo.",
       parameters: { type: "object", properties: { zone_id: { type: "string", description: "Código de la zona, p. ej. ZI-01" } }, required: ["zone_id"] },
     },
   },
@@ -77,7 +77,7 @@ const TOOLS: ChatTool[] = [
     type: "function",
     function: {
       name: "get_plan_totals",
-      description: "Totales del plan completo: zonas, inmuebles, personas, críticos antes y después, cuántos se mitigan y cuántos se reubican.",
+      description: "Totales del plan completo: zonas, inmuebles, críticos antes y después, cuántos se mitigan y cuántos se reubican.",
       parameters: { type: "object", properties: {} },
     },
   },
@@ -175,10 +175,9 @@ export class AiService {
       if (name === "get_plan_totals") {
         const s = result.summary;
         return {
-          zonas: s.zoneCount, inmuebles: s.propertyCount, personas: s.peopleCount,
+          zonas: s.zoneCount, inmuebles: s.propertyCount, ...(showPeople() ? { personas: s.peopleCount, personas_que_salen_de_critico: s.target.criticalPeopleLowered } : {}),
           criticos_antes: s.target.criticalBefore, criticos_despues: s.target.criticalAfter,
           criticos_se_mitigan: s.target.criticalMitigated, criticos_se_reubican: s.target.criticalRelocated,
-          personas_que_salen_de_critico: s.target.criticalPeopleLowered,
         };
       }
       return { error: `Herramienta desconocida: ${name}.` };

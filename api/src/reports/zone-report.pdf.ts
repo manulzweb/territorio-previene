@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
+import { showPeople } from "../common/privacy.js";
 import { RISK_LEVELS } from "../plan/types.js";
 import {
   bogotaDate, cop, HAZARD_LABEL, LEVEL_COLOR, LEVEL_LABEL, MEASURE_LABEL, pct, type ZoneReportModel,
@@ -132,12 +133,12 @@ function header(doc: Doc, m: ZoneReportModel) {
 function kpis(doc: Doc, m: ZoneReportModel) {
   const items: Array<[string, string]> = [
     ["Inmuebles", String(m.totalProperties)],
-    ["Personas en el plan", String(m.zone.peopleCount)],
+    ...(showPeople() ? [["Personas en el plan", String(m.zone.peopleCount)] as [string, string]] : []),
     ["Altos y críticos", pct(m.zone.highCriticalProperties, m.totalProperties)],
     ["Índice de prioridad", m.zone.priorityIndex.toFixed(2)],
   ];
   const top = doc.y + 10;
-  const w = (width(doc) - 3 * 10) / 4;
+  const w = (width(doc) - (items.length - 1) * 10) / items.length;
   items.forEach(([label, value], i) => {
     const x = MARGIN + i * (w + 10);
     doc.roundedRect(x, top, w, 52, 8).lineWidth(0.8).fillAndStroke("#FFFDF8", RULE);
@@ -215,10 +216,12 @@ function plan(doc: Doc, m: ZoneReportModel) {
     `Medida principal de la zona: ${MEASURE_LABEL[m.zone.measure]} (${m.zone.rule.split(" ")[0] ?? ""}). Las cuatro medidas se evalúan en orden: reubicar, mitigar, vigilar y controlar, comunicar.`,
     MARGIN, doc.y, { width: width(doc) });
   doc.moveDown(0.5);
+  const people = showPeople();
   table(doc, [
     { title: "Regla", width: 34 }, { title: "Medida", width: 90 }, { title: "Inmuebles", width: 52, align: "right" },
-    { title: "Personas", width: 50, align: "right" }, { title: "Criterio aplicado", width: 290 },
-  ], m.measures.map((l) => [l.ruleId, l.label, String(l.properties), String(l.people), l.description]));
+    ...(people ? [{ title: "Personas", width: 50, align: "right" as const }] : []),
+    { title: "Criterio aplicado", width: people ? 290 : 340 },
+  ], m.measures.map((l) => [l.ruleId, l.label, String(l.properties), ...(people ? [String(l.people)] : []), l.description]));
 }
 
 function target(doc: Doc, m: ZoneReportModel) {
@@ -226,21 +229,25 @@ function target(doc: Doc, m: ZoneReportModel) {
   sectionTitle(doc, "Meta de reducción (escenario proyectado)");
   const lines = [
     `Inmuebles críticos: ${t.criticalBefore} → ${t.criticalAfter} (${t.criticalLowered} salen del nivel crítico).`,
-    `Inmuebles que bajan al menos un nivel: ${t.propertiesLowered} (${t.propertiesLoweredByMitigation} por mitigación, ${t.propertiesLoweredByRelocation} por reubicación), con ${t.peopleLowered} personas.`,
-    `Personas en inmuebles críticos: ${t.criticalPeopleBefore} → ${t.criticalPeopleAfter}.`,
-    `Población vulnerable en críticos (menores de 5, adultos mayores, discapacidad): ${t.vulnerableCriticalBefore.childrenUnder5}/${t.vulnerableCriticalBefore.olderAdults}/${t.vulnerableCriticalBefore.peopleWithDisability} → ${t.vulnerableCriticalAfter.childrenUnder5}/${t.vulnerableCriticalAfter.olderAdults}/${t.vulnerableCriticalAfter.peopleWithDisability}.`,
+    `Inmuebles que bajan al menos un nivel: ${t.propertiesLowered} (${t.propertiesLoweredByMitigation} por mitigación, ${t.propertiesLoweredByRelocation} por reubicación).`,
+    ...(showPeople() ? [
+      `Personas en inmuebles críticos: ${t.criticalPeopleBefore} → ${t.criticalPeopleAfter}.`,
+      `Población vulnerable en críticos (menores de 5, adultos mayores, discapacidad): ${t.vulnerableCriticalBefore.childrenUnder5}/${t.vulnerableCriticalBefore.olderAdults}/${t.vulnerableCriticalBefore.peopleWithDisability} → ${t.vulnerableCriticalAfter.childrenUnder5}/${t.vulnerableCriticalAfter.olderAdults}/${t.vulnerableCriticalAfter.peopleWithDisability}.`,
+    ] : []),
     `Hogares alcanzables por comunicación con autorización: ${m.zone.reachableHouseholds}. Visitas técnicas que genera el plan: ${m.zone.technicalVisits}.`,
   ];
   if (m.visits) lines.push(`Visitas de campo registradas en la edición vigente: ${m.visits.done} realizadas, ${m.visits.pending} pendientes.`);
   doc.font(FONT).fontSize(9).fillColor(INK);
   for (const l of lines) { ensureSpace(doc, 16); doc.text(`•  ${l}`, MARGIN, doc.y, { width: width(doc) }); doc.moveDown(0.2); }
   if (m.zone.sensitivity.length) {
+    const people = showPeople();
     doc.moveDown(0.4);
     const label = { optimistic: "Optimista", base: "Base", conservative: "Conservador" } as const;
     table(doc, [
       { title: "Sensibilidad (±20 %)", width: 120 }, { title: "Críticos después", width: 90, align: "right" },
-      { title: "Inmuebles que bajan", width: 90, align: "right" }, { title: "Personas", width: 80, align: "right" },
-    ], m.zone.sensitivity.map((s) => [label[s.label], String(s.criticalAfter), String(s.propertiesLowered), String(s.peopleLowered)]));
+      { title: "Inmuebles que bajan", width: 90, align: "right" },
+      ...(people ? [{ title: "Personas", width: 80, align: "right" as const }] : []),
+    ], m.zone.sensitivity.map((s) => [label[s.label], String(s.criticalAfter), String(s.propertiesLowered), ...(people ? [String(s.peopleLowered)] : [])]));
   }
 }
 
@@ -265,7 +272,7 @@ function properties(doc: Doc, m: ZoneReportModel) {
     { title: "#", width: 24, align: "right" }, { title: "Inmueble", width: 80 }, { title: "Nivel actual", width: 70 },
     { title: "Proyectado", width: 70 }, { title: "Medida principal", width: 130 }, { title: "Personas", width: 54, align: "right" },
   ], m.topProperties.map((p) => [String(p.order), p.propertyId, `${LEVEL_LABEL[p.levelBefore]} (${p.scoreBefore.toFixed(1)})`,
-    `${LEVEL_LABEL[p.levelAfter]} (${p.scoreAfter.toFixed(1)})`, MEASURE_LABEL[p.mainMeasure], String(p.people)]));
+    `${LEVEL_LABEL[p.levelAfter]} (${p.scoreAfter.toFixed(1)})`, MEASURE_LABEL[p.mainMeasure], ...(showPeople() ? [String(p.people)] : [])]));
   doc.moveDown(0.3).font(FONT).fontSize(8).fillColor(MUTED).text(
     "Sin datos personales: solo identificadores de inmueble. La reubicación reduce la exposición; el riesgo físico del sitio original persiste.",
     MARGIN, doc.y, { width: width(doc) });

@@ -22,7 +22,6 @@ export interface ColumnInput {
   lat: number;
   level: RiskLevel;
   score: number;
-  people: number;
 }
 
 /** Representative score used to size a column whose level changes in a simulated scenario. */
@@ -33,7 +32,17 @@ const LEVEL_SCORE: Record<RiskLevel, number> = { low: 12, medium: 38, high: 62, 
  * from the whole city (zoom 11) down to a single block (zoom 17), instead of vanishing when zoomed out.
  */
 export const columnUnits = (score: number) => 5 + (Math.max(0, Math.min(100, score)) / 100) ** 1.3 * 80;
-const widthUnits = (people: number) => 3.6 + Math.sqrt(Math.max(0, people)) * 0.8;
+/** Constant column width: the number of people living in a property is never encoded in the map. */
+const COLUMN_WIDTH_UNITS = 8;
+
+/**
+ * Metres per drawn pixel for columns and rings. Fixed-size markers (scale = metres per screen pixel) pile into blobs when
+ * the map is zoomed out and look detached from the ground when it moves; true geographic size makes them vanish.
+ * A square root of the zoom factor keeps them readable at every zoom without growing out of proportion.
+ */
+const SCALE_REFERENCE_M = 10;
+export const dampedScale = (metersPerPixel: number): number =>
+  SCALE_REFERENCE_M * Math.sqrt(metersPerPixel / SCALE_REFERENCE_M);
 const METRES_PER_PIXEL_AT_ZOOM_0 = 78271.517 / 1; // equator, 512 px tiles
 
 const rgb = (hex: string) => Color3.FromHexString(hex);
@@ -377,8 +386,9 @@ export class RiskColumnsLayer implements CustomLayerInterface {
   private syncScale() {
     const map = this.map;
     if (!map) return;
-    const mpp =
+    const raw =
       (METRES_PER_PIXEL_AT_ZOOM_0 * Math.cos((this.origin.lat * Math.PI) / 180)) / 2 ** map.getZoom();
+    const mpp = dampedScale(raw);
     if (Math.abs(mpp - this.mpp) / this.mpp > 0.01) {
       this.mpp = mpp;
       this.dirtyMatrices = true;
@@ -421,7 +431,7 @@ export class RiskColumnsLayer implements CustomLayerInterface {
         const pos = this.localPos[i];
         if (!item || !pos) continue;
         const h = Math.max((this.current[i] ?? 0) * this.mpp, 1);
-        const w = Math.max(widthUnits(item.people) * this.mpp, 6);
+        const w = Math.max(COLUMN_WIDTH_UNITS * this.mpp, 6);
         scale.set(w, w, h);
         position.set(pos[0], pos[1], h / 2);
         Matrix.ComposeToRef(scale, Quaternion.Identity(), position, scratch);
@@ -494,7 +504,7 @@ export class RiskColumnsLayer implements CustomLayerInterface {
       const pos = this.localPos[i];
       if (!pos) return;
       const phase = this.pulse ? (t + (i % 7) / 7) % 1 : 0.35;
-      const radius = (7 + phase * 22) * this.mpp;
+      const radius = (5 + phase * 13) * this.mpp;
       scale.set(radius, radius, 1);
       position.set(pos[0], pos[1], 1.5 + this.mpp * 0.2);
       Matrix.ComposeToRef(scale, Quaternion.Identity(), position, scratch);

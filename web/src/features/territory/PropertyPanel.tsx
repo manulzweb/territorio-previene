@@ -1,3 +1,4 @@
+import { SHOW_PEOPLE } from '@/config/privacy';
 import { Alert, Button, Drawer, Tag } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -277,15 +278,19 @@ function PropertyDetails({
               </Link>{' '}
               <span className={styles.muted}>· {HAZARD_LABEL[d.hazardType]}</span>
             </dd>
-            <dt className={styles.muted}>Personas</dt>
-            <dd className={styles.numeric}>
-              {formatInt(d.people)}
-              <span className={styles.muted}>
-                {' '}
-                ({d.childrenUnder5 ?? 0} &lt;5 · {d.olderAdults ?? 0} mayores · {d.peopleWithDisability ?? 0}{' '}
-                disc.)
-              </span>
-            </dd>
+            {SHOW_PEOPLE && (
+              <>
+                <dt className={styles.muted}>Personas</dt>
+                <dd className={styles.numeric}>
+                  {formatInt(d.people)}
+                  <span className={styles.muted}>
+                    {' '}
+                    ({d.childrenUnder5 ?? 0} &lt;5 · {d.olderAdults ?? 0} mayores ·{' '}
+                    {d.peopleWithDisability ?? 0} disc.)
+                  </span>
+                </dd>
+              </>
+            )}
           </dl>
           {d.flags.length > 0 && (
             <div className={styles.flags}>
