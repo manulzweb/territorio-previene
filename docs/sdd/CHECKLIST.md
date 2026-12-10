@@ -5,9 +5,9 @@ Actualizado: 2026-12-09. Leyenda: `[x]` hecho y verificado · `[~]` en curso o h
 
 ## 1. Entregables oficiales del reto
 - [~] **1 Prototipo funcional** · claude-backend / frontend · API y frontend (Tailwind, datos reales, 5 roles) verificados juntos sin Docker; falta empaquetado probado en Docker · [`api/README.md`](../../api/README.md)
-- [~] **2 Modelo de riesgo + `resultados_riesgo.csv`** · codex-risk · modelo especificado en [`09-risk-engine.md`](09-risk-engine.md); falta implementarlo y generar el CSV (T04/T05)
-- [ ] **3 Plan de prevención por zona con meta (inmuebles y personas)** · por asignar · reglas en [`10-intervention-optimizer.md`](10-intervention-optimizer.md) (T06/T07)
-- [~] **4 Documento de integración (≤ 3 págs.)** · claude-backend · borrador en [`25-documento-integracion.md`](25-documento-integracion.md); falta exportar y revisar (T14)
+- [x] **2 Modelo de riesgo y CSV** · [OFICIAL-1](09-risk-engine.md) y [CSV exportado desde la API](../../deliverables/risk-results.csv) (T04/T05).
+- [x] **3 Plan por zona y meta** · [CSV exportado desde la API](../../deliverables/prevention-plan.csv) con orden, medidas y reducción proyectada (T06/T07).
+- [x] **4 Documento de integración** · [PDF de dos páginas](../../deliverables/integration.pdf) (T14).
 - [~] **5 Pitch 5 + 5 min con demo** · guion en [`21-pitch-strategy.md`](21-pitch-strategy.md); falta ensayo (T13)
 
 ## 2. Alcance obligatorio (RF-01 a RF-08)

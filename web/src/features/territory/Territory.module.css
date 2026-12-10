@@ -189,3 +189,9 @@
   width: 17px;
   height: 8px;
 }
+
+.noZone {
+  padding: 1.5rem 2rem;
+  display: grid;
+  gap: 1rem;
+}

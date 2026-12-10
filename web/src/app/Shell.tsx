@@ -9,7 +9,7 @@ import type { Role, Session } from '@/lib/api/types';
 import { signOut, sessionQuery } from '@/lib/auth/session';
 import { ROLE_LABEL } from '@/lib/labels';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
-import { navFor } from './nav';
+import { NAV_GROUP_LABEL, navFor, type NavGroup } from './nav';
 import styles from './Shell.module.css';
 
 export function Brand({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
@@ -26,14 +26,14 @@ export function Brand({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   );
 }
 
-function ModeBadge() {
+function ModeBadge({ showMethod }: { showMethod: boolean }) {
   const { data } = useQuery(queries.config());
   if (!data) return null;
 
   return (
     <span className={styles.mode} data-mode={data.appMode}>
       <span>{data.appMode === 'simulation' ? 'Modo simulación' : 'Producción'}</span>
-      {data.methodId && <span className={styles.method}>{data.methodId}</span>}
+      {showMethod && data.methodId && <span className={styles.method}>{data.methodId}</span>}
     </span>
   );
 }
@@ -46,20 +46,13 @@ const WORKSPACE: Record<Role, string> = {
   public: 'Consulta pública',
 };
 
-const NAV_GROUPS = [
-  { label: 'Operación', match: (to: string) => to.startsWith('/admin') },
-  { label: 'Planeación', match: (to: string) => to.startsWith('/planner') },
-  { label: 'Trabajo en campo', match: (to: string) => to.startsWith('/field') },
-  { label: 'Hogar', match: (to: string) => to === '/family' },
-  { label: 'Servicios', match: (to: string) => to.startsWith('/account') || to === '/public' },
-];
-
 function Navigation({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const items = navFor(role);
   return (
     <nav aria-label="Secciones" className={styles.navigation}>
-      {NAV_GROUPS.map(({ label, match }) => {
-        const group = items.filter(({ to }) => match(to));
+      {(Object.keys(NAV_GROUP_LABEL) as NavGroup[]).map((key) => {
+        const label = NAV_GROUP_LABEL[key];
+        const group = items.filter((item) => item.group === key);
         if (!group.length) return null;
         return (
           <div key={label} className={styles.navGroup}>
@@ -178,7 +171,8 @@ export function Shell({ session, fullBleed }: { session: Session | null | undefi
           <Brand />
         </div>
         <div className={styles.headerStatus}>
-          <ModeBadge />
+          {/* The risk method id is for technical staff, not for families or the public. */}
+          <ModeBadge showMethod={role !== 'family' && role !== 'public'} />
         </div>
         <UserMenu session={session} />
       </header>

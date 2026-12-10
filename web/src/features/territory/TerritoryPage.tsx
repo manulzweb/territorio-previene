@@ -5,7 +5,8 @@ import type { PickingInfo } from '@deck.gl/core';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import type { TerritorySearch } from '@/app/router';
-import { downloadFile } from '@/lib/api/client';
+import { formatScore } from '@/config/format';
+import { ApiError, downloadFile } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import { RISK_LEVELS, type LevelCounts, type PointFeature, type PropertyFeature } from '@/lib/api/types';
 import { HAZARD_LABEL, LEVEL_LABEL, MEASURE_LABEL } from '@/lib/labels';
@@ -27,8 +28,9 @@ import { Legend } from '@/map/Legend';
 import { DENSITY_COLORS } from '@/map/palette';
 import { useMapUi } from '@/map/store';
 import { LevelDistribution } from '@/ui/LevelDistribution';
+import { PageHeader } from '@/ui/PageHeader';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
-import { ErrorState, LoadingState } from '@/ui/states';
+import { EmptyState, ErrorState, LoadingState } from '@/ui/states';
 import { PriorityList } from './PriorityList';
 import { PropertyPanel } from './PropertyPanel';
 import styles from './Territory.module.css';
@@ -167,7 +169,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
     if (!o) return null;
     if (info.layer?.id === LAYER_IDS.property) {
       const p = (o as PropertyFeature).properties;
-      return `${p.propertyId} · ${LEVEL_LABEL[p.level]} (${p.score.toFixed(1)})\n${p.neighborhood} · ${p.people} personas`;
+      return `${p.propertyId} · ${LEVEL_LABEL[p.level]} (${formatScore(p.score)})\n${p.neighborhood} · ${p.people} personas`;
     }
     const props = o.properties as Record<string, unknown>;
     return Object.entries(props)
@@ -177,6 +179,16 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   };
 
   if (all.isPending) return <LoadingState label="Cargando inmuebles calculados por el motor…" />;
+  // A field account without an assigned zone gets 403: that is a pending setup step, not a failure.
+  if (all.error instanceof ApiError && all.error.status === 403)
+    return (
+      <div className={styles.noZone}>
+        <PageHeader title="Mapa de campo" />
+        <EmptyState title="Aún no tiene una zona asignada">
+          <p>Cuando planeación le asigne una zona, aquí verá sus inmuebles y su nivel de riesgo.</p>
+        </EmptyState>
+      </div>
+    );
   if (all.error || !all.data) return <ErrorState error={all.error} onRetry={() => void all.refetch()} />;
 
   const hasFilters = Boolean(
