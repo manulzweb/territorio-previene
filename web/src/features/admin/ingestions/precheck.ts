@@ -251,3 +251,12 @@ export async function precheckFile(kind: FileKind, file: File): Promise<FilePrec
   const text = await file.text();
   return kind === 'zones' ? precheckZones(file.name, text) : precheckCsv(kind, file.name, text);
 }
+
+/** Guesses which challenge file this is from its name, so the admin can pick all three at once. */
+export function guessKind(name: string): FileKind | null {
+  const n = name.toLowerCase();
+  if (n.endsWith('.geojson') || n.endsWith('.json') || n.includes('zona')) return 'zones';
+  if (n.includes('hogar') || n.includes('household')) return 'households';
+  if (n.includes('inmueble') || n.includes('propert') || n.includes('predio')) return 'properties';
+  return null;
+}

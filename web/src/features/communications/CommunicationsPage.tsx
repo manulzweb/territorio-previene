@@ -69,28 +69,26 @@ function AlertCard({
       <div className={styles.rowHeader}>
         <div>
           <h3>{alert.zoneName}</h3>
-          <span className={styles.code}>
-            {alert.zoneId} · estación {alert.stationId}
-          </span>
+          <span className={styles.muted}>Pluviómetro {alert.stationId}</span>
         </div>
         <Tag color={alert.active ? 'error' : undefined}>{alert.active ? 'Activa' : 'Histórica'}</Tag>
       </div>
       <dl className={styles.measurements}>
         <div>
-          <dt>Pico</dt>
+          <dt>Lluvia más fuerte</dt>
           <dd>{alert.peakMmH} mm/h</dd>
         </div>
         <div>
-          <dt>Umbral</dt>
+          <dt>Límite de la zona</dt>
           <dd>{alert.thresholdMmH} mm/h</dd>
         </div>
         <div>
-          <dt>Excedencias</dt>
+          <dt>Veces que lo superó</dt>
           <dd>{alert.exceedances}</dd>
         </div>
       </dl>
       <div className={styles.rowHeader}>
-        <span className={styles.muted}>Último pico: {alert.peakAt}</span>
+        <span className={styles.muted}>Lluvia más fuerte el {alert.peakAt}</span>
         {/* Only active alerts can be turned into a notice; past peaks are context. */}
         {canCreate && alert.active && (
           <Button type="primary" onClick={onPrepare}>
@@ -217,14 +215,19 @@ export default function CommunicationsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Alertas y comunicaciones"
-        description="Alertas calculadas con la lluvia horaria de las estaciones frente al umbral de cada zona. Modo de prueba: los envíos son simulados y se marcan como PRUEBA."
+        title="Alertas por lluvia"
+        description="Cuando llueve más de lo que aguanta una zona, aparece aquí una alerta. Prepare el aviso y apruébelo para que llegue a los hogares que aceptaron recibirlo. En modo de prueba los envíos son simulados y se marcan como PRUEBA."
       />
       <div className={styles.split}>
-        <OperationsSection title="Alertas por lluvia" actions={<ProvenanceTag provenance="calculated" />}>
+        <OperationsSection title="Zonas con alerta">
           <QueryBoundary query={alerts}>
             {(list) => {
-              if (!list.length) return <EmptyState title="Sin alertas por lluvia" />;
+              if (!list.length)
+                return (
+                  <EmptyState title="No hay alertas por lluvia">
+                    Cuando una zona supere su límite de lluvia, la verá aquí.
+                  </EmptyState>
+                );
               const byPeak = [...list].sort((a, b) => b.peakMmH - a.peakMmH);
               const active = byPeak.filter((a) => a.active);
               const past = byPeak.filter((a) => !a.active);
@@ -256,7 +259,7 @@ export default function CommunicationsPage() {
             }}
           </QueryBoundary>
         </OperationsSection>
-        <OperationsSection title="Historial de notificaciones">
+        <OperationsSection title="Avisos enviados">
           <QueryBoundary query={notifications}>
             {(list) =>
               list.length ? (
@@ -269,10 +272,10 @@ export default function CommunicationsPage() {
                   scroll={{ x: 580 }}
                 />
               ) : (
-                <EmptyState title="Aún no hay notificaciones">
+                <EmptyState title="Aún no ha enviado avisos">
                   {canCreate
-                    ? 'Prepare una alerta desde la lista de la izquierda.'
-                    : 'Solo el rol de prevención puede crear avisos.'}
+                    ? 'Pulse «Preparar alerta» en una zona con alerta activa.'
+                    : 'Los avisos los prepara el equipo de prevención.'}
                 </EmptyState>
               )
             }

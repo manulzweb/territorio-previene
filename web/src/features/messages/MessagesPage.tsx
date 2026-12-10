@@ -72,16 +72,10 @@ function MessageDetail({ id, onClose }: { id: string | null; onClose: () => void
                 {CHANNEL_LABEL[m.channel]} → {m.recipientMasked ?? 'sin destinatario'}
               </dd>
               <dt className={styles.muted}>Zona</dt>
-              <dd>
-                {m.zoneName} <span className={styles.code}>({m.zoneId})</span>
-              </dd>
+              <dd>{m.zoneName}</dd>
               <dt className={styles.muted}>Nivel</dt>
               <dd>
-                <RiskBadge level={m.riskLevel} /> <span className={styles.muted}>prioridad {m.priority}</span>
-              </dd>
-              <dt className={styles.muted}>Plantilla</dt>
-              <dd className={styles.code}>
-                {m.templateId} · v{m.templateVersion}
+                <RiskBadge level={m.riskLevel} />
               </dd>
               {m.lastError && (
                 <>
@@ -97,7 +91,9 @@ function MessageDetail({ id, onClose }: { id: string | null; onClose: () => void
               <pre className={styles.preview}>{m.bodyText}</pre>
             )}
             {retry.error && <Alert type="error" showIcon title={retry.error.message} />}
-            {retry.isSuccess && <Alert type="success" showIcon title="Mensaje enviado de nuevo a la cola." />}
+            {retry.isSuccess && (
+              <Alert type="success" showIcon title="Listo: se intentará enviar de nuevo." />
+            )}
           </div>
         )}
       </QueryBoundary>
@@ -110,7 +106,7 @@ function TemplatePreviewPanel() {
   const [level, setLevel] = useState<RiskLevel>('critical');
   const q = useQuery(messageQueries.preview(channel, level));
   return (
-    <OperationsSection title="Vista previa de plantillas">
+    <OperationsSection title="Cómo se ven los mensajes">
       <div className={styles.body}>
         <div className={styles.controlRow}>
           <Segmented
@@ -159,9 +155,8 @@ export default function MessagesPage() {
   return (
     <PageContainer>
       <PageHeader
-        eyebrow="Administración · cola de mensajes"
         title="Mensajes a hogares"
-        description="Estado de los mensajes por correo, SMS y WhatsApp. Solo se envían a hogares con consentimiento vigente (Ley 1581), comprobado al encolar y al enviar."
+        description="Avisos por correo, SMS y WhatsApp. Solo se envían a hogares que aceptaron recibirlos."
       />
       <QueryBoundary query={dashboard}>
         {(d) => (
@@ -170,7 +165,7 @@ export default function MessagesPage() {
               <Stat
                 label="Pendientes"
                 value={formatInt(d.totals.pending)}
-                hint={`Cola ${d.queue.backend === 'bullmq' ? 'BullMQ' : 'en memoria'} · ${d.queue.ratePerMinute}/min`}
+                hint={`Se envían hasta ${d.queue.ratePerMinute} por minuto`}
                 tone="accent"
               />
               <Stat
@@ -182,14 +177,14 @@ export default function MessagesPage() {
               <Stat
                 label="Fallidos"
                 value={formatInt(d.totals.failed)}
-                hint={`${formatInt(d.lastHour.failed)} en la última hora · ${d.queue.attempts} intentos`}
+                hint={`${formatInt(d.lastHour.failed)} en la última hora · se reintenta ${d.queue.attempts} veces`}
                 tone={d.totals.failed ? 'critical' : 'default'}
               />
               <Stat
                 label="Cancelados"
                 value={formatInt(d.totals.cancelled)}
                 hint={
-                  d.mode === 'simulation' ? 'Modo simulación: proveedores simulados' : 'Proveedores reales'
+                  d.mode === 'simulation' ? 'Prueba: no llega a nadie de verdad' : 'Hogar retiró su permiso'
                 }
               />
             </div>
@@ -251,7 +246,7 @@ export default function MessagesPage() {
         )}
       </QueryBoundary>
       <OperationsSection
-        title="Bandeja de salida"
+        title="Todos los mensajes"
 
         actions={
           <div className={styles.controlRow}>
@@ -296,9 +291,8 @@ export default function MessagesPage() {
                   scroll={{ x: 800 }}
                   dataSource={page.items}
                   columns={[
-                    { title: 'Prioridad', dataIndex: 'priority', align: 'right' },
                     {
-                      title: 'Zona · inmueble',
+                      title: 'Zona',
                       key: 'property',
                       render: (_, message) => (
                         <>
@@ -309,7 +303,6 @@ export default function MessagesPage() {
                           >
                             {message.zoneName}
                           </Button>
-                          <span className={`${styles.code} ${styles.block}`}>{message.propertyId}</span>
                         </>
                       ),
                     },

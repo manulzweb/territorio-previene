@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -32,7 +33,16 @@ function installHandlers(...handlers: Handler[]) {
 
 function wrap(children: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}>{children}</QueryClientProvider>);
+  const root = createRootRoute({ component: () => <>{children}</> });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 const decision = (channel: 'sms' | 'whatsapp' | 'email', basis: string) => ({
@@ -90,12 +100,12 @@ describe('audit log page', () => {
       }),
     );
     wrap(<AuditLogPage />);
-    expect(await screen.findByText('Publicó una edición')).toBeInTheDocument();
-    expect(screen.getByText('Fallido (400)')).toBeInTheDocument();
+    expect(await screen.findByText('Publicó datos')).toBeInTheDocument();
+    expect(screen.getByText('Con error')).toBeInTheDocument();
     expect(screen.getByText('admin@example.test')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cargar más' }));
     await waitFor(() => expect(requested.some((q) => q.includes('before=8'))).toBe(true));
-    const csv = screen.getByRole<HTMLAnchorElement>('link', { name: 'Exportar CSV' });
+    const csv = screen.getByRole<HTMLAnchorElement>('link', { name: 'Descargar para Excel' });
     expect(new URL(csv.href).pathname).toBe('/api/audit-log.csv');
   });
 });
@@ -126,7 +136,7 @@ describe('field visits page', () => {
       ),
     );
     wrap(<FieldVisitsPage />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Registrar visita a INM-00062' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Calle 47 # 44-6.*Registrar visita/ }));
     expect(screen.getByRole('button', { name: 'Guardar visita' })).toBeDisabled();
     expect(screen.getByText(/Es obligatoria/)).toBeInTheDocument();
   });
@@ -169,11 +179,11 @@ describe('consent capture (Ley 1581)', () => {
     wrap(<ConsentCapture propertyId="INM-00001" visitId="11111111-1111-1111-1111-111111111111" />);
     expect(await screen.findByText(/Ley 1581/)).toBeInTheDocument();
     const whatsapp = screen.getByRole('group', { name: 'WhatsApp' });
-    const accept = within(whatsapp).getByRole('button', { name: 'Autoriza' });
+    const accept = within(whatsapp).getByRole('button', { name: 'Sí acepta' });
     expect(accept).toBeDisabled();
     await userEvent.click(screen.getByRole('checkbox', { name: /Leí el aviso completo/ }));
     await userEvent.click(accept);
-    expect(await screen.findByText('Respuesta registrada.')).toBeInTheDocument();
+    expect(await screen.findByText('Respuesta guardada.')).toBeInTheDocument();
     expect(recorded).toEqual({
       householdId: 'HOG-00001',
       channel: 'whatsapp',
