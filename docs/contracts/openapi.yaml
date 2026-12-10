@@ -67,7 +67,7 @@ components:
       enum: [synthetic_challenge, open_external, calculated, projected_scenario, notification_simulation]
       description: Data origin; the UI shows it as a label.
     IngestionStatus: { type: string, enum: [draft, in_review, published, replaced, rejected, failed] }
-    NotificationChannel: { type: string, enum: [sms, whatsapp] }
+    NotificationChannel: { type: string, enum: [sms, whatsapp, push] }
     NotificationType: { type: string, enum: [zone_alert, household_message] }
     NotificationStatus: { type: string, enum: [draft, approved, sent_simulated, failed] }
     ErrorCode:
@@ -998,6 +998,41 @@ components:
         deactivated: { type: boolean, enum: [true] }
 
     # ---------- Consent (Ley 1581 de 2012) ----------
+    FamilyPushStatus:
+      type: object
+      required: [mode, publicKey, enabled, devices]
+      properties:
+        mode: { type: string, enum: [live, simulation] }
+        publicKey: { type: string, nullable: true }
+        enabled: { type: boolean }
+        devices: { type: integer, minimum: 0 }
+    FamilyPushSubscribeRequest:
+      type: object
+      properties:
+        simulated: { type: boolean }
+        subscription:
+          type: object
+          required: [endpoint, keys]
+          properties:
+            endpoint: { type: string }
+            keys:
+              type: object
+              required: [p256dh, auth]
+              properties: { p256dh: { type: string }, auth: { type: string } }
+    FamilyPushResult:
+      type: object
+      required: [enabled, devices]
+      properties: { enabled: { type: boolean }, devices: { type: integer, minimum: 0 } }
+    FamilyPushTestResult:
+      type: object
+      required: [sent, simulated, notification]
+      properties:
+        sent: { type: integer }
+        simulated: { type: boolean }
+        notification:
+          type: object
+          required: [title, body, url]
+          properties: { title: { type: string }, body: { type: string }, url: { type: string } }
     ConsentChannel: { type: string, enum: [sms, whatsapp, email, push] }
     ConsentBasis:
       type: string
@@ -1626,6 +1661,41 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyProfile' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /family/push/status:
+    get:
+      tags: [family]
+      operationId: getFamilyPush
+      x-roles: [family]
+      summary: "Browser push (Web Push) state of the household. `publicKey` is the VAPID key the browser needs to subscribe; it is null in simulation."
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushStatus' } } } }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /family/push/subscribe:
+    post:
+      tags: [family]
+      operationId: subscribeFamilyPush
+      x-roles: [family]
+      summary: "Register this phone or browser for push alerts and record the household's push consent (Ley 1581). Send `{ simulated: true }` instead of a subscription while the server runs in simulation."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushSubscribeRequest' } } } }
+      responses:
+        '201': { description: Registered, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushResult' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: Push is not configured on this server }
+  /family/push/unsubscribe:
+    post:
+      tags: [family]
+      operationId: unsubscribeFamilyPush
+      x-roles: [family]
+      summary: "Turn push alerts off for one device (`endpoint`) or for every device of the household. Consent is withdrawn when no device is left."
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { endpoint: { type: string } } } } } }
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushResult' } } } } }
+  /family/push/test:
+    post:
+      tags: [family]
+      operationId: testFamilyPush
+      x-roles: [family]
+      summary: "Send a clearly labeled test notification to the household's devices (demo button)"
+      responses:
+        '201': { description: Sent, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushTestResult' } } } }
+        '409': { description: No device registered yet }
   /family/phone:
     get:
       tags: [family]

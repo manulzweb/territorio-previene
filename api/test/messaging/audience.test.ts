@@ -17,6 +17,12 @@ describe("audience candidates", () => {
     expect(toCandidate(row(), "email", true).eligible).toBe(false);
   });
 
+  it("push needs a registered device, not a phone number", () => {
+    expect(toCandidate(row({ pushDevices: 2 }), "push", true)).toMatchObject({ eligible: true, recipientMasked: "2 celulares" });
+    expect(toCandidate(row({ pushDevices: 1 }), "push", false).eligible).toBe(false);
+    expect(toCandidate(row({ pushDevices: 0 }), "push", true)).toMatchObject({ eligible: false, recipientMasked: null });
+  });
+
   it("keeps only the masked email of the linked family account", () => {
     expect(toCandidate(row({ email: "ana@example.co" }), "email", true))
       .toMatchObject({ eligible: true, recipientMasked: "a***@example.co" });

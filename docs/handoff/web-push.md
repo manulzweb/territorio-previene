@@ -1,40 +1,32 @@
-# Handoff: Web Push (notificaciones push del navegador)
+# Handoff: Web Push (avisos push del navegador)
 
-Branch: `claude/project-thread-1hfhph` (base: `develop`). PR: #28 (draft).
-Started: 2026-12-10 11:17 AM Bogotá. Estimated finish: 2:00 PM Bogotá.
+Estado: **terminado** (PR de cierre sobre `develop`; el trabajo parcial entró antes con #28).
+Última actualización: 2026-12-10, tarde (Bogotá).
 
-## Goal
-Free browser push (Web Push, VAPID) as a new alert channel `push` next to sms/whatsapp/email,
-plus an installable PWA for the family page "Su vivienda".
+## Qué hace
+- Canal `push` gratuito (Web Push con VAPID) junto a SMS, WhatsApp y correo.
+- La familia lo activa en «Su vivienda» → **Avisarme en este celular**. El navegador pide permiso solo después del clic. Hay botón «Enviar aviso de prueba» y, en iPhone sin instalar, pasos para agregar PrevIA a la pantalla de inicio (iOS 16.4+).
+- «Su vivienda» es instalable (PWA): `web/public/manifest.webmanifest`, íconos en `web/public/icons/` (`node web/scripts/gen-pwa-icons.mjs` los regenera) y `web/public/sw.js` (muestra el aviso, abre solo rutas del mismo sitio, crítico queda en pantalla).
+- Cola de mensajes: `PushRoutingProvider` (`api/src/push/push.provider.ts`) agrega `push` al proveedor existente. Prioridad por riesgo (crítico = urgencia alta), reintentos con backoff en fallos transitorios, 404/410 elimina el celular y falla sin reintentos, estado en el tablero de mensajes. Un hogar es elegible solo con consentimiento **y** al menos un celular registrado (destinatario enmascarado «2 celulares»).
+- Panel: «Nuevo envío», tablero de mensajes y el asistente de **Alertas** ofrecen el canal push (aprobar una alerta push encola por la misma cola).
+- Sin llaves VAPID todo es simulación (celular de demostración, mensajes `sent_simulated`, el botón de prueba muestra el aviso en pantalla).
 
-## Done
-- Branch from latest `develop`; PR #28 draft.
-- API (in `api/`): `web-push` + `@types/web-push` added; `sql/012_web_push.sql` (push channel in consent/outbound constraints, `push_subscription` table); `src/push/` with vapid.ts, subscription.ts (validation, host allowlist, simulated devices), web-push-sender.ts, push.store.ts, pg-push.store.ts, push.service.ts (deliver, test, 404/410 cleanup), push.provider.ts (PushRoutingProvider wrapping the base provider); `src/messaging/provider-error.ts`; `providers.ts` and `templates/renderer.ts` extended (push channel, renderPush).
-- API wiring is complete for family push status, subscribe, unsubscribe and test delivery. The queue routes push through the service and checks consent before sending.
-- The web manifest and service worker are in `web/public/manifest.webmanifest` and `web/public/sw.js`.
+## Archivos clave
+API: `api/src/push/*`, `api/sql/012_web_push.sql`, `013_notification_push.sql`, `api/scripts/generate-vapid-keys.ts` (`npm run push:keys`), `api/src/notifications/notifications.service.ts`, `api/src/messaging/{audience,pg-message.store,messages.service}.ts`.
+Web: `web/src/features/family/push/PushSection.tsx`, `web/src/lib/push/browser.ts`, `web/src/features/communications/CommunicationsPage.tsx`.
+Contrato: `docs/contracts/openapi.yaml` (`/family/push/*`).
 
-## Not yet wired (API)
-- `push.controller.ts` (GET status, POST subscribe/unsubscribe/test under `/api/family/push`, role family), `push.module.ts` (providers PUSH_STORE, PUSH_SENDER from `vapidFromEnv`, PUSH_VAPID) and import in `messaging.module.ts` to wrap `providerFromEnv` with `PushRoutingProvider`.
-- `messages.service.ts`: pass `householdId`, `priority`, `link` to the provider; use `result.simulated ?? provider.simulatedFor?.(channel) ?? provider.simulated`.
-- `audience.ts` / `pg-message.store.ts`: `pushDevices` count per household so push candidates need an active device; add `push` to `CHANNELS`.
-- `consent.service.ts`: allow `push` in `check` (not in field `record`); `family.service.ts`: include push in profile consents and soft-delete subscriptions on anonymize; `messages.controller.ts` channel list.
-- Then run `npm run build` and `npm test` in `api/` (deps already installed with `npm ci`).
+## Variables de entorno
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` o `https:`), opcional `PUSH_ENDPOINT_HOSTS`. Nunca en git. Generar: `cd api && npm run push:keys`. Cambiar las llaves invalida los celulares ya registrados.
 
-## Pending (in order)
-1. Read existing message queue, templates, consent and family page code (api + web). Check open PRs 24, 25, 27 for overlap.
-2. API: `web-push` dependency, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` in `.env.example`, script to generate keys (never commit secrets).
-3. API: table for push subscriptions per household (endpoint, keys, consent record per channel, Ley 1581), endpoints to subscribe, unsubscribe, send test notification.
-4. API: `push` provider in the queue: priority for critical properties, retries, delete subscription on 410/404, delivery status in the queue dashboard; simulation fallback when keys are missing.
-5. Web: add the opt-in toggle "Avisarme en este celular" and test notification button using the new endpoints. Ask permission only after a click and show the iOS install note (home screen, iOS 16.4+).
-6. Admin: offer `push` in "Nuevo envío" and alerts screens.
-7. Tests: API tests with mocked `web-push`, e2e for the opt-in flow, README docs. Use Arroyo brand tokens.
+## Cómo probar
+- API: `cd api && npm ci && npm run build && npx vitest run` (`test/push/*`: web-push simulado, cola, 404/410, simulación). 
+- Web: `cd web && pnpm test` y `pnpm build && pnpm exec playwright test --trace off` (e2e: activar, probar y apagar; manifest/íconos/service worker servidos).
+- Postgres real: se aplicaron las migraciones 001–013 en un Postgres 16 desechable y se ejercitó `PgPushStore` (suscribir, consentimiento en `family_consent` y `consent_record`, 410 retira consentimiento, tope de 5 celulares).
+- Manual con llaves reales: generar llaves, ponerlas en `api/.env`, abrir «Su vivienda» en Chrome/Android por HTTPS (o `localhost`), activar el interruptor y pulsar «Enviar aviso de prueba».
 
-## Env vars
-`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (e.g. `mailto:...`).
-
-## How to test
-- `cd api && npm run build && npm test -- --run` passes locally. Seven Postgres-dependent tests remain skipped without the configured database.
-- Run `pnpm build` and a browser subscription test after installing the web dependencies.
-
-## Known issues
-The family opt-in UI and admin push channel still need wiring. Real push delivery requires VAPID keys and a browser subscription.
+## Pendiente / límites conocidos
+- No se probó contra un servicio push real (Google/Mozilla/Apple): requiere llaves VAPID y un dominio HTTPS. Probar en un celular antes de la demo.
+- iPhone: solo funciona con PrevIA instalada en la pantalla de inicio (limitación de Apple).
+- El service worker no guarda caché: la app no funciona sin conexión.
+- El audit log no registra suscripciones individuales (solo consentimiento vía `consent_record`).

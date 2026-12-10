@@ -46,6 +46,10 @@ const ROLES: Record<string, readonly string[]> = {
   'POST /api/notifications/:id/approve': ['planner'],
   'GET /api/family/profile': ['family'],
   'POST /api/family/consent': ['family'],
+  'GET /api/family/push/status': ['family'],
+  'POST /api/family/push/subscribe': ['family'],
+  'POST /api/family/push/unsubscribe': ['family'],
+  'POST /api/family/push/test': ['family'],
   'GET /api/family/phone': ['family'],
   'POST /api/family/phone/request-code': ['family'],
   'POST /api/family/phone/confirm': ['family'],
@@ -119,6 +123,8 @@ export interface ReplayState {
   /** Verified number (masked) and pending code, as the simulation-mode API returns them. */
   phone: { masked: string; verifiedAt: string } | null;
   pendingPhone: { masked: string; expiresAt: string } | null;
+  /** Demo push devices of the household (the replayed server runs in simulation: no VAPID key). */
+  pushDevices: number;
   invitations: InvitationRow[];
 }
 
@@ -132,7 +138,15 @@ export const createReplayState = (role: TestRole): ReplayState => ({
   family: structuredClone(familyProfile),
   phone: null,
   pendingPhone: null,
+  pushDevices: 0,
   invitations: invitationRows(),
+});
+
+const pushStatus = (state: ReplayState) => ({
+  mode: 'simulation' as const,
+  publicKey: null,
+  enabled: state.pushDevices > 0,
+  devices: state.pushDevices,
 });
 
 const phoneStatus = (state: ReplayState) => ({
@@ -311,6 +325,28 @@ export function replay(state: ReplayState, method: string, url: URL, body: unkno
       state.family = { ...state.family, consents: [...others, { channel: b.channel, accepted: b.accepted }] };
       return { status: 200, body: state.family };
     }
+    case 'GET /api/family/push/status':
+      return { status: 200, body: pushStatus(state) };
+    case 'POST /api/family/push/subscribe':
+      state.pushDevices += 1;
+      return { status: 201, body: { enabled: true, devices: state.pushDevices } };
+    case 'POST /api/family/push/unsubscribe':
+      state.pushDevices = 0;
+      return { status: 201, body: { enabled: false, devices: 0 } };
+    case 'POST /api/family/push/test':
+      if (!state.pushDevices) return err(409, 'CONFLICT', 'Primero active los avisos en este celular');
+      return {
+        status: 201,
+        body: {
+          sent: state.pushDevices,
+          simulated: true,
+          notification: {
+            title: 'PrevIA · Aviso de prueba',
+            body: 'Así le llegarán los avisos de lluvia a este celular. No tiene que hacer nada.',
+            url: '/family',
+          },
+        },
+      };
     case 'GET /api/family/phone':
       return { status: 200, body: phoneStatus(state) };
     case 'POST /api/family/phone/request-code': {

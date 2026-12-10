@@ -213,6 +213,10 @@ export class FamilyService {
         WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, [household.ingestion_id, household.household_id]);
       await client.query(`UPDATE family_consent SET accepted=false, updated_at=now(), deleted_at=now(), deactivated_by=$3
         WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, params);
+      // The push endpoints are capability URLs: they stop working the moment the household asks to be forgotten.
+      await client.query(`UPDATE push_subscription SET deleted_at=now(), deactivated_reason='household_anonymized',
+        endpoint='anonymized:'||id::text, p256dh=NULL, auth=NULL
+        WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, params.slice(0, 2));
     });
   }
 

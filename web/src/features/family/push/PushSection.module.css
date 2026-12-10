@@ -1,0 +1,42 @@
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+}
+
+.install {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--civic-action) 8%, var(--civic-surface));
+  border: 1px solid color-mix(in srgb, var(--civic-action) 30%, transparent);
+}
+
+.install > span {
+  font-size: 1.5rem;
+  color: var(--civic-action);
+}
+
+.install ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+/* Looks like a lock screen notification: dark card, brand mark on the left. */
+.preview {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  background: var(--civic-brand);
+  color: #fff;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--civic-brand) 35%, transparent);
+}
+
+.preview span {
+  font-size: 0.9375rem;
+  opacity: 0.92;
+}
