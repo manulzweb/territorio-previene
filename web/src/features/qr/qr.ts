@@ -2,7 +2,12 @@ import QRCode from 'qrcode';
 
 /** Client-side QR as a data URL (property labels). Content is always a URL or an opaque code, never personal data. */
 export function qrDataUrl(text: string, width = 320): Promise<string> {
-  return QRCode.toDataURL(text, { errorCorrectionLevel: 'M', margin: 1, width, color: { dark: '#102a43' } });
+  return QRCode.toDataURL(text, {
+    errorCorrectionLevel: 'M',
+    margin: 1,
+    width,
+    color: { dark: '#0b2e3a', light: '#fffdf8' },
+  });
 }
 
 /** An SVG string from the API as an `<img>` source (no HTML injection of server markup). */
