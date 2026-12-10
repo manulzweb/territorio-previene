@@ -15,7 +15,7 @@ Requisitos: Docker con Compose v2, una terminal POSIX y al menos 5 GB libres par
 5. En **Territorio**, abre un inmueble del mapa o del listado. Revisa las variables, sus aportes y el nivel de riesgo. En **Plan de prevención**, abre una zona para ver su prioridad y la medida recomendada, y en **Indicadores** revisa la reducción proyectada.
 6. Abre **[Entregables](deliverables/README.md)** para descargar los dos CSV y el documento de integración en PDF. La [estimación de costos](docs/sdd/26-viabilidad.md) documenta el presupuesto de un piloto.
 
-`./scripts/demo.sh down` detiene la demo y conserva la base. El mismo comando de arranque reutiliza el volumen y conserva la edición publicada. Para un despliegue con configuración propia, consulta la [guía de la API](api/README.md).
+`./scripts/demo.sh down` detiene la demo y conserva la base. El mismo comando de arranque reutiliza el volumen y conserva la edición publicada. Para un despliegue con configuración propia, consulta la [guía de la API](api/README.md). La configuración de Meta WhatsApp Business, Brevo SMS y Mailtrap está en [`docs/deployment/messaging-providers.md`](docs/deployment/messaging-providers.md).
 
 ## Qué responde
 - ¿Qué zonas se atienden primero, con qué medida y por qué?
