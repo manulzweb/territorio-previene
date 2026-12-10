@@ -1,13 +1,13 @@
 import { Alert, Tag } from 'antd';
 import styles from '../Operations.module.css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type DragEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { formatInt } from '@/config/format';
 import { uploadIngestion } from '@/lib/api/client';
 import type { Ingestion } from '@/lib/api/types';
 import { Button } from '@/ui/Button';
 import { cx } from '@/ui/cx';
-import { precheckFile, type FileKind, type FilePrecheck } from './precheck';
+import { guessKind, precheckFile, type FileKind, type FilePrecheck } from './precheck';
 
 const SLOTS: { kind: FileKind; title: string; expected: string; accept: string; unit: string }[] = [
   { kind: 'properties', title: 'Inmuebles', expected: 'inmuebles.csv', accept: '.csv', unit: 'filas' },
@@ -70,7 +70,7 @@ function FileSlot({
       <div className={styles.rowHeader}>
         <div>
           <p className={styles.subheading}>{title}</p>
-          <p className={styles.code}>{expected}</p>
+          <p className={styles.muted}>{expected}</p>
         </div>
         {check && <Tag color={check.ok ? 'success' : 'error'}>{check.ok ? 'Listo' : 'Con errores'}</Tag>}
       </div>
@@ -81,7 +81,7 @@ function FileSlot({
           'Revisando el archivo…'
         ) : (
           <>
-            Arrastre el archivo aquí o <span className={styles.code}>selecciónelo</span>
+            Arrastre el archivo aquí o <span className={styles.linkText}>búsquelo</span>
           </>
         )}
       </label>
@@ -104,7 +104,7 @@ function FileSlot({
             {check.kind !== 'zones' && (
               <>
                 {' · '}
-                <span className={styles.numeric}>{formatInt(check.distinct)}</span> identificadores únicos
+                <span className={styles.numeric}>{formatInt(check.distinct)}</span> registros distintos
               </>
             )}
             {check.kind === 'zones' && (
@@ -120,7 +120,8 @@ function FileSlot({
           {warnings.length > 0 && (
             <details className={styles.warning}>
               <summary className={styles.summary}>
-                {warnings.length} {warnings.length === 1 ? 'advertencia' : 'advertencias'}
+                {warnings.length} {warnings.length === 1 ? 'detalle para revisar' : 'detalles para revisar'}{' '}
+                (no impiden cargar)
               </summary>
               <ul className={styles.warningList}>
                 {warnings.map((w, n) => (
@@ -142,10 +143,16 @@ function FileSlot({
   );
 }
 
-/** Step 1: choose the three challenge files, pre-check them in the browser and upload them to the pipeline. */
+/**
+ * Step 1: the admin picks (or drops) the three challenge files in one go; each is matched by name, checked in the
+ * browser and, once the three pass, uploaded automatically to the server-side quality review.
+ */
 export function FilesStep({ onUploaded }: { onUploaded: (ingestion: Ingestion) => void }) {
   const qc = useQueryClient();
+  const pickerId = useId();
   const [slots, setSlots] = useState<Partial<Record<FileKind, Slot | 'checking'>>>({});
+  const [unknown, setUnknown] = useState<string[]>([]);
+  const [over, setOver] = useState(false);
   const upload = useMutation({
     mutationFn: uploadIngestion,
     onSuccess: async (ing) => {
@@ -159,14 +166,75 @@ export function FilesStep({ onUploaded }: { onUploaded: (ingestion: Ingestion) =
     const check = await precheckFile(kind, file);
     setSlots((s) => ({ ...s, [kind]: { file, check } }));
   };
+  const addFiles = (files: File[]) => {
+    const missed: string[] = [];
+    for (const file of files) {
+      const kind = guessKind(file.name);
+      if (kind) void setFile(kind, file);
+      else missed.push(file.name);
+    }
+    setUnknown(missed);
+  };
   const ready = SLOTS.map((s) => slots[s.kind]).filter((s): s is Slot => !!s && s !== 'checking');
   const allOk = ready.length === SLOTS.length && ready.every((s) => s.check.ok);
   const submit = () => {
     const get = (k: FileKind) => (slots[k] as Slot).file;
     upload.mutate({ properties: get('properties'), households: get('households'), zones: get('zones') });
   };
+  // As soon as the three files pass the quick check, send them: no extra "upload" click.
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!allOk) return;
+    const key = ready.map((r) => `${r.file.name}:${r.file.size}:${r.file.lastModified}`).join('|');
+    if (sent.current === key) return;
+    sent.current = key;
+    submit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allOk, slots]);
+
   return (
     <div className={styles.stack}>
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e: DragEvent) => {
+          e.preventDefault();
+          setOver(false);
+          addFiles(Array.from(e.dataTransfer.files));
+        }}
+        className={cx(styles.dropAll, over && styles.uploadActive)}
+      >
+        <p className={styles.subheading}>Elija los 3 archivos a la vez</p>
+        <p className={styles.muted}>
+          Inmuebles, hogares y zonas de amenaza. Reconocemos cada archivo por su nombre.
+        </p>
+        <label htmlFor={pickerId} className={styles.dropAllButton}>
+          Elegir archivos
+        </label>
+        <input
+          id={pickerId}
+          type="file"
+          multiple
+          accept=".csv,.geojson,.json"
+          aria-label="Elegir los tres archivos de datos"
+          className={styles.fileInput}
+          onChange={(e) => {
+            addFiles(Array.from(e.target.files ?? []));
+            e.target.value = '';
+          }}
+        />
+        {unknown.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`No reconocimos: ${unknown.join(', ')}`}
+            description="Arrástrelo a la casilla que corresponda."
+          />
+        )}
+      </div>
       <div className={styles.uploadGrid}>
         {SLOTS.map((s) => (
           <FileSlot
@@ -180,21 +248,23 @@ export function FilesStep({ onUploaded }: { onUploaded: (ingestion: Ingestion) =
           />
         ))}
       </div>
-      <div className={styles.actionBar}>
-        <p className={styles.note}>
-          Esta revisión rápida solo comprueba columnas, filas y duplicados en su navegador. La limpieza
-          oficial la hace el Data Quality Pipeline en el servidor; nada se descarta ni se corrige en silencio.
-        </p>
-        <Button variant="primary" disabled={!allOk} loading={upload.isPending} onClick={submit}>
-          Cargar y validar
-        </Button>
-      </div>
-      {upload.isPending && (
+      {upload.isPending ? (
         <p role="status" className={styles.muted}>
-          El pipeline de calidad está limpiando los datos. Puede tardar unos segundos…
+          Revisando y limpiando los datos en el servidor. Tarda unos segundos…
+        </p>
+      ) : upload.error ? (
+        <div className={styles.actionBar}>
+          <Alert type="error" showIcon title={upload.error.message} />
+          <Button variant="primary" disabled={!allOk} onClick={submit}>
+            Intentar de nuevo
+          </Button>
+        </div>
+      ) : (
+        <p className={styles.note}>
+          Cuando estén los 3 archivos, la revisión empieza sola. Nada se borra ni se corrige sin quedar
+          anotado.
         </p>
       )}
-      {upload.error && <Alert type="error" showIcon title={upload.error.message} />}
     </div>
   );
 }

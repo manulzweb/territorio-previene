@@ -27,21 +27,21 @@ export function RiskPreviewView({ preview }: { preview: IngestionRiskPreview }) 
   return (
     <div className={styles.stack}>
       <div className={styles.split}>
-        <section aria-label="Distribución por nivel de la nueva edición" className={styles.stack}>
+        <section aria-label="Riesgo con los datos nuevos" className={styles.stack}>
           <p className={styles.subheading}>
-            Nueva edición · {preview.methodId} · {formatInt(preview.propertyCount)} inmuebles
+            Riesgo con los datos nuevos · {formatInt(preview.propertyCount)} viviendas
           </p>
           <LevelDistribution counts={preview.propertiesByLevel} />
         </section>
-        <section aria-label="Comparación con la edición publicada">
-          <p className={styles.subheading}>Comparación con la edición publicada</p>
+        <section aria-label="Cambio frente a los datos de hoy">
+          <p className={styles.subheading}>Cambio frente a los datos que se usan hoy</p>
           {pub ? (
             <table className={table.root}>
               <thead>
                 <tr>
                   <th className={table.th}>Nivel</th>
-                  <th className={`${table.th} ${styles.count}`}>Publicada</th>
-                  <th className={`${table.th} ${styles.count}`}>Nueva</th>
+                  <th className={`${table.th} ${styles.count}`}>Hoy</th>
+                  <th className={`${table.th} ${styles.count}`}>Con los nuevos</th>
                   <th className={`${table.th} ${styles.count}`}>Cambio</th>
                 </tr>
               </thead>
@@ -64,19 +64,19 @@ export function RiskPreviewView({ preview }: { preview: IngestionRiskPreview }) 
             </table>
           ) : (
             <p className={styles.muted}>
-              Aún no hay una edición publicada: esta será la primera que vean los demás roles.
+              Todavía no hay datos publicados: estos serán los primeros que vea el equipo.
             </p>
           )}
         </section>
       </div>
-      <section aria-label="Inmuebles de mayor riesgo">
-        <p className={styles.subheading}>Los {preview.topProperties.length} inmuebles de mayor riesgo</p>
+      <details className={styles.details} aria-label="Viviendas con más riesgo">
+        <summary>Las {preview.topProperties.length} viviendas con más riesgo</summary>
         <div className={styles.overflow}>
           <table className={table.root}>
             <thead>
               <tr>
                 <th className={table.th}>#</th>
-                <th className={table.th}>Inmueble</th>
+                <th className={table.th}>Código</th>
                 <th className={table.th}>Zona</th>
                 <th className={table.th}>Barrio</th>
                 <th className={`${table.th} ${styles.count}`}>Puntaje</th>
@@ -99,16 +99,15 @@ export function RiskPreviewView({ preview }: { preview: IngestionRiskPreview }) 
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
       <p className={styles.muted}>
-        Vista previa solo para el administrador: planificación, campo, familias y la consulta pública siguen
-        viendo la edición publicada hasta que confirme la publicación.
+        Solo usted ve esta vista previa. El resto del equipo sigue viendo los datos de hoy hasta que publique.
       </p>
     </div>
   );
 }
 
-/** Step 3: OFICIAL-1 computed on the edition in review (sample: 408/315/121/66), before publishing. */
+/** Risk preview computed on the edition in review (sample: 408/315/121/66), before publishing. */
 export function RiskStep({ ingestionId }: { ingestionId: string }) {
   const q = useQuery(ingestionQueries.riskPreview(ingestionId));
   if (q.error)
@@ -116,7 +115,7 @@ export function RiskStep({ ingestionId }: { ingestionId: string }) {
       <Alert
         type="error"
         showIcon
-        title="No se pudo calcular el riesgo de esta edición"
+        title="No pudimos calcular el riesgo con estos datos"
         description={q.error.message}
         action={
           <Button size="sm" onClick={() => void q.refetch()}>
@@ -130,7 +129,7 @@ export function RiskStep({ ingestionId }: { ingestionId: string }) {
       query={q}
       loading={
         <p role="status" className={styles.muted}>
-          Calculando el riesgo con OFICIAL-1…
+          Calculando el riesgo…
         </p>
       }
     >

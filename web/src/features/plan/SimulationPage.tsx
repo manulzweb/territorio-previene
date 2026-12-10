@@ -4,7 +4,7 @@ import { Alert, Button, Checkbox, Empty, InputNumber, Segmented, Slider } from '
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useMap, type MapRef } from 'react-map-gl/maplibre';
 import { PageContainer } from '@/app/Shell';
-import { formatFactor, formatInt } from '@/config/format';
+import { formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { PlanSimulationRequest, PlanSimulationResult, RiskLevel } from '@/lib/api/types';
@@ -12,10 +12,10 @@ import { HAZARD_LABEL } from '@/lib/labels';
 import { boundsOf } from '@/map/geo';
 import { HazardZoneLayer, propertyRiskLayer, scenarioLayer } from '@/map/layers';
 import { PageHeader } from '@/ui/PageHeader';
-import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { RiskBadge } from '@/ui/RiskBadge';
 import { LoadingState, QueryBoundary } from '@/ui/states';
 import { CostTable } from './CostTable';
+import { CurrentSituation } from './IndicatorsPage';
 import { MeasureTag } from './MeasureTag';
 import { PlanningSection, ScrollTable } from './PlanningSection';
 import { ReductionTargetView } from './ReductionTarget';
@@ -25,9 +25,9 @@ import styles from './Planning.module.css';
 const MapView = lazy(() => import('@/map/MapView'));
 
 const SCENARIO_LABEL: Record<string, string> = {
-  optimistic: 'Optimista',
-  base: 'Base',
-  conservative: 'Conservador',
+  optimistic: 'Si las obras rinden más',
+  base: 'Lo esperado',
+  conservative: 'Si las obras rinden menos',
 };
 
 type CameraPair = {
@@ -164,8 +164,8 @@ function ScenarioMap({ result }: { result: PlanSimulationResult }) {
           </div>
           <p className={styles.metadata}>
             {stage === 'Antes'
-              ? 'El color de cada inmueble indica su nivel de riesgo en la edición publicada.'
-              : 'En la proyección, el anillo blanco identifica inmuebles que cambian de nivel. El color indica el nivel proyectado.'}
+              ? 'Cada punto es un inmueble; su color es el nivel de riesgo de hoy.'
+              : 'Los puntos con anillo blanco son inmuebles que bajan de nivel con el plan. El color es el nivel que tendrían.'}
           </p>
         </div>
       )}
@@ -176,10 +176,7 @@ function ScenarioMap({ result }: { result: PlanSimulationResult }) {
 function Result({ result }: { result: PlanSimulationResult }) {
   return (
     <div data-testid="sim-result" className={styles.stack}>
-      <div className={styles.line}>
-        <ProvenanceTag provenance="projected_scenario" methodId={result.methodId} />
-        <span className={styles.metadata}>{result.planId} · resultado hipotético</span>
-      </div>
+      <p className={styles.metadata}>Es una estimación de lo que pasaría, no una medición.</p>
       <ReductionTargetView target={result.summary.target} title="Resultado de la simulación" />
       <PlanningSection title="Dónde cambia el riesgo">
         <ScenarioMap result={result} />
@@ -194,14 +191,14 @@ function Result({ result }: { result: PlanSimulationResult }) {
         </PlanningSection>
       )}
       {result.summary.sensitivity && (
-        <PlanningSection title="Sensibilidad de los coeficientes (±20 %)" flush>
+        <PlanningSection title="¿Y si las obras rinden más o menos de lo previsto? (±20 %)" flush>
           <ScrollTable label="Comparación de sensibilidad">
             <table className={styles.table}>
               <thead>
                 <tr>
                   <th scope="col">Escenario</th>
                   <th scope="col" className={styles.right}>
-                    Amenaza / vulnerabilidad física
+                    Reducción por obras / por mejorar viviendas
                   </th>
                   <th scope="col" className={styles.right}>
                     Críticos después
@@ -216,8 +213,8 @@ function Result({ result }: { result: PlanSimulationResult }) {
                   <tr key={scenario.label}>
                     <td>{SCENARIO_LABEL[scenario.label] ?? scenario.label}</td>
                     <td className={styles.right}>
-                      {formatFactor(scenario.factors.hazard)} /{' '}
-                      {formatFactor(scenario.factors.physicalVulnerability)}
+                      {reductionLabel(scenario.factors.hazard)} /{' '}
+                      {reductionLabel(scenario.factors.physicalVulnerability)}
                     </td>
                     <td className={styles.right}>{formatInt(scenario.criticalAfter)}</td>
                     <td className={styles.right}>{formatInt(scenario.peopleLowered)}</td>
@@ -228,7 +225,7 @@ function Result({ result }: { result: PlanSimulationResult }) {
           </ScrollTable>
         </PlanningSection>
       )}
-      <PlanningSection title="Zonas del escenario" flush>
+      <PlanningSection title="Resultado por zona" flush>
         <ScrollTable label="Resultados de simulación por zona">
           <table className={styles.table}>
             <thead>
@@ -249,10 +246,7 @@ function Result({ result }: { result: PlanSimulationResult }) {
             <tbody>
               {result.zones.map((zone) => (
                 <tr key={zone.zoneId}>
-                  <td>
-                    {zone.zoneName ?? zone.zoneId}
-                    <div className={styles.code}>{zone.zoneId}</div>
-                  </td>
+                  <td>{zone.zoneName ?? zone.zoneId}</td>
                   <td>
                     <MeasureTag measure={zone.measure} />
                   </td>
@@ -285,7 +279,7 @@ function Result({ result }: { result: PlanSimulationResult }) {
         </div>
       )}
       {result.summary.cost && (
-        <PlanningSection title="Costo estimado del escenario">
+        <PlanningSection title="Costo estimado">
           <CostTable cost={result.summary.cost} />
         </PlanningSection>
       )}
@@ -294,7 +288,8 @@ function Result({ result }: { result: PlanSimulationResult }) {
 }
 
 /** A factor of 0.6 means the component keeps 60 %: shown to people as "−40 %". */
-const reductionLabel = (factor: number) => `−${Math.round((1 - factor) * 100)}\u00a0%`;
+const reductionLabel = (factor: number | undefined) =>
+  factor == null ? '—' : `−${Math.round((1 - factor) * 100)}\u00a0%`;
 
 type WorkQuantity = { linearMeters?: number | undefined; hectares?: number | undefined };
 
@@ -373,11 +368,11 @@ export default function SimulationPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Simular intervención"
-        description="Qué pasa con el riesgo si se ejecutan las medidas del plan. Al abrir se muestra el plan completo; cambie zonas o parámetros y vuelva a calcular."
+        title="Antes y después del plan"
+        description="Así cambiaría el riesgo si se hacen las medidas del plan en todas las zonas. Si quiere, elija zonas o ajuste cuánto reducen las obras y vuelva a calcular."
       />
       <div className={styles.controlsLayout}>
-        <PlanningSection title="Parámetros del escenario">
+        <PlanningSection title="Ajustar el cálculo (opcional)">
           <QueryBoundary query={plan}>
             {(zones) => (
               <div className={styles.stack}>
@@ -401,10 +396,9 @@ export default function SimulationPage() {
                         >
                           <span className={styles.zoneOption}>
                             <span>{zone.zoneName ?? zone.zoneId}</span>
-                            <span className={styles.metadata}>
-                              {zone.zoneId}
-                              {zone.hazardType && ` · ${HAZARD_LABEL[zone.hazardType]}`}
-                            </span>
+                            {zone.hazardType && (
+                              <span className={styles.metadata}>{HAZARD_LABEL[zone.hazardType]}</span>
+                            )}
                           </span>
                         </Checkbox>
                       </li>
@@ -413,37 +407,37 @@ export default function SimulationPage() {
                 </fieldset>
                 <div className={styles.stack}>
                   <Coefficient
-                    label="Obra de mitigación: reduce la amenaza"
+                    label="Cuánto reducen el peligro las obras (muros, canales)"
                     value={hazardValue}
                     onChange={setHazard}
                   />
                   <Coefficient
-                    label="Mejoramiento de vivienda: reduce la vulnerabilidad física"
+                    label="Cuánto reduce el daño mejorar las viviendas"
                     value={vfValue}
                     onChange={setVf}
                   />
                   <p className={styles.metadata}>
-                    Valores del plan: amenaza {reductionLabel(defaults?.hazard ?? 0.6)}, vulnerabilidad física{' '}
+                    Valores del plan: obras {reductionLabel(defaults?.hazard ?? 0.6)}, mejorar viviendas{' '}
                     {reductionLabel(defaults?.physicalVulnerability ?? 0.5)}.
                   </p>
                 </div>
                 {zoneIds.length > 0 && (
                   <details className={styles.details}>
-                    <summary>Cantidades de obra para estimar el costo</summary>
+                    <summary>Metros u hectáreas de obra, para estimar el costo</summary>
                     {zoneIds.map((id) => (
                       <div className={styles.workRow} key={id}>
-                        <span className={styles.code}>{id}</span>
+                        <span>{zones.find((zone) => zone.zoneId === id)?.zoneName ?? id}</span>
                         <InputNumber
                           min={0}
                           placeholder="m lineales"
-                          aria-label={`Metros lineales en ${id}`}
+                          aria-label={`Metros lineales en ${zones.find((zone) => zone.zoneId === id)?.zoneName ?? id}`}
                           value={works[id]?.linearMeters ?? null}
                           onChange={(value) => updateWork(id, 'linearMeters', value)}
                         />
                         <InputNumber
                           min={0}
                           placeholder="hectáreas"
-                          aria-label={`Hectáreas en ${id}`}
+                          aria-label={`Hectáreas en ${zones.find((zone) => zone.zoneId === id)?.zoneName ?? id}`}
                           value={works[id]?.hectares ?? null}
                           onChange={(value) => updateWork(id, 'hectares', value)}
                         />
@@ -458,16 +452,16 @@ export default function SimulationPage() {
                   loading={sim.isPending}
                   onClick={run}
                 >
-                  Simular intervención
+                  {sim.data ? 'Volver a calcular' : 'Calcular'}
                 </Button>
                 {sim.isPending && (
                   <p role="status" className={styles.metadata}>
-                    Calculando escenario…
+                    Calculando…
                   </p>
                 )}
                 {sim.isSuccess && (
                   <p role="status" className={styles.metadata}>
-                    Escenario calculado.
+                    Listo: el resultado ya está calculado.
                   </p>
                 )}
                 {sim.error && <Alert type="error" showIcon title={sim.error.message} />}
@@ -482,7 +476,7 @@ export default function SimulationPage() {
             {sim.error ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No se pudo calcular el escenario. Revise los parámetros y vuelva a intentarlo."
+                description="No pudimos calcular el resultado. Pulse «Calcular» para intentar de nuevo."
               />
             ) : (
               <LoadingState label="Calculando el plan completo…" />
@@ -490,6 +484,12 @@ export default function SimulationPage() {
           </PlanningSection>
         )}
       </div>
+      <section aria-labelledby="current-situation" className={styles.stack}>
+        <h2 id="current-situation" className={styles.sectionHeading}>
+          Situación actual
+        </h2>
+        <CurrentSituation />
+      </section>
     </PageContainer>
   );
 }

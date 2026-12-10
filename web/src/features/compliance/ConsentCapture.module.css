@@ -74,3 +74,8 @@
   flex: 1;
   min-height: 2.75rem;
 }
+
+.help {
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}

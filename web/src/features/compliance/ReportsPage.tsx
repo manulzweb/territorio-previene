@@ -2,7 +2,6 @@ import { DownloadOutlined } from '@ant-design/icons';
 import { Button, Table, Tag, type TableColumnsType } from 'antd';
 import { PageContainer } from '@/app/Shell';
 import { formatInt, formatPct } from '@/config/format';
-import styles from '@/features/admin/Operations.module.css';
 import { OperationsSection } from '@/features/admin/OperationsSection';
 import { PageHeader } from '@/ui/PageHeader';
 import { QueryBoundary } from '@/ui/states';
@@ -22,12 +21,7 @@ const COLUMNS: TableColumnsType<ReportZone> = [
   {
     title: 'Zona',
     key: 'zone',
-    render: (_, zone) => (
-      <>
-        <strong>{zone.zoneName ?? zone.zoneId}</strong>
-        <span className={`${styles.block} ${styles.code}`}>{zone.zoneId}</span>
-      </>
-    ),
+    render: (_, zone) => <strong>{zone.zoneName ?? zone.zoneId}</strong>,
   },
   {
     title: 'Medida',
@@ -67,8 +61,8 @@ export default function ReportsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Reportes PDF por zona"
-        description="Distribución del riesgo y plan de prevención. Cada descarga queda registrada en la bitácora."
+        title="Reportes para imprimir"
+        description="Descargue en PDF el riesgo y el plan de cada zona, o todas juntas. Sirven para reuniones y comités."
         actions={
           <Button type="primary" icon={<DownloadOutlined />} href={allZonesReportUrl()} download>
             Descargar todas las zonas

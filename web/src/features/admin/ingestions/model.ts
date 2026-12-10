@@ -3,19 +3,19 @@ import type { Ingestion } from '@/lib/api/types';
 
 export const STATUS: Record<Ingestion['status'], { label: string; color?: string }> = {
   draft: { label: 'Borrador' },
-  in_review: { label: 'En revisión', color: 'warning' },
-  published: { label: 'Publicada', color: 'success' },
-  replaced: { label: 'Reemplazada' },
-  rejected: { label: 'Rechazada', color: 'error' },
-  failed: { label: 'Fallida', color: 'error' },
+  in_review: { label: 'Por revisar', color: 'warning' },
+  published: { label: 'En uso', color: 'success' },
+  replaced: { label: 'Anterior' },
+  rejected: { label: 'No publicada', color: 'error' },
+  failed: { label: 'Con error', color: 'error' },
 };
 
 /** Spanish labels of the `IngestionErrors.problem` codes. */
 export const PROBLEM_LABEL: Record<string, string> = {
-  duplicate_discarded: 'Duplicado descartado',
-  coordinates_corrected: 'Coordenada corregida',
-  neighborhood_normalized: 'Barrio normalizado',
-  imputed_data: 'Dato imputado («Sin dato»)',
+  duplicate_discarded: 'Repetida, se quitó',
+  coordinates_corrected: 'Ubicación corregida',
+  neighborhood_normalized: 'Nombre de barrio corregido',
+  imputed_data: 'Dato que faltaba, completado',
   new_construction_unvisited: 'Construcción nueva sin visita',
 };
 

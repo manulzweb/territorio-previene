@@ -1,6 +1,6 @@
 import type { Role } from '@/lib/api/types';
 
-export type NavGroup = 'data' | 'decide' | 'act' | 'field' | 'home' | 'control' | 'account';
+export type NavGroup = 'data' | 'decide' | 'act' | 'field' | 'home' | 'control' | 'more';
 
 export interface NavItem {
   to: string;
@@ -15,91 +15,94 @@ export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
   data: 'Datos',
   decide: 'Decidir',
   act: 'Actuar',
-  field: 'Trabajo en campo',
+  field: 'Mi trabajo',
   home: 'Mi hogar',
   control: 'Control',
-  account: 'Cuenta y consulta',
+  more: 'Más',
 };
 
-/** Navigation per role (D-029), in task order. The backend enforces the same matrix (`x-roles`). */
+/**
+ * Navigation per role (D-029), in task order and kept short on purpose: indicators live inside "Antes y después",
+ * and "Mis sesiones" is reached from the account link in the header. The backend enforces the same matrix
+ * (`x-roles`); routes left out of the menu still work.
+ */
 export const NAV: NavItem[] = [
   {
     to: '/admin',
-    label: 'Datos y calidad',
-    hint: 'Calidad y edición vigente',
+    label: 'Estado de los datos',
+    hint: 'Qué datos usa hoy el equipo',
     group: 'data',
     roles: ['admin'],
   },
   {
     to: '/admin/ingestions',
-    label: 'Carga de datos',
-    hint: 'Subir, validar, previsualizar y publicar',
+    label: 'Cargar datos nuevos',
+    hint: 'Subir, revisar y publicar',
     group: 'data',
     roles: ['admin'],
   },
   {
     to: '/planner/territory',
     label: 'Dónde está el riesgo',
-    hint: 'Mapa y ranking de inmuebles',
+    hint: 'Mapa y viviendas a atender primero',
     group: 'decide',
     roles: ['planner', 'admin'],
   },
   {
     to: '/planner/plan',
     label: 'Plan por zona',
-    hint: 'Medida y orden de intervención',
+    hint: 'Qué hacer en cada zona y en qué orden',
     group: 'decide',
     roles: ['planner', 'admin'],
   },
   {
     to: '/planner/simulation',
     label: 'Antes y después',
-    hint: 'Simulación del plan',
-    group: 'decide',
-    roles: ['planner', 'admin'],
-  },
-  {
-    to: '/planner/indicators',
-    label: 'Indicadores',
-    hint: 'Meta de reducción',
+    hint: 'Cuánto baja el riesgo con el plan',
     group: 'decide',
     roles: ['planner', 'admin'],
   },
   {
     to: '/planner/communications',
     label: 'Alertas por lluvia',
-    hint: 'Lluvia y avisos a hogares',
+    hint: 'Avisar a los hogares',
     group: 'act',
     roles: ['planner', 'admin'],
   },
   {
     to: '/planner/field-team',
     label: 'Equipo de campo',
-    hint: 'Asignación de zonas',
+    hint: 'Quién visita cada zona',
     group: 'act',
     roles: ['planner', 'admin'],
   },
   {
     to: '/planner/reports',
     label: 'Reportes',
-    hint: 'Reportes PDF por zona',
+    hint: 'Para imprimir o enviar',
     group: 'act',
     roles: ['planner', 'admin'],
   },
-  { to: '/field', label: 'Visitas', hint: 'Inmuebles por visitar', group: 'field', roles: ['field'] },
-  { to: '/field/map', label: 'Mapa de campo', hint: 'Riesgo por inmueble', group: 'field', roles: ['field'] },
+  { to: '/field', label: 'Mis visitas', hint: 'Viviendas por visitar', group: 'field', roles: ['field'] },
+  {
+    to: '/field/map',
+    label: 'Mapa de mi zona',
+    hint: 'Dónde queda cada vivienda',
+    group: 'field',
+    roles: ['field'],
+  },
   { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', group: 'home', roles: ['family'] },
   {
     to: '/admin/messages',
-    label: 'Mensajes',
-    hint: 'Cola de correo, SMS y WhatsApp',
+    label: 'Mensajes a hogares',
+    hint: 'Avisos enviados por correo, SMS y WhatsApp',
     group: 'control',
     roles: ['admin'],
   },
   {
     to: '/admin/audit',
-    label: 'Auditoría',
-    hint: 'Bitácora de operaciones',
+    label: 'Registro de actividad',
+    hint: 'Quién hizo qué y cuándo',
     group: 'control',
     roles: ['admin'],
   },
@@ -112,24 +115,17 @@ export const NAV: NavItem[] = [
   },
   {
     to: '/admin/sessions',
-    label: 'Sesiones activas',
-    hint: 'Dispositivos de todos los usuarios',
+    label: 'Quién está conectado',
+    hint: 'Sesiones abiertas',
     group: 'control',
     roles: ['admin'],
   },
   {
-    to: '/account/sessions',
-    label: 'Mis sesiones',
-    hint: 'Dispositivos con su cuenta',
-    group: 'account',
-    roles: ['admin', 'planner', 'field', 'family'],
-  },
-  {
     to: '/public',
     label: 'Consulta pública',
-    hint: 'Riesgo agregado por zona',
-    group: 'account',
-    roles: ['admin', 'planner', 'field', 'family', 'public'],
+    hint: 'Lo que ve cualquier persona',
+    group: 'more',
+    roles: ['admin', 'planner', 'public'],
   },
 ];
 

@@ -5,12 +5,12 @@ import { type ConsentChannel, useConsentPolicy, usePropertyHouseholds, useRecord
 import styles from './ConsentCapture.module.css';
 
 const CHANNEL_LABEL: Record<ConsentChannel, string> = { sms: 'SMS', whatsapp: 'WhatsApp', email: 'Correo' };
-const BASIS_LABEL = {
-  explicit: 'Autorizó',
-  imported: 'Autorización del censo',
-  revoked: 'No autorizó',
-  outdated_policy: 'Autorizó con un aviso anterior',
-  no_consent: 'Sin autorización',
+const ANSWER_LABEL = {
+  explicit: 'Ya aceptó',
+  imported: 'Aceptó en el censo',
+  revoked: 'No acepta',
+  outdated_policy: 'Aceptó un aviso anterior: pregunte de nuevo',
+  no_consent: 'Sin respuesta',
   household_not_found: 'Hogar no encontrado',
 } as const;
 
@@ -24,7 +24,8 @@ export function ConsentCapture({ propertyId, visitId }: { propertyId: string; vi
   const record = useRecordConsent();
   const [read, setRead] = useState(false);
 
-  if (policy.isPending || households.isPending) return <LoadingState label="Cargando aviso de privacidad…" />;
+  if (policy.isPending || households.isPending)
+    return <LoadingState label="Cargando el aviso de privacidad…" />;
   if (policy.isError || households.isError) {
     const error = policy.error ?? households.error;
     return (
@@ -47,40 +48,41 @@ export function ConsentCapture({ propertyId, visitId }: { propertyId: string; vi
 
   return (
     <div className={styles.capture}>
-      <details className={styles.notice} open>
-        <summary>Aviso de privacidad (versión {policy.data.version})</summary>
+      <details className={styles.notice}>
+        <summary>Leer el aviso de privacidad en voz alta</summary>
         <p>{policy.data.text}</p>
       </details>
       <Checkbox checked={read} onChange={(event) => setRead(event.target.checked)}>
         Leí el aviso completo a la persona del hogar y respondió libremente.
       </Checkbox>
+      <p className={styles.help}>Responder es voluntario y no cambia ninguna ayuda que reciba el hogar.</p>
       {record.isError && <Alert type="error" title={record.error.message} showIcon />}
-      {record.isSuccess && <Alert type="success" title="Respuesta registrada." showIcon />}
+      {record.isSuccess && <Alert type="success" title="Respuesta guardada." showIcon />}
       <ul className={styles.households}>
-        {households.data.map((household) => (
+        {households.data.map((household, index) => (
           <li key={household.householdId}>
             <p>
-              <strong>Hogar {household.householdId}</strong>
+              <strong>{households.data.length > 1 ? `Hogar ${index + 1}` : 'Hogar'}</strong>
               {household.people ? <span> · {household.people} personas</span> : null}
             </p>
             <div className={styles.channels}>
               {household.current.map(({ channel, basis }) => (
                 <fieldset key={channel}>
                   <legend>{CHANNEL_LABEL[channel]}</legend>
-                  <p>Hoy: {BASIS_LABEL[basis]}</p>
+                  <p>Hoy: {ANSWER_LABEL[basis]}</p>
                   <div className={styles.actions}>
                     <Button
                       type="primary"
                       disabled={!read || record.isPending}
                       onClick={() => respond(household.householdId, channel, true, policy.data.version)}
                     >
-                      Autoriza
+                      Sí acepta
                     </Button>
                     <Button
                       disabled={!read || record.isPending}
                       onClick={() => respond(household.householdId, channel, false, policy.data.version)}
                     >
-                      No autoriza
+                      No acepta
                     </Button>
                   </div>
                 </fieldset>
