@@ -25,10 +25,11 @@ import { AuditModule } from "./audit/audit.module.js";
 import { ConsentModule } from "./consent/consent.module.js";
 import { FieldModule } from "./field/field.module.js";
 import { ReportsModule } from "./reports/reports.module.js";
+import { PushModule } from "./push/push.module.js";
 
 @Module({
   imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule,
-    MessagingModule, PhonesModule, AuditModule, FieldModule, ConsentModule, ReportsModule],
+    MessagingModule, PushModule, PhonesModule, AuditModule, FieldModule, ConsentModule, ReportsModule],
   controllers: [HealthController, MeController, IngestionsController, AlertsController, IndicatorsController,
     NotificationsController, FamilyController, FamilyInvitationsController, SessionsController, UsersController],
   providers: [IngestionsService, PipelineRunner, NotificationsService, FamilyService, SessionsService],

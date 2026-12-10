@@ -128,7 +128,7 @@ describe("live dispatch", () => {
     expect(messages.every((m) => m.status === "sent" && !m.simulated)).toBe(true);
     // Only masked recipients are persisted.
     expect(JSON.stringify(messages)).not.toContain("3001234567");
-    expect((await service.dashboard()).channelModes).toEqual({ sms: "live", whatsapp: "live", email: "live" });
+    expect((await service.dashboard()).channelModes).toEqual({ sms: "live", whatsapp: "live", email: "live", push: "simulation" });
   });
 
   it("fails without retry when the verified contact disappears before sending", async () => {

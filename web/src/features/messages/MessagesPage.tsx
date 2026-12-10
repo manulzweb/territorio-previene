@@ -17,7 +17,7 @@ import { DispatchButton } from './DispatchButton';
 import { messageQueries } from './queries';
 import { CHANNEL_LABEL, STATUS_LABEL, type MessageChannel, type MessageStatus } from './types';
 
-const CHANNELS: MessageChannel[] = ['email', 'sms', 'whatsapp'];
+const CHANNELS: MessageChannel[] = ['email', 'sms', 'whatsapp', 'push'];
 const STATUS_COLOR: Partial<Record<MessageStatus, string>> = {
   queued: 'processing',
   sending: 'processing',
@@ -157,7 +157,7 @@ export default function MessagesPage() {
     <PageContainer>
       <PageHeader
         title="Mensajes a hogares"
-        description="Avisos por correo, SMS y WhatsApp. Solo se envían a hogares que aceptaron recibirlos."
+        description="Avisos por correo, SMS, WhatsApp o este celular. Solo se envían con consentimiento."
         actions={<DispatchButton />}
       />
       <QueryBoundary query={dashboard}>
@@ -192,7 +192,7 @@ export default function MessagesPage() {
             </div>
             {d.channelModes && (
               <p className={styles.muted}>
-                {(['sms', 'whatsapp', 'email'] as const)
+                {(['sms', 'whatsapp', 'email', 'push'] as const)
                   .map(
                     (c) =>
                       `${CHANNEL_LABEL[c]}: ${d.channelModes?.[c] === 'live' ? 'envío real' : 'simulación'}`,

@@ -18,10 +18,14 @@ export interface OutgoingMessage {
   html: string | null;
   /** Values of the approved WhatsApp template ({{1}} zone, {{2}} risk level, {{3}} link). */
   whatsappTemplate?: Record<string, string>;
+  householdId?: string;
+  priority?: number;
+  link?: string;
 }
 
 export interface SendResult {
   providerMessageId: string;
+  simulated?: boolean;
 }
 
 export interface MessageProvider {
@@ -73,6 +77,7 @@ export class LiveProvider implements MessageProvider {
   }
 
   simulatedFor(channel: MessageChannel) {
+    if (channel === "push") return true;
     if (channel === "email") return !this.email;
     return channel === "sms" ? !this.twilio?.canSendSms : !this.twilio?.canSendWhatsapp;
   }
@@ -85,7 +90,8 @@ export class LiveProvider implements MessageProvider {
         text: message.text, html: message.html, idempotencyKey: message.id });
       return { providerMessageId: id };
     }
-    const sid = await this.twilio!.sendMessage({ channel: message.channel, to: message.recipient, body: message.text,
+    const channel = message.channel === "sms" || message.channel === "whatsapp" ? message.channel : "sms";
+    const sid = await this.twilio!.sendMessage({ channel, to: message.recipient, body: message.text,
       whatsappTemplate: message.whatsappTemplate });
     return { providerMessageId: sid };
   }

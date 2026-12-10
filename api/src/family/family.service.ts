@@ -15,7 +15,7 @@ export const MAX_BATCH = 100;
 const STATUS_SQL = `(CASE WHEN x.remaining_uses=0 THEN 'used' WHEN x.revoked_at IS NOT NULL OR x.deleted_at IS NOT NULL THEN 'revoked'
   WHEN x.expires_at<=now() THEN 'expired' ELSE 'active' END)`;
 
-type Channel = "sms" | "whatsapp" | "email";
+type Channel = "sms" | "whatsapp" | "email" | "push";
 type HazardType = "flood" | "landslide" | "wildfire";
 interface HouseholdKey { ingestion_id: string; household_id: string }
 interface ProfileRow {
@@ -264,7 +264,7 @@ export class FamilyService {
         level: profile.level, neighborhood: profile.neighborhood, zoneName: profile.zone_name, hazardType: profile.hazard_type,
         whatToDo: whatToDoFor(profile.hazard_type, profile.level),
         acceptsNotifications: profile.accepts_notifications, updatedAt: profile.updated_at.toISOString(),
-        consents: profile.consents.filter(({ channel }) => channel === "sms" || channel === "whatsapp" || channel === "email"),
+        consents: profile.consents.filter(({ channel }) => channel === "sms" || channel === "whatsapp" || channel === "email" || channel === "push"),
         provenance: "calculated" as const,
       };
     });

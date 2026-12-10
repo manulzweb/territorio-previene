@@ -4,7 +4,12 @@ import { LoadingState } from '@/ui/states';
 import { type ConsentChannel, useConsentPolicy, usePropertyHouseholds, useRecordConsent } from './api';
 import styles from './ConsentCapture.module.css';
 
-const CHANNEL_LABEL: Record<ConsentChannel, string> = { sms: 'SMS', whatsapp: 'WhatsApp', email: 'Correo' };
+const CHANNEL_LABEL: Record<ConsentChannel, string> = {
+  sms: 'SMS',
+  whatsapp: 'WhatsApp',
+  email: 'Correo',
+  push: 'Avisos en este celular',
+};
 const ANSWER_LABEL = {
   explicit: 'Ya aceptó',
   imported: 'Aceptó en el censo',

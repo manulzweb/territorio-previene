@@ -9,18 +9,21 @@ import { MessagesController } from "./messages.controller.js";
 import { MESSAGE_PROVIDER, MessagesService } from "./messages.service.js";
 import { PgMessageStore } from "./pg-message.store.js";
 import { providerFromEnv } from "./providers.js";
+import { PushModule } from "../push/push.module.js";
+import { PushRoutingProvider } from "../push/push.provider.js";
+import { PUSH_SERVICE, PushService } from "../push/push.service.js";
 
 /**
  * Outbound messages: BullMQ queue on Redis (REDIS_URL, shared with the Better Auth sessions from
  * feature/security-hardening) with an in-memory fallback for local runs, simulated providers and branded templates.
  */
 @Module({
-  imports: [ConsentModule],
+  imports: [ConsentModule, PushModule],
   controllers: [MessagesController, TwilioWebhookController],
   providers: [
     MessagesService,
     { provide: MESSAGE_STORE, useClass: PgMessageStore },
-    { provide: MESSAGE_PROVIDER, useFactory: () => providerFromEnv(process.env) },
+    { provide: MESSAGE_PROVIDER, inject: [PushService], useFactory: (push: PushService) => new PushRoutingProvider(providerFromEnv(process.env), push) },
     {
       provide: MESSAGE_QUEUE,
       useFactory: () => {
