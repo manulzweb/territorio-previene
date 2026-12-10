@@ -238,10 +238,7 @@ const familyRoute = createRoute({
   beforeLoad: async ({ context }) => ({
     session: await requireRole(context.queryClient, ROUTE_ROLES.family),
   }),
-  component: function Family() {
-    const { session } = familyRoute.useRouteContext();
-    return <Shell session={session} />;
-  },
+  component: lazyRouteComponent(() => import('@/features/family/FamilyShell'), 'FamilyShell'),
 });
 const familyIndex = createRoute({
   getParentRoute: () => familyRoute,

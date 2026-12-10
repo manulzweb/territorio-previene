@@ -1,28 +1,71 @@
-import { PrinterOutlined } from '@ant-design/icons';
-import { Alert, Button, Switch } from 'antd';
+import {
+  AlertOutlined,
+  EnvironmentOutlined,
+  MedicineBoxOutlined,
+  PhoneOutlined,
+  PrinterOutlined,
+  SafetyOutlined,
+} from '@ant-design/icons';
+import { Alert, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PageContainer } from '@/app/Shell';
+import type { ReactNode } from 'react';
 import { formatDateTime } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
-import type { FamilyProfile, RiskLevel } from '@/lib/api/types';
-import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
+import { RISK_LEVELS, type FamilyProfile, type HazardType, type RiskLevel } from '@/lib/api/types';
+import { LEVEL_LABEL } from '@/lib/labels';
 import { QueryBoundary } from '@/ui/states';
 import styles from './FamilyPage.module.css';
 
-const LEVEL_TEXT: Record<RiskLevel, string> = {
-  low: 'Su vivienda tiene un riesgo bajo. Manténgase informado.',
-  medium: 'Su vivienda tiene un riesgo medio. Prepárese y conozca su ruta de evacuación.',
-  high: 'Su vivienda tiene un riesgo alto. Siga las recomendaciones y esté atento a las alertas.',
-  critical:
-    'Su vivienda tiene un riesgo crítico. Siga estos pasos y atienda las indicaciones de las autoridades.',
+/** What the hazard means for a household, in everyday words. */
+const HAZARD_PLAIN: Record<HazardType, string> = {
+  flood: 'puede inundarse cuando llueve fuerte',
+  landslide: 'el terreno puede deslizarse cuando llueve fuerte',
+  wildfire: 'puede verse afectada por incendios en la vegetación cercana',
 };
+
+const LEVEL_MESSAGE: Record<RiskLevel, { title: string; text: string }> = {
+  low: { title: 'Riesgo bajo', text: 'Por ahora no tiene que hacer nada especial. Manténgase informado.' },
+  medium: {
+    title: 'Riesgo medio',
+    text: 'Prepárese: conozca su ruta de evacuación y tenga a mano lo básico.',
+  },
+  high: { title: 'Riesgo alto', text: 'Prepárese hoy y esté atento a las alertas de lluvia.' },
+  critical: {
+    title: 'Riesgo crítico',
+    text: 'Su vivienda necesita atención. Siga estos pasos y las indicaciones de las autoridades.',
+  },
+};
+
+/** Picks an icon for each recommendation, so the list can be scanned without reading every word. */
+function stepIcon(text: string): ReactNode {
+  const t = text.toLowerCase();
+  if (t.includes('123')) return <PhoneOutlined />;
+  if (t.includes('morral') || t.includes('medicamento')) return <MedicineBoxOutlined />;
+  if (t.includes('ruta') || t.includes('punto de encuentro')) return <EnvironmentOutlined />;
+  if (t.includes('aléjese') || t.includes('alejese')) return <AlertOutlined />;
+  return <SafetyOutlined />;
+}
+
 type ConsentChannel = FamilyProfile['consents'][number]['channel'];
-const CHANNELS: { id: ConsentChannel; label: string }[] = [
-  { id: 'sms', label: 'SMS' },
-  { id: 'whatsapp', label: 'WhatsApp' },
-  { id: 'email', label: 'correo electrónico' },
+const CHANNELS: { id: ConsentChannel; label: string; name: string }[] = [
+  { id: 'sms', label: 'Mensaje de texto', name: 'SMS' },
+  { id: 'whatsapp', label: 'WhatsApp', name: 'WhatsApp' },
+  { id: 'email', label: 'Correo electrónico', name: 'correo electrónico' },
 ];
+
+function LevelScale({ level }: { level: RiskLevel }) {
+  return (
+    <ol className={styles.scale} aria-label="Escala de riesgo, de bajo a crítico">
+      {RISK_LEVELS.map((l) => (
+        <li key={l} data-level={l} aria-current={l === level ? 'true' : undefined}>
+          <span aria-hidden className={styles.scaleBar} />
+          <span className={styles.scaleLabel}>{LEVEL_LABEL[l]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default function FamilyPage() {
   const qc = useQueryClient();
@@ -33,44 +76,55 @@ export default function FamilyPage() {
     onSuccess: (data) => qc.setQueryData(queries.familyProfile().queryKey, data),
   });
   return (
-    <PageContainer>
-      <QueryBoundary query={q}>
-        {(profile) => (
+    <QueryBoundary query={q}>
+      {(profile) => {
+        const message = LEVEL_MESSAGE[profile.level];
+        const urgent = profile.level === 'high' || profile.level === 'critical';
+        const updatedAt = (profile as { updatedAt?: string }).updatedAt;
+        return (
           <article aria-label="Ficha para la familia" className={styles.profile}>
-            <header className={styles.header}>
-              <div>
-                <h1>Ficha para la familia</h1>
-                <p>
-                  Barrio {profile.neighborhood} · Amenaza por {HAZARD_LABEL[profile.hazardType].toLowerCase()}
-                </p>
-              </div>
-              <Button
-                icon={<PrinterOutlined aria-hidden />}
-                className="no-print"
-                onClick={() => window.print()}
-              >
-                Imprimir ficha
-              </Button>
+            <header className={styles.intro}>
+              <h1>Ficha para la familia</h1>
+              <p>
+                <EnvironmentOutlined aria-hidden /> Barrio {profile.neighborhood}
+              </p>
             </header>
-            <section aria-labelledby="family-risk" className={styles.risk} data-level={profile.level}>
-              <h2 id="family-risk">
-                Nivel de riesgo <strong>{LEVEL_LABEL[profile.level]}</strong>
+
+            <section aria-labelledby="family-risk" className={styles.status} data-level={profile.level}>
+              <p className={styles.statusEyebrow}>Su vivienda tiene</p>
+              <h2 id="family-risk" className={styles.statusTitle}>
+                {message.title}
               </h2>
-              <p>{LEVEL_TEXT[profile.level]}</p>
+              <p className={styles.statusText}>
+                Está en una zona que {HAZARD_PLAIN[profile.hazardType]}. {message.text}
+              </p>
+              <LevelScale level={profile.level} />
             </section>
-            <section aria-labelledby="what-to-do" className={styles.section}>
-              <h2 id="what-to-do">Qué hacer</h2>
-              <ol className={styles.checklist}>
+
+            {urgent && (
+              <a href="tel:123" className={`${styles.call} no-print`}>
+                <PhoneOutlined aria-hidden /> Llamar a emergencias · 123
+              </a>
+            )}
+
+            <section aria-labelledby="what-to-do" className={styles.card}>
+              <h2 id="what-to-do">Qué hacer ahora</h2>
+              <ol className={styles.steps}>
                 {profile.whatToDo.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item}>
+                    <span className={styles.stepIcon} aria-hidden>
+                      {stepIcon(item)}
+                    </span>
+                    <span>{item}</span>
+                  </li>
                 ))}
               </ol>
             </section>
-            <section aria-labelledby="notices" className={`${styles.section} no-print`}>
-              <h2 id="notices">Avisos preventivos</h2>
-              <p>
-                Elija por dónde quiere recibir alertas por lluvia (SMS, WhatsApp o correo). Puede cambiarlo
-                cuando quiera; sin su autorización no le enviamos mensajes.
+
+            <section aria-labelledby="notices" className={`${styles.card} no-print`}>
+              <h2 id="notices">¿Le avisamos cuando llueva fuerte?</h2>
+              <p className={styles.muted}>
+                Elija por dónde. Solo le escribimos si usted lo activa, y puede apagarlo cuando quiera.
               </p>
               <ul className={styles.channels}>
                 {CHANNELS.map((channel) => {
@@ -80,7 +134,7 @@ export default function FamilyPage() {
                     <li key={channel.id}>
                       <span>{channel.label}</span>
                       <Switch
-                        aria-label={`Aceptar mensajes de aviso por ${channel.label}`}
+                        aria-label={`Aceptar mensajes de aviso por ${channel.name}`}
                         checked={accepted}
                         loading={consent.isPending && consent.variables.channel === channel.id}
                         disabled={consent.isPending}
@@ -92,14 +146,34 @@ export default function FamilyPage() {
               </ul>
               {consent.error && <Alert type="error" title={consent.error.message} showIcon />}
             </section>
-            <footer className={styles.footer}>
-              {'updatedAt' in profile && (
-                <span>Actualizado: {formatDateTime((profile as { updatedAt?: string }).updatedAt)}</span>
-              )}
-            </footer>
+
+            <section aria-labelledby="contacts" className={styles.card}>
+              <h2 id="contacts">Teléfonos útiles</h2>
+              <ul className={styles.contacts}>
+                <li>
+                  <span>Emergencias</span>
+                  <a href="tel:123">123</a>
+                </li>
+                <li>
+                  <span>Bomberos</span>
+                  <a href="tel:119">119</a>
+                </li>
+                <li>
+                  <span>Cruz Roja</span>
+                  <a href="tel:132">132</a>
+                </li>
+              </ul>
+            </section>
+
+            <div className={styles.actions}>
+              <button type="button" className={`${styles.print} no-print`} onClick={() => window.print()}>
+                <PrinterOutlined aria-hidden /> Imprimir ficha
+              </button>
+              {updatedAt && <p className={styles.muted}>Actualizada el {formatDateTime(updatedAt)}</p>}
+            </div>
           </article>
-        )}
-      </QueryBoundary>
-    </PageContainer>
+        );
+      }}
+    </QueryBoundary>
   );
 }
