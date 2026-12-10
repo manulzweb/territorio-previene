@@ -468,6 +468,12 @@ Rutas de la SPA (URLs que ve la persona usuaria) pueden seguir en español; los 
 | `calculado_en` | `computed_at` | `risk_result`, `risk_calibration` |
 | términos derivados del motor | `zoneEventHistory` (historial_zona), `noSewerage` (sin_alcantarillado), `noRetainingWall` (sin_muro_contencion), `noMitigationWorks` (sin_obra), `vulnerablePeopleShare` (poblacion_vulnerable), `sisbenGroup` (grupo_sisben), `tenure` (tenencia) | `contributions[].variable`; el resto usa los nombres JSON de §8.1 (`hazardLevel`, `watercourseDistanceM`, `slopePct`, `vegetationDistanceM`, `mainMaterial`, `structuralCondition`, `occupancyType`, `previousEvents`, `people`) |
 
+### Comparación de intervención por zona
+
+- `interventionComparison`, `InterventionScenario`: escenarios de mitigación y reubicación sobre los inmuebles inicialmente críticos.
+- `criticalProperties`, `propertiesTreated`, `peopleProtected`: críticos de referencia, inmuebles tratados y personas que salen del nivel crítico.
+- `childrenUnder5`, `olderAdults`, `peopleWithDisability`: contribuciones separadas a la vulnerabilidad social.
+
 ## Paquete de entrega
 - `scripts/demo.sh`: arranque local de la demo con Compose.
 - `compose.demo.yaml`: configuración adicional para el entorno de evaluación local.
