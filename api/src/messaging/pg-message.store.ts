@@ -10,7 +10,7 @@ import type { MessageChannel } from "./templates/renderer.js";
 import { decryptPhone } from "../phones/phone.js";
 
 const UNDEFINED_TABLE = "42P01";
-const CHANNELS: readonly MessageChannel[] = ["email", "sms", "whatsapp"];
+const CHANNELS: readonly MessageChannel[] = ["email", "sms", "whatsapp", "push"];
 
 const householdsSql = (withRisk: boolean) => `
   SELECT h.household_id, h.property_id,

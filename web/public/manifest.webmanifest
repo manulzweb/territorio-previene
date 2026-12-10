@@ -1,0 +1,10 @@
+{
+  "name": "PrevIA · Su vivienda",
+  "short_name": "PrevIA",
+  "start_url": "/family",
+  "display": "standalone",
+  "background_color": "#0B2E3A",
+  "theme_color": "#0B2E3A",
+  "lang": "es-CO",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

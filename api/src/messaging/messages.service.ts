@@ -124,9 +124,10 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
       const result = await this.provider.send({
         id: message.id, channel: message.channel, recipientMasked: message.recipientMasked, recipient,
         subject: message.subject, text: message.bodyText, html: rendered.html,
+        householdId: message.householdId, priority: message.priority, link: publicLink(),
         whatsappTemplate: { "1": message.zoneName, "2": LEVEL_COPY[message.riskLevel].label, "3": publicLink() },
       });
-      await this.store.markSent(message.id, simulated ? "sent_simulated" : "sent", result.providerMessageId);
+      await this.store.markSent(message.id, simulated || result.simulated === true ? "sent_simulated" : "sent", result.providerMessageId);
     } catch (error) {
       const code = error instanceof ProviderError ? error.code : "provider_error";
       const final = attempt.final || (error instanceof ProviderError && (!error.retryable || isPermanentProviderError(error.code)));
@@ -167,7 +168,7 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
     return {
       mode: this.provider.simulated ? "simulation" : "live",
       failureReasons,
-      channelModes: { sms: this.mode("sms"), whatsapp: this.mode("whatsapp"), email: this.mode("email") },
+      channelModes: { sms: this.mode("sms"), whatsapp: this.mode("whatsapp"), email: this.mode("email"), push: this.mode("push") },
       queue: { backend: this.queue.backend, ...this.queue.settings, counts: queue },
       // pending = queued or being sent; the dashboard shows pending, sent and failed side by side.
       totals: {

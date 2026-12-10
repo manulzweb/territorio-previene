@@ -9,7 +9,7 @@ import type { RiskLevel } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
 import { CHANNEL_LABEL, type Dispatch, type MessageChannel } from './types';
 
-const CHANNELS: MessageChannel[] = ['email', 'sms', 'whatsapp'];
+const CHANNELS: MessageChannel[] = ['email', 'sms', 'whatsapp', 'push'];
 const LEVELS: RiskLevel[] = ['low', 'medium', 'high', 'critical'];
 
 /** Queues one message per consenting household and channel of a zone (Ley 1581 is checked by the API). */
