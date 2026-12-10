@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Button, Drawer } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LogoMark } from '@/brand/Logo';
 import { queries } from '@/lib/api/queries';
 import type { Role, Session } from '@/lib/api/types';
 import { signOut, sessionQuery } from '@/lib/auth/session';
@@ -11,14 +12,14 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { NAV_GROUP_LABEL, navFor, type NavGroup } from './nav';
 import styles from './Shell.module.css';
 
-export function Brand() {
+export function Brand({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   return (
-    <Link to="/" className={styles.brand}>
-      <span className={styles.brandMark} aria-hidden>
-        <span />
-      </span>
+    <Link to="/" className={styles.brand} data-tone={tone}>
+      <LogoMark size={36} />
       <span className={styles.brandText}>
-        <strong>PrevIA</strong>
+        <strong>
+          Prev<span>IA</span>
+        </strong>
         <span>Territorio Previene</span>
       </span>
     </Link>

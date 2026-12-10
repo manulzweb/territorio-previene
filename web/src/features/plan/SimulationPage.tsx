@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, Button, Checkbox, Empty, InputNumber, Segmented, Slider } from 'antd';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useMap, type MapRef } from 'react-map-gl/maplibre';
+import { StateArt } from '@/brand/Illustrations';
 import { PageContainer } from '@/app/Shell';
 import { formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
@@ -475,7 +476,7 @@ export default function SimulationPage() {
           <PlanningSection title="Resultado">
             {sim.error ? (
               <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                image={<StateArt style={{ inlineSize: '11rem' }} />}
                 description="No pudimos calcular el resultado. Pulse «Calcular» para intentar de nuevo."
               />
             ) : (

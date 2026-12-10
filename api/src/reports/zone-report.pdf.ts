@@ -8,10 +8,16 @@ import {
 
 type Doc = PDFKit.PDFDocument;
 
-const BRAND = "#123B5D";
-const INK = "#1F2933";
-const MUTED = "#52606D";
-const RULE = "#D9E2EC";
+// "Arroyo" brand: marine ink, Caribbean sand, arroyo turquoise, guayacan gold (see web docs/design/BRAND.md).
+const BRAND = "#0B2E3A";
+const BRAND_RAISED = "#123F4E";
+const ARROYO = "#0A6B68";
+const GLOW = "#2CD1C0";
+const GOLD = "#F4B63D";
+const SAND = "#F5EFE3";
+const INK = "#1B2A2E";
+const MUTED = "#55615F";
+const RULE = "#DDD3BF";
 const MARGIN = 48;
 let FONT = "Helvetica";
 let BOLD = "Helvetica-Bold";
@@ -57,12 +63,32 @@ function sectionTitle(doc: Doc, text: string) {
   doc.moveDown(0.5);
 }
 
+/** Ink banner with the arroyo wave and the gold sun, shared by the zone page and the all-zones cover. */
+function banner(doc: Doc) {
+  const w = doc.page.width;
+  doc.rect(0, 0, w, 92).fill(BRAND);
+  doc.save().rect(0, 0, w, 92).clip();
+  // Layered waves along the bottom edge.
+  for (const [dy, color, opacity] of [[70, BRAND_RAISED, 1], [80, ARROYO, 0.9]] as const) {
+    doc.moveTo(0, dy);
+    for (let x = 0; x < w; x += 60) doc.bezierCurveTo(x + 15, dy - 8, x + 45, dy + 8, x + 60, dy);
+    doc.lineTo(w, 92).lineTo(0, 92).closePath().fillOpacity(opacity).fill(color);
+  }
+  doc.fillOpacity(1);
+  doc.restore();
+  doc.moveTo(0, 88).lineWidth(2).strokeColor(GLOW);
+  for (let x = 0; x < w; x += 60) doc.bezierCurveTo(x + 15, 80, x + 45, 96, x + 60, 88);
+  doc.stroke();
+  doc.circle(w - MARGIN - 6, 34, 9).fill(GOLD);
+  doc.rect(0, 0, 6, 92).fill(GOLD);
+}
+
 function header(doc: Doc, m: ZoneReportModel) {
-  doc.rect(0, 0, doc.page.width, 92).fill(BRAND);
-  doc.font(BOLD).fontSize(10).fillColor("#BCCCDC").text("PrevIA · Territorio Previene", MARGIN, 22);
+  banner(doc);
+  doc.font(BOLD).fontSize(10).fillColor(GLOW).text("PrevIA · Territorio Previene", MARGIN, 22);
   doc.font(BOLD).fontSize(20).fillColor("#FFFFFF")
     .text(`${m.zone.zoneName ?? m.zone.zoneId}`, MARGIN, 38, { width: width(doc), ellipsis: true, lineBreak: false });
-  doc.font(FONT).fontSize(10).fillColor("#D9E2EC")
+  doc.font(FONT).fontSize(10).fillColor("#A9BDC0")
     .text(`Zona ${m.zone.zoneId} · Amenaza: ${m.hazardLabel} · Prioridad ${m.zone.priority} de ${m.zoneCount}`, MARGIN, 66);
   doc.y = 110;
   doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(
@@ -81,8 +107,9 @@ function kpis(doc: Doc, m: ZoneReportModel) {
   const w = (width(doc) - 3 * 10) / 4;
   items.forEach(([label, value], i) => {
     const x = MARGIN + i * (w + 10);
-    doc.roundedRect(x, top, w, 52, 4).lineWidth(0.8).strokeColor(RULE).stroke();
-    doc.font(BOLD).fontSize(16).fillColor(INK).text(value, x + 10, top + 9, { width: w - 20 });
+    doc.roundedRect(x, top, w, 52, 8).lineWidth(0.8).fillAndStroke("#FFFDF8", RULE);
+    doc.rect(x + 10, top, 18, 2.5).fill(GOLD);
+    doc.font(BOLD).fontSize(16).fillColor(BRAND).text(value, x + 10, top + 9, { width: w - 20 });
     doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(label, x + 10, top + 33, { width: w - 20 });
   });
   doc.y = top + 62;
@@ -105,8 +132,8 @@ function distribution(doc: Doc, m: ZoneReportModel) {
     const before = m.levelsBefore[level];
     const after = m.levelsAfter[level];
     const x = MARGIN + labelW;
-    doc.rect(x, y, Math.max(1, (before / max) * barMax), 11).fill(LEVEL_COLOR[level]);
-    doc.rect(x, y + 13, Math.max(1, (after / max) * barMax), 7).fillOpacity(0.45).fill(LEVEL_COLOR[level]).fillOpacity(1);
+    doc.roundedRect(x, y, Math.max(2, (before / max) * barMax), 11, 3).fill(LEVEL_COLOR[level]);
+    doc.roundedRect(x, y + 13, Math.max(2, (after / max) * barMax), 7, 2).fillOpacity(0.4).fill(LEVEL_COLOR[level]).fillOpacity(1);
     doc.font(FONT).fontSize(8.5).fillColor(INK)
       .text(`${before} → ${after}`, MARGIN + labelW + barMax + 6, y + 4, { width: countW - 6 });
     doc.y = y + 26;
@@ -125,7 +152,7 @@ function table(doc: Doc, columns: Column[], rows: string[][], fontSize = 8.5) {
   ensureSpace(doc, 20 + Math.min(rows.length, 4) * 22);
   const drawHeader = () => {
     const y = doc.y;
-    doc.rect(MARGIN, y, width(doc), 18).fill("#F0F4F8");
+    doc.rect(MARGIN, y, width(doc), 18).fill(SAND);
     let x = MARGIN;
     for (const c of cols) {
       doc.font(BOLD).fontSize(fontSize).fillColor(INK).text(c.title, x + 4, y + 5, { width: c.width - 8, align: c.align ?? "left" });
@@ -268,8 +295,8 @@ export async function renderAllZonesReport(models: ZoneReportModel[], opts: Rend
   const doc = newDoc("Reporte de zonas", opts);
   const done = toBuffer(doc);
   const first = models[0];
-  doc.rect(0, 0, doc.page.width, 92).fill(BRAND);
-  doc.font(BOLD).fontSize(10).fillColor("#BCCCDC").text("PrevIA · Territorio Previene", MARGIN, 22);
+  banner(doc);
+  doc.font(BOLD).fontSize(10).fillColor(GLOW).text("PrevIA · Territorio Previene", MARGIN, 22);
   doc.font(BOLD).fontSize(20).fillColor("#FFFFFF").text("Riesgo y plan de prevención por zona", MARGIN, 38);
   doc.y = 110;
   if (first) {

@@ -15,8 +15,9 @@
   gap: 1rem;
   min-height: 3.75rem;
   padding: 0.5rem clamp(0.75rem, 2vw, 1.5rem);
-  border-bottom: 1px solid var(--civic-border);
-  background: var(--civic-surface);
+  border-bottom: 1px solid var(--civic-ink-line);
+  background: var(--civic-ink);
+  color: var(--civic-paper);
 }
 
 .identity,
@@ -30,27 +31,13 @@
 
 .brand {
   width: fit-content;
-  color: var(--civic-brand);
+  color: var(--civic-paper);
   gap: 0.625rem;
-  line-height: 1.12;
+  line-height: 1.1;
 }
 
-.brandMark {
-  display: grid;
-  flex: 0 0 2rem;
-  height: 2rem;
-  place-items: center;
-  border: 1px solid var(--civic-brand);
-  border-radius: 0.375rem;
-  background: var(--civic-brand);
-  color: white;
-}
-
-.brandMark > span {
-  width: 0.65rem;
-  height: 0.65rem;
-  border: 1px solid currentColor;
-  transform: rotate(45deg);
+.brand[data-tone='dark'] {
+  color: var(--civic-ink);
 }
 
 .brandText {
@@ -59,13 +46,32 @@
 }
 
 .brandText strong {
-  font-size: 1rem;
-  font-weight: 700;
+  font-family: var(--civic-font-display);
+  font-size: 1.3125rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.brandText strong span {
+  color: var(--civic-arroyo-glow);
+}
+
+.brand[data-tone='dark'] .brandText strong span {
+  color: var(--civic-arroyo);
 }
 
 .brandText > span {
-  color: var(--civic-muted);
+  color: var(--civic-on-ink-muted);
   font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+}
+
+.brand[data-tone='dark'] .brandText > span {
+  color: var(--civic-muted);
+}
+
+.header .menuTrigger button {
+  color: var(--civic-paper);
 }
 
 .menuTrigger {
@@ -77,7 +83,7 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.75rem;
-  color: var(--civic-muted);
+  color: var(--civic-on-ink-muted);
 }
 
 .mode::before {
@@ -89,12 +95,12 @@
 }
 
 .mode[data-mode='simulation']::before {
-  background: var(--civic-simulation);
+  background: var(--civic-gold);
 }
 
 .method {
   padding-inline-start: 0.5rem;
-  border-inline-start: 1px solid var(--civic-border);
+  border-inline-start: 1px solid var(--civic-ink-line);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -108,7 +114,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  color: var(--civic-action);
+  color: var(--civic-arroyo-glow);
   font-size: 0.875rem;
   font-weight: 600;
   text-underline-offset: 0.25rem;
@@ -138,6 +144,10 @@
   text-decoration: underline;
 }
 
+.header .user :global(.ant-btn) {
+  color: var(--civic-paper);
+}
+
 .userDetails strong {
   overflow: hidden;
   font-weight: 550;
@@ -146,7 +156,7 @@
 }
 
 .userDetails > span {
-  color: var(--civic-muted);
+  color: var(--civic-on-ink-muted);
   font-size: 0.75rem;
 }
 
@@ -161,6 +171,7 @@
   border-radius: 0.375rem;
   background: var(--civic-surface);
   color: var(--civic-text);
+  box-shadow: var(--civic-overlay-shadow);
 }
 
 .frame {
@@ -177,10 +188,12 @@
 }
 
 .workspaceTitle {
-  padding: 1.125rem 1rem 0.75rem;
-  color: var(--civic-brand);
-  font-size: 0.875rem;
-  font-weight: 700;
+  padding: 1.25rem 1rem 0.75rem;
+  color: var(--civic-ink);
+  font-family: var(--civic-font-display);
+  font-size: 1.0625rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
 }
 
 .navigation {
@@ -195,10 +208,12 @@
 }
 
 .navGroupTitle {
-  padding-inline: 1rem;
+  padding-inline: 1.25rem;
   color: var(--civic-muted);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .navGroup ul {
@@ -213,8 +228,9 @@
   justify-content: space-between;
   gap: 0.625rem;
   min-height: 2.5rem;
-  padding: 0.375rem 0.875rem;
-  border-inline-start: 0.1875rem solid transparent;
+  margin-inline: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.625rem;
   color: var(--civic-text);
   font-size: 0.875rem;
   line-height: 1.25;
@@ -233,27 +249,23 @@
 
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover {
-    background: color-mix(in srgb, var(--civic-action) 8%, var(--civic-surface));
-    color: var(--civic-action);
+    background: color-mix(in srgb, var(--civic-gold) 22%, var(--civic-surface));
   }
 }
 
 .navLink:active {
-  background: color-mix(in srgb, var(--civic-action) 14%, var(--civic-surface));
+  background: color-mix(in srgb, var(--civic-gold) 34%, var(--civic-surface));
   transition-duration: 0ms;
 }
 
 .navLink[data-status='active'] {
-  background: color-mix(in srgb, var(--civic-action) 8%, var(--civic-surface));
-  color: var(--civic-action);
-}
-
-.navLink[data-status='active'] {
-  border-inline-start-color: var(--civic-action);
+  background: var(--civic-ink);
+  color: var(--civic-paper);
   font-weight: 650;
 }
 
 .navLink[data-status='active'] > span:last-child {
+  color: var(--civic-gold);
   opacity: 1;
 }
 
@@ -286,7 +298,7 @@
   inset: 0.5rem auto auto 0.5rem;
   padding: 0.75rem;
   border-radius: 0.25rem;
-  background: var(--civic-brand);
+  background: var(--civic-ink);
   color: white;
   clip-path: inset(50%);
 }

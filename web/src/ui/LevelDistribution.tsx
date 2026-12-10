@@ -1,7 +1,7 @@
 import { formatInt, formatPct } from '@/config/format';
 import { RISK_LEVELS, type LevelCounts } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
-import { cx } from './cx';
+import { RiskGlyph } from '@/brand/RiskGlyph';
 import { riskDotClass } from './RiskBadge';
 import styles from './shared.module.css';
 
@@ -31,11 +31,7 @@ export function LevelDistribution({
         {RISK_LEVELS.map((level) => (
           <div key={level} className={styles.distributionLevel}>
             <dt>
-              <span
-                className={cx(styles.distributionMarker, riskDotClass(level))}
-                data-critical={level === 'critical' || undefined}
-                aria-hidden
-              />
+              <RiskGlyph level={level} size={10} />
               {LEVEL_LABEL[level]}
             </dt>
             <dd>

@@ -36,7 +36,7 @@ export function CitizenShell({ signedIn, wide = false }: { signedIn: boolean; wi
         Saltar al contenido
       </a>
       <header className={`${styles.header} no-print`}>
-        <Brand />
+        <Brand tone="dark" />
         <div className={styles.headerActions}>
           {wide && demo && <span className={styles.demo}>Versión de demostración</span>}
           {signedIn ? (

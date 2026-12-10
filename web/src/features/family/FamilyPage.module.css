@@ -347,3 +347,27 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* ---- Arroyo brand: status card with landscape banner ---- */
+.status {
+  position: relative;
+  overflow: hidden;
+}
+.statusArt {
+  inline-size: calc(100% + 2.5rem);
+  max-inline-size: none;
+  block-size: 8.5rem;
+  margin: -1.25rem -1.25rem 0.25rem;
+}
+.intro h1,
+.card h2,
+.statusTitle {
+  font-family: var(--civic-font-display);
+  letter-spacing: -0.01em;
+}
+@media print {
+  .statusArt {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

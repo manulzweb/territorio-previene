@@ -1,4 +1,5 @@
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/bricolage-grotesque';
 @import './theme/civic.css';
 @import './theme/fluid.css';
 
@@ -18,7 +19,6 @@
     background: var(--civic-bg);
     color: var(--civic-text);
     font-family: var(--civic-font);
-    font-feature-settings: 'cv11', 'ss01';
     line-height: 1.5;
   }
   :where(h1, h2, h3, h4, p, dl, dd, ul, ol, figure, fieldset) {
@@ -41,13 +41,24 @@
   :where(img, svg, video, canvas) {
     vertical-align: middle;
   }
+  :where(h1, h2, h3) {
+    font-family: var(--civic-font-display);
+    font-weight: 700;
+    font-variation-settings: 'wdth' 92;
+  }
+  :where(table, .tabular) {
+    font-variant-numeric: tabular-nums;
+  }
   ::selection {
-    background: #d7e7fb;
+    background: color-mix(in srgb, var(--civic-gold) 55%, white);
     color: var(--civic-text);
   }
   :focus-visible {
     outline: 2px solid var(--civic-focus);
     outline-offset: 2px;
+  }
+  html {
+    scrollbar-color: var(--civic-ink-line) transparent;
   }
   input[type='range'] {
     accent-color: var(--civic-action);
@@ -66,12 +77,46 @@
   color: var(--civic-text);
 }
 
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
 @media print {
   body {
     background: #fff;
     color: #000;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   .no-print {
     display: none !important;
+  }
+  /* Keep brand colour on charts, badges and glyphs; keep cards and tables whole across pages. */
+  section,
+  figure,
+  table,
+  tr,
+  dl {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    color: var(--civic-ink);
+  }
+  /* A printed sheet carries its origin: brand line at the top of the first page. */
+  #root::before {
+    content: 'PrevIA · Territorio Previene';
+    display: block;
+    margin-block-end: 6mm;
+    padding-block-end: 2mm;
+    border-bottom: 2px solid var(--civic-gold);
+    color: var(--civic-ink);
+    font-family: var(--civic-font-display);
+    font-size: 11pt;
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
 }
