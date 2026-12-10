@@ -2,18 +2,12 @@ import { RISK_LEVELS, type RiskLevel } from "./risk-copy.js";
 import type { AudienceCandidate } from "./message-store.js";
 import type { MessageChannel } from "./templates/renderer.js";
 
-/** Raw household row the store reads; consent is decided here so the rule is testable without a database. */
+/** Household contact data and risk the store reads. Consent itself is decided by ConsentService (Ley 1581 ledger). */
 export interface HouseholdRow {
   householdId: string;
   propertyId: string;
-  acceptsNotifications: boolean | null;
-  preferredChannel: string | null;
   maskedPhone: string | null;
   email: string | null;
-  /** Explicit consent per channel (family_consent rows that are not deleted). */
-  consents: Partial<Record<MessageChannel, boolean>>;
-  /** True if the household ever recorded any consent row, even a deleted one. */
-  hasConsentHistory: boolean;
   riskLevel: string | null;
   hazardLevel: string | null;
 }
@@ -39,22 +33,14 @@ export function maskEmail(email: string): string {
 }
 
 /**
- * Ley 1581 rule, the same one notifications use for SMS/WhatsApp:
- * - the household must accept notifications (`accepts_notifications = true`);
- * - an explicit consent row for the channel wins; with no consent history, the preferred contact channel counts
- *   as the initial authorization collected in the field;
- * - email always needs an explicit `accepted = true` (it is a new channel nobody authorized in the census).
+ * One household x channel candidate. `allowed` is the ConsentService decision (consent_record ledger: explicit,
+ * imported from the census for SMS/WhatsApp, revocation always wins). A channel also needs a contact to reach:
+ * a masked phone for SMS/WhatsApp, a linked family account email for email.
  */
-export function evaluateConsent(row: HouseholdRow, channel: MessageChannel): AudienceCandidate {
-  const base = { householdId: row.householdId, propertyId: row.propertyId, channel,
-    riskLevel: toRiskLevel(row.riskLevel, row.hazardLevel) };
-  if (channel === "email") {
-    const eligible = row.acceptsNotifications === true && row.consents.email === true && !!row.email;
-    return { ...base, eligible, recipientMasked: row.email ? maskEmail(row.email) : null };
-  }
-  const explicit = row.consents[channel];
-  const preferred = row.preferredChannel?.trim().toLowerCase() === channel;
-  const consent = explicit ?? (!row.hasConsentHistory && preferred);
-  const eligible = row.acceptsNotifications === true && consent && !!row.maskedPhone;
-  return { ...base, eligible, recipientMasked: row.maskedPhone };
+export function toCandidate(row: HouseholdRow, channel: MessageChannel, allowed: boolean): AudienceCandidate {
+  const recipientMasked = channel === "email" ? (row.email ? maskEmail(row.email) : null) : row.maskedPhone;
+  return {
+    householdId: row.householdId, propertyId: row.propertyId, channel,
+    riskLevel: toRiskLevel(row.riskLevel, row.hazardLevel), eligible: allowed && !!recipientMasked, recipientMasked,
+  };
 }

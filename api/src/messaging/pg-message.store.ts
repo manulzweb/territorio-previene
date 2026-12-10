@@ -1,7 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
 import { PG_POOL } from "../db/db.module.js";
-import { evaluateConsent, type HouseholdRow } from "./audience.js";
+import { ConsentService } from "../consent/consent.service.js";
+import { type HouseholdRow, toCandidate } from "./audience.js";
 import { RISK_LEVELS, type RiskLevel } from "./risk-copy.js";
 import { type DispatchRecord, MESSAGE_STATUSES, type MessageFilter, type MessageRecord, type MessageStats,
   type MessageStatus, type MessageStore, type ZoneAudience } from "./message-store.js";
@@ -11,15 +12,10 @@ const UNDEFINED_TABLE = "42P01";
 const CHANNELS: readonly MessageChannel[] = ["email", "sms", "whatsapp"];
 
 const householdsSql = (withRisk: boolean) => `
-  SELECT h.household_id, h.property_id, h.accepts_notifications,
-    COALESCE(h.data->>'preferred_contact_channel', h.data->>'canal_contacto_preferido') AS preferred_channel,
+  SELECT h.household_id, h.property_id,
     COALESCE(h.data->>'masked_phone', h.data->>'telefono_enmascarado') AS masked_phone,
     p.hazard_level,
     ${withRisk ? "rr.level" : "NULL::text"} AS risk_level,
-    (SELECT jsonb_object_agg(c.channel, c.accepted) FROM family_consent c
-      WHERE c.ingestion_id=h.ingestion_id AND c.household_id=h.household_id AND c.deleted_at IS NULL) AS consents,
-    EXISTS (SELECT 1 FROM family_consent prior
-      WHERE prior.ingestion_id=h.ingestion_id AND prior.household_id=h.household_id) AS has_consent_history,
     (SELECT u.email FROM family_link l JOIN "user" u ON u.id=l.user_id
       WHERE l.ingestion_id=h.ingestion_id AND l.household_id=h.household_id AND l.deleted_at IS NULL
       ORDER BY l.user_id LIMIT 1) AS email
@@ -62,7 +58,7 @@ const toDispatch = (r: DispatchRow): DispatchRecord => ({
 
 @Injectable()
 export class PgMessageStore implements MessageStore {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(@Inject(PG_POOL) private readonly pool: Pool, private readonly consent: ConsentService) {}
 
   async zoneAudience(zoneId: string, channels: readonly MessageChannel[]): Promise<ZoneAudience | null> {
     const { rows: [zone] } = await this.pool.query<{ ingestion_id: string; zone_name: string | null }>(`
@@ -80,16 +76,16 @@ export class PgMessageStore implements MessageStore {
       ({ rows } = await this.pool.query(householdsSql(false), [zone.ingestion_id, zoneId]));
     }
     const households: HouseholdRow[] = rows.map((r) => ({
-      householdId: r.household_id, propertyId: r.property_id, acceptsNotifications: r.accepts_notifications,
-      preferredChannel: r.preferred_channel, maskedPhone: r.masked_phone, email: r.email,
-      consents: r.consents ?? {}, hasConsentHistory: r.has_consent_history, riskLevel: r.risk_level,
-      hazardLevel: r.hazard_level,
+      householdId: r.household_id, propertyId: r.property_id, maskedPhone: r.masked_phone, email: r.email,
+      riskLevel: r.risk_level, hazardLevel: r.hazard_level,
     }));
+    const pairs = households.flatMap((h) => channels.map((channel) => ({ household: h, channel })));
+    const decisions = await this.consent.check(pairs.map((p) => ({ householdId: p.household.householdId, channel: p.channel })));
     return {
       ingestionId: zone.ingestion_id,
       zoneName: zone.zone_name,
       householdsTotal: households.length,
-      candidates: households.flatMap((h) => channels.map((channel) => evaluateConsent(h, channel))),
+      candidates: pairs.map((p, i) => toCandidate(p.household, p.channel, decisions[i].allowed)),
     };
   }
 
@@ -142,15 +138,8 @@ export class PgMessageStore implements MessageStore {
   }
 
   async consentStillValid(m: MessageRecord) {
-    const { rows: [row] } = await this.pool.query<{ accepts: boolean | null; consent: boolean | null }>(`
-      SELECT h.accepts_notifications AS accepts,
-        (SELECT c.accepted FROM family_consent c WHERE c.ingestion_id=h.ingestion_id AND c.household_id=h.household_id
-          AND c.channel=$3 AND c.deleted_at IS NULL) AS consent
-      FROM household h WHERE h.ingestion_id=$1 AND h.household_id=$2 AND h.deleted_at IS NULL`,
-    [m.ingestionId, m.householdId, m.channel]);
-    if (!row || row.accepts !== true) return false;
-    // A withdrawn consent (accepted=false) always wins. Email additionally needs an explicit yes.
-    return m.channel === "email" ? row.consent === true : row.consent !== false;
+    // Same decision the ledger exposes in POST /api/consent/check: a revocation after queuing cancels the send.
+    return this.consent.canMessage(m.householdId, m.channel);
   }
 
   async markSent(id: string, status: "sent" | "sent_simulated", providerMessageId: string) {

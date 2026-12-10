@@ -1,12 +1,14 @@
 import { buildStats } from "../../src/messaging/pg-message.store.js";
 import type { DispatchRecord, MessageFilter, MessageRecord, MessageStore, ZoneAudience } from "../../src/messaging/message-store.js";
 import type { MessageChannel } from "../../src/messaging/templates/renderer.js";
-import { evaluateConsent, type HouseholdRow } from "../../src/messaging/audience.js";
+import { type HouseholdRow, toCandidate } from "../../src/messaging/audience.js";
 
 /** Test double of PgMessageStore with the same state transitions. */
 export class MemoryMessageStore implements MessageStore {
   messages = new Map<string, MessageRecord>();
   dispatches: DispatchRecord[] = [];
+  /** "householdId:channel" pairs ConsentService would allow. */
+  allowed = new Set<string>();
   withdrawn = new Set<string>();
   notifications = new Map<string, { zoneId: string; status: string }>();
 
@@ -17,7 +19,7 @@ export class MemoryMessageStore implements MessageStore {
     return {
       ingestionId: "11111111-1111-1111-1111-111111111111", zoneName: this.zone.name,
       householdsTotal: this.households.length,
-      candidates: this.households.flatMap((h) => channels.map((c) => evaluateConsent(h, c))),
+      candidates: this.households.flatMap((h) => channels.map((c) => toCandidate(h, c, this.allowed.has(`${h.householdId}:${c}`)))),
     };
   }
   async notificationZone(id: string) { return this.notifications.get(id) ?? null; }

@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ConsentService } from "../../src/consent/consent.service.js";
 import { BullMqMessageQueue } from "../../src/messaging/bullmq.queue.js";
 import { MessagesService } from "../../src/messaging/messages.service.js";
 import { PgMessageStore } from "../../src/messaging/pg-message.store.js";
@@ -51,7 +52,7 @@ describe.skipIf(!pgUrl || !redisUrl)("messaging with Postgres and BullMQ", () =>
     provider = new SimulatedProvider(1, () => (failNext-- > 0 ? 0 : 1));
     queue = new BullMqMessageQueue(redisUrl!, { attempts: 3, backoffMs: 50, ratePerMinute: 600, concurrency: 2 },
       `outbound-messages-test-${Date.now()}`);
-    service = new MessagesService(new PgMessageStore(pool), queue, provider);
+    service = new MessagesService(new PgMessageStore(pool, new ConsentService(pool)), queue, provider);
   });
 
   afterAll(async () => {
@@ -70,19 +71,21 @@ describe.skipIf(!pgUrl || !redisUrl)("messaging with Postgres and BullMQ", () =>
   it("dispatches with consent, priority and retries through Redis", async () => {
     failNext = 1; // first attempt of the first job fails, the retry succeeds
     const dispatch = await service.dispatch({ zoneId: "ZD-09", channels: ["sms", "email"] }, "admin-1");
-    // H1 only gets email: its explicit email consent is consent history, so the preferred SMS no longer counts (same rule as notifications).
+    // ConsentService decides: H1 sms (imported from the census) + email (explicit), H2 sms (imported),
+    // H3 refused notifications, H4 prefers WhatsApp.
     expect(dispatch).toMatchObject({ zoneName: "Loma Verde", householdsTotal: 4 });
     const { rows } = await pool.query("SELECT household_id, channel, risk_level, priority, recipient_masked FROM outbound_message ORDER BY priority, household_id, channel");
     expect(rows).toEqual([
       { household_id: "H1", channel: "email", risk_level: "critical", priority: 1, recipient_masked: "a***@example.co" },
+      { household_id: "H1", channel: "sms", risk_level: "critical", priority: 1, recipient_masked: "314***0000" },
       { household_id: "H2", channel: "sms", risk_level: "low", priority: 4, recipient_masked: "314***0000" },
     ]);
-    expect(dispatch.skippedWithoutConsent).toBe(6);
+    expect(dispatch.skippedWithoutConsent).toBe(5);
     service.onModuleInit();
-    await waitFor(async () => (await service.dashboard()).totals.sent === 2);
+    await waitFor(async () => (await service.dashboard()).totals.sent === 3);
     const dashboard = await service.dashboard();
     expect(dashboard.queue.backend).toBe("bullmq");
-    expect(dashboard.byLevel).toMatchObject({ critical: 1, low: 1 });
+    expect(dashboard.byLevel).toMatchObject({ critical: 2, low: 1 });
     const { rows: [retried] } = await pool.query("SELECT max(attempts)::int AS attempts FROM outbound_message");
     expect(retried.attempts).toBe(2);
     const { rows: audit } = await pool.query("SELECT action FROM audit_log WHERE action='messages_dispatched'");
@@ -94,9 +97,9 @@ describe.skipIf(!pgUrl || !redisUrl)("messaging with Postgres and BullMQ", () =>
     await pool.query("UPDATE family_consent SET accepted=true WHERE household_id='H1' AND channel='email'");
     const dispatch = await service.dispatch({ zoneId: "ZD-09", channels: ["email"] }, "admin-1");
     expect(dispatch.messagesQueued).toBe(1);
-    await waitFor(async () => (await service.dashboard()).totals.sent === 3);
+    await waitFor(async () => (await service.dashboard()).totals.sent === 4);
     await pool.query("UPDATE family_consent SET accepted=false WHERE household_id='H1' AND channel='email'");
-    const store = new PgMessageStore(pool);
+    const store = new PgMessageStore(pool, new ConsentService(pool));
     const [email] = (await store.list({ channel: "email", limit: 1, offset: 0 })).items;
     expect(await store.consentStillValid(email)).toBe(false);
   }, 30_000);
