@@ -11,7 +11,6 @@ export const PLAN_1_CONFIG: PlanConfig = {
     maxWatercourseDistanceM: 30,
     minSlopePct: 45,
     maxVegetationDistanceM: 15,
-    minPreviousEvents: 4,
   },
   mitigateMinShare: 0.15,
   improvableConditions: ["poor", "fair"],

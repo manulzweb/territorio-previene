@@ -237,11 +237,11 @@ test("PDF reports per zone and for all zones (admin and planner only)", async ()
   assert.equal(body.items.find((i) => i.details.status === 404).outcome, "failure");
 });
 
-test("published sample uses OFICIAL-1 and the base plan projects 214 to 0 critical properties", async () => {
+test("published sample uses OFICIAL-1 and the base plan projects 89 to 0 critical properties", async () => {
   const { body: indicators } = await as("planner", "get", "/indicators").expect(200);
-  assert.deepEqual(indicators.propertiesByLevel, { low: 126, medium: 312, high: 258, critical: 214 });
+  assert.deepEqual(indicators.propertiesByLevel, { low: 126, medium: 520, high: 175, critical: 89 });
   const { body: simulation } = await as("planner", "post", "/simulations").send({}).expect(200);
-  assert.equal(simulation.summary.target.criticalBefore, 214);
+  assert.equal(simulation.summary.target.criticalBefore, 89);
   assert.equal(simulation.summary.target.criticalAfter, 0);
   assert.ok(simulation.summary.target.criticalPeopleLowered > 0);
 });

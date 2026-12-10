@@ -70,3 +70,9 @@ node api/test/risk/risk-regression.cjs /tmp/risk/risk-engine.js /tmp/fx.json res
 - La regresión sobre los 910 inmuebles limpios pasa de 408/315/121/66 a 126/312/258/214. Los críticos con 1–4 residentes pasan de 0 a 99. El plan simula 119 críticos bajo mitigación y 95 bajo reubicación.
 - Verificación: `cd api && npm test` con PostgreSQL y Redis efímeros, incluyendo `test/risk/risk-bridge.test.ts` y `test/plan/sample-plan.test.ts`. La prueba HTTP que hace la ingesta completa requiere el sample original, incluida su geometría.
 - Las ediciones ya publicadas mantienen su revisión y pueden consultarse y simularse. Publicar una nueva edición o restaurar una reemplazada aplica la revisión nueva.
+
+### Calibración de cortes en el PR #16
+
+La revisión `1.3.0-calibrated-cuts` conserva los puntajes y su orden. Con el corte medio en 20 y los cortes alto/crítico en 55/75, el sample queda en 126 bajos, 520 medios, 175 altos y 89 críticos. Hay 33 críticos en inmuebles ocupados por 1–4 residentes. Los cortes son fijos y provisionales para el reto. No se recalculan por cuantil para forzar cuotas en ediciones futuras.
+
+La recomendación de reubicar exige una restricción física según el tipo de amenaza o que la mitigación base deje el inmueble en crítico. El historial de eventos contribuye al puntaje de riesgo. En la prueba del sample, el plan recomienda mitigar 54 críticos y reubicar 35.

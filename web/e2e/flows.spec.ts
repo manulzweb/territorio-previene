@@ -47,7 +47,7 @@ test('planner: territory with the 910 engine results, property sheet and what-if
   await expect(page.getByText(/910\s+de\s+910 inmuebles/)).toBeVisible();
   await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible({ timeout: 20_000 });
   await page.goto('/planner/territory?level=critical');
-  await expect(page.getByText(new RegExp(`${LIVE ? 214 : 66}\\s+de\\s+910 inmuebles`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`${LIVE ? 89 : 66}\\s+de\\s+910 inmuebles`))).toBeVisible();
   await page
     .getByRole('button', { name: LIVE ? /^Abrir ficha de INM-/ : 'Abrir ficha de INM-00473' })
     .first()
@@ -74,7 +74,7 @@ test('planner: plan by zone and plan simulation computed by the engine', async (
   await expect(result).toContainText('Escenario proyectado');
   await expect(result.getByText('Críticos que bajan de nivel')).toBeVisible();
   await expect(result.getByRole('region', { name: 'Resultado de la simulación' })).toContainText(
-    LIVE ? '214 → 0 críticos' : '66 → 4 críticos',
+    LIVE ? '89 → 0 críticos' : '66 → 4 críticos',
   );
   await result.getByText('Lado a lado', { exact: true }).click();
   const before = result.getByRole('region', { name: 'Mapa del riesgo antes de intervenir' });

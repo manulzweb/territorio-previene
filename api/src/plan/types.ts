@@ -72,7 +72,6 @@ export interface RelocationThresholds {
   maxWatercourseDistanceM: number;
   minSlopePct: number;
   maxVegetationDistanceM: number;
-  minPreviousEvents: number;
 }
 
 export interface PlanConfig {

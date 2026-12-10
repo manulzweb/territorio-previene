@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
-import { legacyRiskProfile, riskProfile } from "../risk/risk-profile.js";
+import { profileForRevision, riskProfile } from "../risk/risk-profile.js";
 import { PG_POOL } from "../db/db.module.js";
 import { EXPECTED_RISK_REVISION, RISK_METHOD_ID } from "./config.js";
 import { type RiskPort, RiskProfileMismatchError, RiskUnavailableError } from "./risk.port.js";
@@ -63,7 +63,7 @@ export interface CalibrationRow {
  */
 export function profileFromCalibration(row: CalibrationRow, methodId: string, expectedRevision: string): RiskProfile {
   const legacyCompatible = methodId === riskProfile.id && expectedRevision === riskProfile.revision
-    && row.revision === legacyRiskProfile.revision;
+    && profileForRevision(row.revision) !== undefined;
   if (row.revision !== expectedRevision && !legacyCompatible) {
     throw new RiskProfileMismatchError(`La calibración guardada es de la revisión ${row.revision}; el plan espera ${expectedRevision}.`);
   }

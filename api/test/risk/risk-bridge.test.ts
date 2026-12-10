@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calibrate, components, rank } from '../../src/risk/risk-engine.js';
-import { legacyRiskProfile, riskProfile } from '../../src/risk/risk-profile.js';
+import { legacyRiskProfile, riskProfile, vulnerabilityBalancedRiskProfile } from '../../src/risk/risk-profile.js';
 import { resultsCsv, toStored } from '../../src/risk/risk-api.mapper.js';
 import { sampleInputs, sampleProperties } from './sample.js';
 
@@ -52,14 +52,23 @@ describe('pipeline output -> risk engine', () => {
       smallCritical: 0,
     });
     expect(summarize(stored)).toEqual({
-      properties: { low: 126, medium: 312, high: 258, critical: 214 },
-      people: { low: 457, medium: 1622, high: 1304, critical: 1177 },
-      smallCritical: 99,
+      properties: { low: 126, medium: 520, high: 175, critical: 89 },
+      people: { low: 457, medium: 2657, high: 907, critical: 539 },
+      smallCritical: 33,
     });
     const slope = inputs.find(input => input.tipo_amenaza === 'deslizamiento'
       && input.num_personas > 0 && input.num_personas <= 4 && input.estado_estructural === 'Malo'
       && input.adultos_mayores > 0 && stored.some(row => row.propertyId === input.id_inmueble && row.level === 'critical'));
     expect(slope).toBeDefined();
+  });
+
+  it('keeps scores and ranks from the vulnerability rebalance while changing the classification cuts', () => {
+    const prior = calibrate(inputs, 'sample', vulnerabilityBalancedRiskProfile);
+    const previous = rank(inputs, prior, vulnerabilityBalancedRiskProfile);
+    expect(results.map(r => [r.id_inmueble, r.puntaje, r.posicion]))
+      .toEqual(previous.map(r => [r.id_inmueble, r.puntaje, r.posicion]));
+    expect(previous.filter(r => r.nivel === 'critico')).toHaveLength(214);
+    expect(results.filter(r => r.nivel === 'critico')).toHaveLength(89);
   });
 
   it('bounds exposure and explains overlapping vulnerable groups separately', () => {

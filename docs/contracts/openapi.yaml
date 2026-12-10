@@ -599,7 +599,7 @@ components:
             maxWatercourseDistanceM: { type: number }
             minSlopePct: { type: number }
             maxVegetationDistanceM: { type: number }
-            minPreviousEvents: { type: integer }
+            minPreviousEvents: { type: integer, deprecated: true, description: Historical field. Event count alone no longer triggers relocation. }
         mitigateMinShare: { type: number }
         note: { type: string }
     PlanSimulationRequest:

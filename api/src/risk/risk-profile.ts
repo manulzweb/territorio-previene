@@ -40,7 +40,7 @@ type WidenNumbers<T> = T extends number ? number : T extends object ? { readonly
 export type RiskProfile = WidenNumbers<typeof legacyRiskProfile>;
 
 
-export const riskProfile: RiskProfile = {
+export const vulnerabilityBalancedRiskProfile: RiskProfile = {
   ...legacyRiskProfile,
   revision: '1.2.0-vulnerability-balance',
   weights: { VF: 0.65, VS: 0.35 },
@@ -50,6 +50,13 @@ export const riskProfile: RiskProfile = {
   splitVulnerableContributions: true,
 };
 
+// Fixed cuts calibrated on the cleaned challenge sample, with the same score and ranking.
+export const riskProfile: RiskProfile = {
+  ...vulnerabilityBalancedRiskProfile,
+  revision: '1.3.0-calibrated-cuts',
+  thresholds: { medio: 20, alto: 55, critico: 75 },
+};
+
 export function profileForRevision(revision: string): RiskProfile | undefined {
-  return [riskProfile, legacyRiskProfile].find(profile => profile.revision === revision);
+  return [riskProfile, vulnerabilityBalancedRiskProfile, legacyRiskProfile].find(profile => profile.revision === revision);
 }

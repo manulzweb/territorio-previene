@@ -1,4 +1,4 @@
-import { legacyRiskProfile } from '../../src/risk/risk-profile.js';
+import { legacyRiskProfile, vulnerabilityBalancedRiskProfile } from '../../src/risk/risk-profile.js';
 import { describe, expect, it } from 'vitest';
 import { calibrate, profileSnapshot, rank, type Calibration, type ProfileSnapshot } from '../../src/risk/risk-engine.js';
 import { toStored, type StoredRiskResult } from '../../src/risk/risk-api.mapper.js';
@@ -56,8 +56,8 @@ describe('RiskService.computeIngestion', () => {
   it('persists the whole edition and is idempotent', async () => {
     const { store, service } = setup();
     const first = await service.computeIngestion(ID);
-    expect(first).toMatchObject({ ingestionId: ID, methodId: 'OFICIAL-1', revision: '1.2.0-vulnerability-balance', propertyCount: 910, eRef: 11,
-      propertiesByLevel: { low: 126, medium: 312, high: 258, critical: 214 } });
+    expect(first).toMatchObject({ ingestionId: ID, methodId: 'OFICIAL-1', revision: '1.3.0-calibrated-cuts', propertyCount: 910, eRef: 11,
+      propertiesByLevel: { low: 126, medium: 520, high: 175, critical: 89 } });
     const before = await store.allResults(ID);
     expect(await service.computeIngestion(ID)).toEqual(first);
     expect(await store.allResults(ID)).toEqual(before);
@@ -90,14 +90,14 @@ describe('RiskService routes', () => {
     await expect(service.listProperties({})).rejects.toMatchObject({ status: 409, response: { code: 'INCONSISTENT_RISK_PROFILE' } });
   });
 
-  it('serves and simulates an edition published with the previous profile', async () => {
+  it.each([legacyRiskProfile, vulnerabilityBalancedRiskProfile])('serves and simulates a published $revision edition', async (profile) => {
     const { service, store } = setup();
     const inputs = sampleInputs();
-    const legacy = calibrate(inputs, ID, legacyRiskProfile);
-    const rows = rank(inputs, legacy, legacyRiskProfile).map(result => toStored(result, legacyRiskProfile));
-    await store.saveEdition(legacy, profileSnapshot(legacy, legacyRiskProfile), rows);
+    const legacy = calibrate(inputs, ID, profile);
+    const rows = rank(inputs, legacy, profile).map(result => toStored(result, profile));
+    await store.saveEdition(legacy, profileSnapshot(legacy, profile), rows);
     const top = rows[0]!;
-    expect((await service.getProperty(top.propertyId)).revision).toBe(legacyRiskProfile.revision);
+    expect((await service.getProperty(top.propertyId)).revision).toBe(profile.revision);
     const result = await service.simulateProperty(top.propertyId, { factors: { exposure: 0 } });
     expect(result.unclippedScoreBefore).toBeCloseTo(top.unclippedScore);
     expect(result.scoreAfter).toBe(0);
@@ -114,12 +114,12 @@ describe('RiskService routes', () => {
     const { service } = setup();
     await service.computeIngestion(ID);
     const page1 = await service.listProperties({ level: 'critical', limit: '50' });
-    expect(page1).toMatchObject({ type: 'FeatureCollection', total: 214, methodId: 'OFICIAL-1', provenance: 'synthetic_challenge' });
+    expect(page1).toMatchObject({ type: 'FeatureCollection', total: 89, methodId: 'OFICIAL-1', provenance: 'synthetic_challenge' });
     expect(page1.features).toHaveLength(50);
     expect(page1.nextCursor).not.toBeNull();
     const page2 = await service.listProperties({ level: 'critical', limit: '50', cursor: page1.nextCursor ?? '' });
-    expect(page2.features).toHaveLength(50);
-    expect(page2.nextCursor).not.toBeNull();
+    expect(page2.features).toHaveLength(39);
+    expect(page2.nextCursor).toBeNull();
     expect(page2.features[0].properties.rank).toBeGreaterThan(page1.features[49].properties.rank);
     expect(decodeCursor(page1.nextCursor ?? '')).toBe(page1.features[49].properties.rank);
     const f = page1.features[0];

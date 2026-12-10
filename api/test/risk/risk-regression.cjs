@@ -1,4 +1,4 @@
-// Regresión del perfil OFICIAL-1 1.2.0-vulnerability-balance sobre el sample limpio por el pipeline.
+// Regresión del perfil OFICIAL-1 1.3.0-calibrated-cuts sobre el sample limpio por el pipeline.
 // Uso: node risk-regression.cjs <risk-engine.js compilado> <fixture.json> [resultados_riesgo.csv]
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,7 +7,7 @@ const { calibrate, rank, simulate, classify, quantile, exportCsv, aggregateZones
 const inputs = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).map(({ households, ...row }) => ({ ...row, ...householdScores(households, row.num_personas) }));
 
 assert.equal(quantile([0, 10], 0.99), 9.9);
-assert.deepEqual([0, 19.999, 20, 40, 60, 100].map(x => classify(x)), ['bajo', 'bajo', 'medio', 'alto', 'critico', 'critico']);
+assert.deepEqual([0, 19.999, 20, 54.999, 55, 74.999, 75, 100].map(x => classify(x)), ['bajo', 'bajo', 'medio', 'medio', 'alto', 'alto', 'critico', 'critico']);
 
 const cal = calibrate(inputs, 'sample-test-only');
 const rows = rank(inputs, cal);
@@ -30,8 +30,8 @@ for (const r of rows) {
 for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].puntajeSinRecorte >= rows[i].puntajeSinRecorte);
 
 // Distribution of the revised profile on the cleaned official sample.
-assert.deepEqual(counts, { bajo: 126, medio: 312, alto: 258, critico: 214 });
-assert.deepEqual(people, { bajo: 457, medio: 1622, alto: 1304, critico: 1177 });
+assert.deepEqual(counts, { bajo: 126, medio: 520, alto: 175, critico: 89 });
+assert.deepEqual(people, { bajo: 457, medio: 2657, alto: 907, critico: 539 });
 assert.equal(rows.filter(r => r.banderas.includes('dato_imputado')).length, 37);
 assert.equal(rows.filter(r => r.banderas.includes('construccion_nueva_sin_visita')).length, 30);
 assert.equal(rows.filter(r => r.banderas.includes('coordenada_corregida')).length, 3);

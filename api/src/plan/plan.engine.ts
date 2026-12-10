@@ -191,7 +191,7 @@ function describeRule(measure: Measure, cfg: PlanConfig, share: number, n: numbe
   const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
   switch (measure) {
     case "relocate":
-      return `${MEASURE_LABEL[measure]}: ${n} inmueble(s) críticos con amenaza no mitigable en el sitio (cauce ≤ ${t.maxWatercourseDistanceM} m, pendiente ≥ ${t.minSlopePct} %, vegetación ≤ ${t.maxVegetationDistanceM} m o ≥ ${t.minPreviousEvents} eventos previos). Exposición a 0; el riesgo físico del inmueble original persiste.`;
+      return `${MEASURE_LABEL[measure]}: ${n} inmueble(s) críticos cuando la amenaza no se considera mitigable en el sitio (cauce ≤ ${t.maxWatercourseDistanceM} m, pendiente ≥ ${t.minSlopePct} % o vegetación ≤ ${t.maxVegetationDistanceM} m), o cuando la mitigación base no basta para salir de crítico. Exposición a 0; el riesgo físico del inmueble original persiste.`;
     case "mitigate":
       return `${MEASURE_LABEL[measure]}: ${pct(share)} de los inmuebles de la zona son críticos o altos. Se mitigan los críticos sin reubicación y los altos si la zona alcanza ${pct(cfg.mitigateMinShare)}; obra de control (amenaza ×${cfg.factors.hazard}) y mejoramiento estructural (vulnerabilidad física ×${cfg.factors.physicalVulnerability}) en ${n} inmueble(s). Coeficientes: supuestos declarados.`;
     case "monitor_control":
@@ -209,7 +209,8 @@ export function buildPlan(e: RiskEdition, options: PlanOptions = {}, base: PlanC
   for (const p of e.properties) byZone.set(p.zoneId, [...(byZone.get(p.zoneId) ?? []), p]);
 
   const computed = [...byZone.entries()].map(([zoneId, properties]) => {
-    const assignmentList = assignZoneMeasures(properties, cfg);
+    // What-if factors measure the performance of the same recommended plan.
+    const assignmentList = assignZoneMeasures(properties, base, e.profile);
     const assignments = new Map(assignmentList.map((a) => [a.propertyId, a]));
     const sims = simulateAll(properties, assignments, e, cfg.factors);
     const share = highCriticalShare(properties);
@@ -298,7 +299,7 @@ export function buildPlan(e: RiskEdition, options: PlanOptions = {}, base: PlanC
     factors: cfg.factors,
     relocationThresholds: cfg.relocationThresholds,
     mitigateMinShare: cfg.mitigateMinShare,
-    note: "Umbrales y coeficientes son supuestos provisionales (docs/sdd/10), con sensibilidad ±20 %. Los resultados son simulaciones, no mediciones.",
+    note: "Umbrales y coeficientes son supuestos provisionales (docs/sdd/10), con sensibilidad ±20 %. La recomendación usa los factores base; la simulación proyecta resultados sin reasignar medidas.",
   };
 
   return {

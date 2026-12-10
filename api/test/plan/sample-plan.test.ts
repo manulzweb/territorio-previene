@@ -46,12 +46,12 @@ describe("plan on the rebalanced official sample", () => {
     expect(checkConsistency(edition)).toEqual([]);
     const plan = buildPlan(edition);
     const critical = plan.zones.flatMap(zone => zone.details).filter(property => property.levelBefore === "critical");
-    expect(critical.filter(property => property.mainMeasure === "mitigate")).toHaveLength(119);
-    expect(critical.filter(property => property.mainMeasure === "relocate")).toHaveLength(95);
-    expect(critical).toHaveLength(214);
+    expect(critical.filter(property => property.mainMeasure === "mitigate")).toHaveLength(54);
+    expect(critical.filter(property => property.mainMeasure === "relocate")).toHaveLength(35);
+    expect(critical).toHaveLength(89);
     expect(plan.zones.every(zone => zone.interventionComparison.criticalProperties === zone.target.criticalBefore)).toBe(true);
     const reduced = critical.filter(property => property.levelDrops);
     expect(plan.summary.target.criticalLowered).toBe(reduced.length);
-    expect(plan.summary.target).toMatchObject({ criticalLowered: 214, criticalPeopleLowered: 1177 });
+    expect(plan.summary.target).toMatchObject({ criticalLowered: 89, criticalPeopleLowered: 539 });
   });
 });
