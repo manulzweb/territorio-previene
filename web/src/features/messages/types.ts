@@ -4,7 +4,7 @@ import type { RiskLevel } from '@/lib/api/types';
  * Shapes of the messaging endpoints (feature/message-queue). The contract declares these responses as
  * plain `object`, so they are typed here from the API's serializers until the schemas are added to openapi.yaml.
  */
-export type MessageChannel = 'email' | 'sms' | 'whatsapp';
+export type MessageChannel = 'email' | 'sms' | 'whatsapp' | 'push';
 export type MessageStatus = 'queued' | 'sending' | 'sent' | 'sent_simulated' | 'failed' | 'cancelled';
 
 export interface OutboundMessage {
@@ -92,6 +92,7 @@ export const CHANNEL_LABEL: Record<MessageChannel, string> = {
   email: 'Correo',
   sms: 'SMS',
   whatsapp: 'WhatsApp',
+  push: 'Aviso en este celular',
 };
 export const STATUS_LABEL: Record<MessageStatus, string> = {
   queued: 'En cola',
