@@ -187,8 +187,8 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** Provider delivery callback (Twilio status): updates the message and the dashboard. */
-  async deliveryStatus(providerMessageId: string, status: string, errorCode: string | null) {
-    return this.store.applyDeliveryStatus(providerMessageId, status, errorCode);
+  async deliveryStatus(providerMessageId: string, status: string, errorCode: string | null, source = "twilio") {
+    return this.store.applyDeliveryStatus(providerMessageId, status, errorCode, source);
   }
 
   private rerender(message: MessageRecord): RenderedMessage {

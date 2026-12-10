@@ -50,9 +50,10 @@ En staging conserva `BREVO_ALLOWED_RECIPIENTS`, `WHATSAPP_ALLOWED_RECIPIENTS` y 
 8. En **WhatsApp > Configuration** configura el webhook público:
 
 ```text
-https://TU_DOMINIO/api/webhooks/whatsapp
+https://previa.manulz.dev/api/webhooks/whatsapp
 ```
 
+   Marca el campo **messages** en *Webhook fields* (los estados de entrega llegan por ahí). La API responde el desafío GET con `WHATSAPP_VERIFY_TOKEN` y valida cada POST con la firma `X-Hub-Signature-256` y `WHATSAPP_APP_SECRET`.
 9. Define un valor secreto propio para `WHATSAPP_VERIFY_TOKEN`. Meta lo usará durante la verificación del webhook.
 10. Copia el **App Secret** desde **App settings > Basic** y guárdalo como `WHATSAPP_APP_SECRET`.
 11. En [WhatsApp Manager > Message templates](https://business.facebook.com/wa/manage/message-templates/) crea y envía a aprobación una plantilla Utility en español. Usa tres variables en este orden: zona, nivel de riesgo y enlace.

@@ -103,7 +103,7 @@ export class PgMessageStore implements MessageStore {
     return row ? decryptPhone(row.phone_ciphertext) : null;
   }
 
-  async applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null): Promise<boolean> {
+  async applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null, source = "twilio"): Promise<boolean> {
     const delivered = status === "delivered" || status === "read";
     const failed = status === "undelivered" || status === "failed";
     const { rowCount } = await this.pool.query(`UPDATE outbound_message SET delivery_status=$2,
@@ -113,7 +113,7 @@ export class PgMessageStore implements MessageStore {
         failed_at=CASE WHEN $4 AND delivered_at IS NULL THEN now() ELSE failed_at END, updated_at=now()
       WHERE provider_message_id=$1 AND deleted_at IS NULL
         AND (delivery_status IS NULL OR delivery_status NOT IN ('delivered','read') OR $3)`,
-    [providerMessageId, status.slice(0, 32), delivered, failed, errorCode ? `twilio_${errorCode}`.slice(0, 64) : "twilio_undelivered"]);
+    [providerMessageId, status.slice(0, 32), delivered, failed, errorCode ? `${source}_${errorCode}`.slice(0, 64) : `${source}_undelivered`]);
     return (rowCount ?? 0) > 0;
   }
 

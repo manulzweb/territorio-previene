@@ -88,7 +88,7 @@ export interface MessageStore {
   /** Full contact (E.164 number or email) for a message, or null when the household has no verified one. */
   resolveRecipient(message: MessageRecord): Promise<string | null>;
   /** Delivery status reported by the provider callback. Returns false when the provider id is unknown. */
-  applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null): Promise<boolean>;
+  applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null, source?: string): Promise<boolean>;
   notificationZone(notificationId: string): Promise<{ zoneId: string; status: string } | null>;
   createDispatch(dispatch: DispatchRecord, messages: MessageRecord[]): Promise<void>;
   get(id: string): Promise<MessageRecord | null>;
