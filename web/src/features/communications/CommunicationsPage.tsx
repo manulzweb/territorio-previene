@@ -9,6 +9,7 @@ import { formatDateTime, formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { Notification, NotificationChannel, RainAlert } from '@/lib/api/types';
+import { DispatchButton } from '@/features/messages/DispatchButton';
 import { PageHeader } from '@/ui/PageHeader';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { EmptyState, QueryBoundary } from '@/ui/states';
@@ -217,6 +218,7 @@ export default function CommunicationsPage() {
       <PageHeader
         title="Alertas por lluvia"
         description="Cuando llueve más de lo que aguanta una zona, aparece aquí una alerta. Prepare el aviso y apruébelo para que llegue a los hogares que aceptaron recibirlo. En modo de prueba los envíos son simulados y se marcan como PRUEBA."
+        actions={<DispatchButton label="Enviar por la cola de mensajes" />}
       />
       <div className={styles.split}>
         <OperationsSection title="Zonas con alerta">

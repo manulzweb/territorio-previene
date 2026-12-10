@@ -13,6 +13,7 @@ import { RiskBadge } from '@/ui/RiskBadge';
 import { Segmented } from '@/ui/Segmented';
 import { Stat } from '@/ui/Stat';
 import { EmptyState, QueryBoundary } from '@/ui/states';
+import { DispatchButton } from './DispatchButton';
 import { messageQueries } from './queries';
 import { CHANNEL_LABEL, STATUS_LABEL, type MessageChannel, type MessageStatus } from './types';
 
@@ -157,6 +158,7 @@ export default function MessagesPage() {
       <PageHeader
         title="Mensajes a hogares"
         description="Avisos por correo, SMS y WhatsApp. Solo se envían a hogares que aceptaron recibirlos."
+        actions={<DispatchButton />}
       />
       <QueryBoundary query={dashboard}>
         {(d) => (
