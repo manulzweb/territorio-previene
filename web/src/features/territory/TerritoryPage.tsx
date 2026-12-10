@@ -50,11 +50,9 @@ const DENSITY_OPTIONS: { value: DensityMetric; label: string }[] = [
 ];
 
 const DENSITY_NOTE: Record<DensityMetric, string> = {
-  risk: 'Puntaje por inmueble (0–100), OFICIAL-1. Mayor intensidad donde se concentran puntajes altos. Escala relativa al zoom y los filtros.',
-  people:
-    'Personas por inmueble, edición publicada. Mayor intensidad donde se concentra la población expuesta. Escala relativa al zoom y los filtros.',
-  critical:
-    'Inmuebles con nivel crítico, OFICIAL-1. Mayor intensidad donde se concentran más inmuebles críticos. Escala relativa al zoom y los filtros.',
+  risk: 'Puntaje de riesgo de cada inmueble (0 a 100). Más intenso donde se concentran puntajes altos.',
+  people: 'Personas por inmueble. Más intenso donde se concentra la población expuesta.',
+  critical: 'Inmuebles en riesgo crítico. Más intenso donde se concentran más inmuebles críticos.',
 };
 
 function countLevels(features: PropertyFeature[]): LevelCounts {
@@ -178,14 +176,17 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
       .join('\n');
   };
 
-  if (all.isPending) return <LoadingState label="Cargando inmuebles calculados por el motor…" />;
+  if (all.isPending) return <LoadingState label="Cargando el mapa de riesgo…" />;
   // A field account without an assigned zone gets 403: that is a pending setup step, not a failure.
   if (all.error instanceof ApiError && all.error.status === 403)
     return (
       <div className={styles.noZone}>
         <PageHeader title="Mapa de campo" />
         <EmptyState title="Aún no tiene una zona asignada">
-          <p>Cuando planeación le asigne una zona, aquí verá sus inmuebles y su nivel de riesgo.</p>
+          <p>
+            Pida a planeación que le asigne una. Cuando la tenga, aquí verá las viviendas de su zona y su
+            nivel de riesgo.
+          </p>
         </EmptyState>
       </div>
     );
@@ -200,8 +201,8 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
       <header className={styles.toolbar}>
         <div className={styles.titleRow}>
           <div className={styles.context}>
-            <h1>Riesgo por inmueble</h1>
-            <ProvenanceTag provenance={all.data.provenance} methodId={all.data.methodId} />
+            <h1>Dónde está el riesgo</h1>
+            <ProvenanceTag provenance={all.data.provenance} />
           </div>
           <div className={styles.actions}>
             <Button
@@ -382,9 +383,9 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
           )}
         </div>
 
-        <aside aria-label="Ranking de riesgo" className={styles.ranking}>
+        <aside aria-label="Atender primero" className={styles.ranking}>
           <header className={styles.rankingHead}>
-            <h2>Ranking de riesgo</h2>
+            <h2>Atender primero</h2>
             <p role="status">
               <strong>{filtered.length}</strong> de {all.data.total ?? all.data.features.length} inmuebles
             </p>

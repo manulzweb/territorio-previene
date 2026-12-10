@@ -9,6 +9,7 @@ import type { Ingestion } from '@/lib/api/types';
 import { Button } from '@/ui/Button';
 import { cx } from '@/ui/cx';
 import { Dialog } from '@/ui/Dialog';
+import shared from '@/ui/shared.module.css';
 import { Panel } from '@/ui/Panel';
 import { EmptyState, QueryBoundary } from '@/ui/states';
 import { table } from '@/ui/table';
@@ -47,7 +48,7 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
     setAction(null);
   };
   return (
-    <Panel title="Historial de ediciones" eyebrow="Revertir sin borrar datos" bodyClassName="p-0">
+    <Panel title="Historial" eyebrow="Puede volver a datos anteriores sin borrar nada" bodyClassName="p-0">
       <QueryBoundary query={list}>
         {(items) =>
           items.length ? (
@@ -55,12 +56,14 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
               <table className={table.root}>
                 <thead>
                   <tr>
-                    <th className={table.th}>Cargada</th>
+                    <th className={table.th}>Subidos</th>
                     <th className={table.th}>Estado</th>
-                    <th className={`${table.th} ${styles.count}`}>Válidos</th>
-                    <th className={table.th}>Riesgo (críticos · altos)</th>
+                    <th className={`${table.th} ${styles.count}`}>Viviendas</th>
+                    <th className={table.th}>Riesgo crítico · alto</th>
                     <th className={table.th}>Publicada</th>
-                    <th className={`${table.th} ${styles.count}`}>Acciones</th>
+                    <th className={`${table.th} ${styles.count}`}>
+                      <span className={shared.visuallyHidden}>Acciones</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -68,10 +71,7 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
                     const r = i.riskSummary?.propertiesByLevel;
                     return (
                       <tr key={i.id} className={cx(table.tr, i.id === activeId && styles.activeRow)}>
-                        <td className={`${table.td} ${styles.muted}`}>
-                          {formatDateTime(i.createdAt)}
-                          <span className={`${styles.code} ${styles.block}`}>{i.id.slice(0, 8)}</span>
-                        </td>
+                        <td className={`${table.td} ${styles.muted}`}>{formatDateTime(i.createdAt)}</td>
                         <td className={table.td}>
                           <StatusTag status={i.status} />
                           {i.rejectionReason && (
@@ -96,7 +96,7 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
                           <div className={styles.controlRow}>
                             {i.status === 'in_review' && i.id !== activeId && (
                               <Button size="sm" variant="secondary" onClick={() => onOpen(i.id)}>
-                                Continuar revisión
+                                Seguir revisando
                               </Button>
                             )}
                             {i.status === 'replaced' && (
@@ -105,7 +105,7 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
                                 variant="secondary"
                                 onClick={() => setAction({ kind: 'restore', ingestion: i })}
                               >
-                                Restaurar
+                                Volver a usar
                               </Button>
                             )}
                             {i.status !== 'published' && (
@@ -126,8 +126,8 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
               </table>
             </div>
           ) : (
-            <EmptyState title="No hay ediciones cargadas">
-              Cargue los tres archivos del reto para empezar.
+            <EmptyState title="Todavía no se han subido datos">
+              Suba los tres archivos arriba para empezar.
             </EmptyState>
           )
         }
@@ -135,7 +135,7 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
       <Dialog
         open={action !== null}
         onClose={close}
-        title={action?.kind === 'restore' ? 'Restaurar edición' : 'Descartar edición'}
+        title={action?.kind === 'restore' ? 'Volver a usar estos datos' : 'Descartar estos datos'}
         footer={
           <>
             <Button variant="ghost" onClick={close}>
@@ -146,28 +146,27 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
               loading={run.isPending}
               onClick={() => action && run.mutate(action)}
             >
-              {action?.kind === 'restore' ? 'Sí, restaurar' : 'Sí, descartar'}
+              {action?.kind === 'restore' ? 'Sí, volver a usarlos' : 'Sí, descartar'}
             </Button>
           </>
         }
       >
         {action?.kind === 'restore' ? (
           <div className={styles.stack}>
-            <p className={styles.warning}>¿Desea reemplazar los datos existentes?</p>
+            <p className={styles.warning}>¿Desea reemplazar los datos que se usan hoy?</p>
             <p className={styles.muted}>
-              La edición del {formatDateTime(action.ingestion.createdAt)} volverá a ser la publicada y el
-              motor recalculará su riesgo. La edición publicada hoy quedará como «Reemplazada».
+              Los datos subidos el {formatDateTime(action.ingestion.createdAt)} vuelven a ser los que ve el
+              equipo y se recalcula su riesgo. Los de hoy no se borran.
             </p>
           </div>
         ) : action ? (
           <div className={styles.stack}>
             <p>
-              La edición del {formatDateTime(action.ingestion.createdAt)} (
-              {STATUS[action.ingestion.status].label}) saldrá del historial.
+              Los datos subidos el {formatDateTime(action.ingestion.createdAt)} (
+              {STATUS[action.ingestion.status].label}) salen del historial.
             </p>
             <p className={styles.muted}>
-              Es un borrado lógico: los datos se conservan en la base con fecha de descarte y la acción queda
-              en la auditoría.
+              No se borran del todo: se guardan aparte y queda anotado quién los descartó.
             </p>
           </div>
         ) : null}

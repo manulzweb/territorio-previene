@@ -16,7 +16,7 @@ describe('P-01 reduction target in Indicators', () => {
     renderApp('/planner/indicators', 'planner');
     const section = await screen.findByRole('region', { name: 'Meta de reducción' }, T);
     const t = indicators.reductionTarget;
-    expect(section).toHaveTextContent('Escenario proyectado');
+    expect(section).toHaveTextContent('Proyección');
     expect(within(section).getByText('Críticos que bajan de nivel').parentElement).toHaveTextContent(
       String(t.criticalLowered),
     );
@@ -71,7 +71,7 @@ describe('P-02 rain alerts and simulated notifications', () => {
   });
   it('admin sees alerts but cannot prepare notifications', async () => {
     renderApp('/planner/communications', 'admin');
-    await screen.findByRole('region', { name: 'Alertas por lluvia' }, T);
+    await screen.findByRole('region', { name: 'Zonas con alerta' }, T);
     await screen.findAllByText(alerts[0]!.zoneName, undefined, T);
     expect(screen.queryByRole('button', { name: 'Preparar alerta' })).toBeNull();
   });
