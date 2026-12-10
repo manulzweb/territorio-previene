@@ -140,3 +140,27 @@
     break-inside: avoid;
   }
 }
+
+/* ---- Arroyo brand: risk card with landscape banner ---- */
+.risk {
+  position: relative;
+  overflow: hidden;
+}
+.riskArt {
+  inline-size: calc(100% + 2 * clamp(1rem, 4vw, 1.5rem));
+  block-size: 8.5rem;
+  margin: calc(-1 * clamp(1rem, 4vw, 1.5rem)) calc(-1 * clamp(1rem, 4vw, 1.5rem)) 0.25rem;
+  max-inline-size: none;
+}
+.header h1,
+.section h2,
+.risk h2 {
+  font-family: var(--civic-font-display);
+  letter-spacing: -0.01em;
+}
+@media print {
+  .riskArt {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

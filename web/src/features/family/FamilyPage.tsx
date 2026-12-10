@@ -1,6 +1,7 @@
 import { PrinterOutlined } from '@ant-design/icons';
 import { Alert, Button, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { RiskLandscape } from '@/brand/Illustrations';
 import { PageContainer } from '@/app/Shell';
 import { formatDateTime } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
@@ -53,6 +54,7 @@ export default function FamilyPage() {
               </Button>
             </header>
             <section aria-labelledby="family-risk" className={styles.risk} data-level={profile.level}>
+              <RiskLandscape level={profile.level} className={styles.riskArt} />
               <h2 id="family-risk">
                 Nivel de riesgo <strong>{LEVEL_LABEL[profile.level]}</strong>
               </h2>

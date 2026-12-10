@@ -77,12 +77,46 @@
   color: var(--civic-text);
 }
 
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
 @media print {
   body {
     background: #fff;
     color: #000;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   .no-print {
     display: none !important;
+  }
+  /* Keep brand colour on charts, badges and glyphs; keep cards and tables whole across pages. */
+  section,
+  figure,
+  table,
+  tr,
+  dl {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    color: var(--civic-ink);
+  }
+  /* A printed sheet carries its origin: brand line at the top of the first page. */
+  #root::before {
+    content: 'PrevIA · Territorio Previene';
+    display: block;
+    margin-block-end: 6mm;
+    padding-block-end: 2mm;
+    border-bottom: 2px solid var(--civic-gold);
+    color: var(--civic-ink);
+    font-family: var(--civic-font-display);
+    font-size: 11pt;
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
 }

@@ -1,5 +1,6 @@
 import type { RiskLevel } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
+import { RiskGlyph } from '@/brand/RiskGlyph';
 import { cx } from './cx';
 import styles from './shared.module.css';
 
@@ -14,7 +15,7 @@ const DOT: Record<RiskLevel, string | undefined> = {
 export function RiskBadge({ level, className }: { level: RiskLevel; className?: string }) {
   return (
     <span className={cx(styles.riskBadge, className)} data-level={level}>
-      <span className={cx(styles.riskMarker, DOT[level])} aria-hidden />
+      <RiskGlyph level={level} size={11} />
       {LEVEL_LABEL[level]}
     </span>
   );

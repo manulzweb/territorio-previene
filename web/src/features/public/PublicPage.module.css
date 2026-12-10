@@ -249,3 +249,37 @@
     border-top: 1px solid var(--civic-border);
   }
 }
+
+/* ---- Arroyo brand hero ---- */
+.header {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 0;
+  background: var(--civic-ink);
+}
+.headerArt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0.9;
+  mask-image: linear-gradient(to right, transparent 15%, #000 85%);
+}
+.headerText {
+  position: relative;
+}
+.header h1 {
+  color: var(--civic-paper);
+  font-family: var(--civic-font-display);
+  letter-spacing: -0.02em;
+}
+.header p {
+  color: var(--civic-on-ink-muted);
+}
+@media (max-width: 40rem) {
+  .headerArt {
+    opacity: 0.45;
+  }
+}

@@ -5,7 +5,7 @@ import {
 
 export const LEVEL_LABEL: Record<RiskLevel, string> = { low: "Bajo", medium: "Medio", high: "Alto", critical: "Crítico" };
 /** Same colors as web/src/theme/tokens.ts (contrast-checked there). */
-export const LEVEL_COLOR: Record<RiskLevel, string> = { low: "#389E0D", medium: "#D4B106", high: "#D46B08", critical: "#CF1322" };
+export const LEVEL_COLOR: Record<RiskLevel, string> = { low: "#3A7CA5", medium: "#B88700", high: "#D4551F", critical: "#8E1B3A" };
 export const HAZARD_LABEL: Record<string, string> = { flood: "Inundación", landslide: "Deslizamiento", wildfire: "Incendio forestal" };
 export { MEASURE_LABEL };
 
