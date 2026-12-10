@@ -1,4 +1,4 @@
-// Regresión del perfil OFICIAL-1 1.1.0-sdd09 sobre el sample limpio por el pipeline.
+// Regresión del perfil OFICIAL-1 1.2.0-vulnerability-balance sobre el sample limpio por el pipeline.
 // Uso: node risk-regression.cjs <risk-engine.js compilado> <fixture.json> [resultados_riesgo.csv]
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,9 +29,9 @@ for (const r of rows) {
 }
 for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].puntajeSinRecorte >= rows[i].puntajeSinRecorte);
 
-// Distribución de SDD 09 (calibración preliminar 409/314/121/66; difiere en 1 inmueble por la lectura del promedio de hogares).
-assert.deepEqual(counts, { bajo: 408, medio: 315, alto: 121, critico: 66 });
-assert.deepEqual(people, { bajo: 1263, medio: 1742, alto: 899, critico: 656 });
+// Distribution of the revised profile on the cleaned official sample.
+assert.deepEqual(counts, { bajo: 126, medio: 312, alto: 258, critico: 214 });
+assert.deepEqual(people, { bajo: 457, medio: 1622, alto: 1304, critico: 1177 });
 assert.equal(rows.filter(r => r.banderas.includes('dato_imputado')).length, 37);
 assert.equal(rows.filter(r => r.banderas.includes('construccion_nueva_sin_visita')).length, 30);
 assert.equal(rows.filter(r => r.banderas.includes('coordenada_corregida')).length, 3);

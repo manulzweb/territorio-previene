@@ -1,3 +1,4 @@
+import { riskProfile } from "../risk/risk-profile.js";
 import type { OccupancyTypeKey, PlanConfig, StructuralConditionKey } from "./types.js";
 
 /**
@@ -24,7 +25,7 @@ export const PLAN_1_CONFIG: PlanConfig = {
  * read from the Risk Engine's stored calibration (`risk_calibration`), never from here.
  */
 export const RISK_METHOD_ID = process.env.RISK_METHOD_ID ?? "OFICIAL-1";
-export const EXPECTED_RISK_REVISION = process.env.RISK_PROFILE_REVISION ?? "1.1.0-sdd09";
+export const EXPECTED_RISK_REVISION = process.env.RISK_PROFILE_REVISION ?? riskProfile.revision;
 
 /**
  * Source categorical values (Spanish, kept as-is in the data; NAMING.md §8.5) mapped to internal keys.

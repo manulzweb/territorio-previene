@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { calibrate, rank } from '../../src/risk/risk-engine.js';
+import { calibrate, components, rank } from '../../src/risk/risk-engine.js';
+import { legacyRiskProfile, riskProfile } from '../../src/risk/risk-profile.js';
 import { resultsCsv, toStored } from '../../src/risk/risk-api.mapper.js';
 import { sampleInputs, sampleProperties } from './sample.js';
 
-/**
- * Bridge on the real pipeline output: cleaned rows -> RiskInput -> OFICIAL-1 1.1.0-sdd09.
- * Expected values are the ones codex-risk reported in docs/coordination/codex-risk.md (revision 1.1.0-sdd09),
- * which also match risk-regression.cjs. If they drift, report it: weights and cuts are a human decision.
- */
 describe('pipeline output -> risk engine', () => {
   const inputs = sampleInputs();
   const cal = calibrate(inputs, 'sample');
@@ -33,14 +29,48 @@ describe('pipeline output -> risk engine', () => {
     expect(stored.filter(r => r.flags.includes('coordinates_corrected'))).toHaveLength(3);
   });
 
-  it('reproduces the SDD 09 calibration and distribution reported by the risk author', () => {
+  it('rebalance changes the distribution without excluding occupied properties with up to four residents', () => {
     expect(cal.eRef).toBe(11);
-    expect(cal.rRef).toBeCloseTo(0.497484, 6);
-    const count = { low: 0, medium: 0, high: 0, critical: 0 }, people = { ...count };
-    const byId = new Map(inputs.map(i => [i.id_inmueble, i]));
-    for (const r of stored) { count[r.level]++; people[r.level] += byId.get(r.propertyId)?.num_personas ?? 0; }
-    expect(count).toEqual({ low: 408, medium: 315, high: 121, critical: 66 });
-    expect(people).toEqual({ low: 1263, medium: 1742, high: 899, critical: 656 });
+    expect(cal.rRef).toBeCloseTo(0.5703589306, 9);
+    const byId = new Map(inputs.map(input => [input.id_inmueble, input]));
+    const summarize = (rows: typeof stored) => {
+      const properties = { low: 0, medium: 0, high: 0, critical: 0 };
+      const people = { ...properties };
+      let smallCritical = 0;
+      for (const result of rows) {
+        const residents = byId.get(result.propertyId)!.num_personas;
+        properties[result.level]++;
+        people[result.level] += residents;
+        if (result.level === 'critical' && residents > 0 && residents <= 4) smallCritical++;
+      }
+      return { properties, people, smallCritical };
+    };
+    const before = calibrate(inputs, 'sample', legacyRiskProfile);
+    expect(summarize(rank(inputs, before, legacyRiskProfile).map(r => toStored(r, legacyRiskProfile)))).toEqual({
+      properties: { low: 408, medium: 315, high: 121, critical: 66 },
+      people: { low: 1263, medium: 1742, high: 899, critical: 656 },
+      smallCritical: 0,
+    });
+    expect(summarize(stored)).toEqual({
+      properties: { low: 126, medium: 312, high: 258, critical: 214 },
+      people: { low: 457, medium: 1622, high: 1304, critical: 1177 },
+      smallCritical: 99,
+    });
+    const slope = inputs.find(input => input.tipo_amenaza === 'deslizamiento'
+      && input.num_personas > 0 && input.num_personas <= 4 && input.estado_estructural === 'Malo'
+      && input.adultos_mayores > 0 && stored.some(row => row.propertyId === input.id_inmueble && row.level === 'critical'));
+    expect(slope).toBeDefined();
+  });
+
+  it('bounds exposure and explains overlapping vulnerable groups separately', () => {
+    const input = { ...inputs[0], num_personas: 1, menores_5: 1, adultos_mayores: 1, personas_discapacidad: 1 };
+    const occupied = components(input, cal);
+    const vacant = components({ ...input, num_personas: 0, menores_5: 0, adultos_mayores: 0, personas_discapacidad: 0 }, cal);
+    expect(vacant.components).toMatchObject({ E: 0, VS: 0 });
+    expect(occupied.components.E).toBeCloseTo(0.75 + 0.25 / 11);
+    const groups = occupied.terms.VS.slice(0, 3);
+    expect(groups.map(term => term.variable)).toEqual(['childrenUnder5', 'olderAdults', 'peopleWithDisability']);
+    expect(groups.reduce((sum, term) => sum + term.value, 0)).toBeCloseTo(riskProfile.socialWeights.vulnerable);
   });
 
   it('stores ranks 1..n by unclipped score and contributions that rebuild the score', () => {

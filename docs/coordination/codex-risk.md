@@ -61,3 +61,12 @@ python -m territorio.pipeline <sample> --out /tmp/pipe
 python api/test/risk/sample-fixture.py /tmp/pipe <sample>/eventos_historicos.csv /tmp/fx.json
 node api/test/risk/risk-regression.cjs /tmp/risk/risk-engine.js /tmp/fx.json resultados_riesgo.csv
 ```
+
+
+## Rebalanceo OFICIAL-1 y comparación PLAN-1 — 2026-12-10
+
+- OFICIAL-1 `1.2.0-vulnerability-balance` conserva la fórmula, el P99 y los cortes. Para un inmueble ocupado, la cantidad de residentes solo determina el último 25 % del multiplicador de exposición. Sube el peso del estado estructural y de la composición vulnerable, con aportes separados por grupo. Estos pesos son supuestos del modelo para el reto.
+- PLAN-1 asigna mitigación o reubicación a todos los inmuebles críticos. `PlanZone.interventionComparison` contrasta medidas sobre los críticos de cada zona con las mismas hipótesis de riesgo. Las cantidades de obra ausentes dejan el costo parcial.
+- La regresión sobre los 910 inmuebles limpios pasa de 408/315/121/66 a 126/312/258/214. Los críticos con 1–4 residentes pasan de 0 a 99. El plan simula 119 críticos bajo mitigación y 95 bajo reubicación.
+- Verificación: `cd api && npm test` con PostgreSQL y Redis efímeros, incluyendo `test/risk/risk-bridge.test.ts` y `test/plan/sample-plan.test.ts`. La prueba HTTP que hace la ingesta completa requiere el sample original, incluida su geometría.
+- Las ediciones ya publicadas mantienen su revisión y pueden consultarse y simularse. Publicar una nueva edición o restaurar una reemplazada aplica la revisión nueva.

@@ -38,6 +38,14 @@ export function highCriticalShare(properties: PropertyRisk[]): number {
   return properties.filter((p) => isAtLeast(p.level, "high")).length / properties.length;
 }
 
+/** Physical works simulated for eligible properties, including the counterfactual comparison. */
+export function mitigationEffects(p: PropertyRisk, cfg: PlanConfig): Effect[] {
+  const condition = STRUCTURAL_CONDITION[normalize(p.structuralCondition)] ?? "unknown";
+  return cfg.improvableConditions.includes(condition) && !p.flags.includes("imputed_data")
+    ? ["reduced_hazard", "reduced_physical_vulnerability"]
+    : ["reduced_hazard"];
+}
+
 /**
  * Assigns measures to the properties of ONE zone (docs/sdd/10, "Reglas del plan"), in order R1→R4.
  * Only returns properties with at least one measure; a low-level property without flags is not in the plan.
@@ -59,16 +67,12 @@ export function assignZoneMeasures(properties: PropertyRisk[], cfg: PlanConfig):
       effects.push("zero_exposure");
     }
 
-    // R2 · Mitigate (non-relocated high/critical properties, in zones above the minimum share)
-    const mitigate = !relocate && zoneMitigates && isAtLeast(p.level, "high");
+    // R2 · Mitigate every remaining critical property; high properties use the zone threshold.
+    const mitigate = !relocate && (p.level === "critical" || (p.level === "high" && zoneMitigates));
     if (mitigate) {
       measures.push("mitigate");
       rules.push("R2");
-      effects.push("reduced_hazard");
-      const condition = STRUCTURAL_CONDITION[normalize(p.structuralCondition)] ?? "unknown";
-      if (cfg.improvableConditions.includes(condition) && !p.flags.includes("imputed_data")) {
-        effects.push("reduced_physical_vulnerability");
-      }
+      effects.push(...mitigationEffects(p, cfg));
     }
 
     // R3 · Monitor and control occupation (does not change the score, D-010)
