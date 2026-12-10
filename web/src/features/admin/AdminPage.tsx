@@ -1,3 +1,4 @@
+import { SHOW_PEOPLE } from '@/config/privacy';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -67,8 +68,10 @@ export default function AdminPage() {
               help: `de ${formatInt(summary?.propertiesReceived)} que venían en el archivo`,
             },
             {
-              label: 'Hogares · personas',
-              value: `${formatInt(summary?.households)} · ${formatInt(summary?.people)}`,
+              label: SHOW_PEOPLE ? 'Hogares · personas' : 'Hogares',
+              value: SHOW_PEOPLE
+                ? `${formatInt(summary?.households)} · ${formatInt(summary?.people)}`
+                : formatInt(summary?.households),
               help: `en ${formatInt(summary?.zones)} zonas de amenaza`,
             },
             {

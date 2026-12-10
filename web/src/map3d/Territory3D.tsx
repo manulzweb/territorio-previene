@@ -243,7 +243,6 @@ export default function Territory3D({
       lat: f.geometry.coordinates[1] as number,
       level: f.properties.level,
       score: f.properties.score,
-      people: f.properties.people,
     }));
     layer.setData(items);
     layer.setScenario(scenario === 'plan' ? after : null);
@@ -441,9 +440,7 @@ export default function Territory3D({
           <span>
             {LEVEL_LABEL[hovered.properties.level]} · puntaje {hovered.properties.score.toFixed(1)}
           </span>
-          <span>
-            {hovered.properties.neighborhood} · {hovered.properties.people} personas
-          </span>
+          <span>{hovered.properties.neighborhood}</span>
         </div>
       )}
 
@@ -513,9 +510,7 @@ export default function Territory3D({
             </li>
           ))}
         </ul>
-        <p className={styles.legendNote}>
-          Color = nivel de riesgo. Altura = puntaje (0–100). Ancho = personas.
-        </p>
+        <p className={styles.legendNote}>Color = nivel de riesgo. Altura = puntaje (0–100).</p>
         <p className={styles.legendNote}>
           Terrazas = zonas de amenaza ({HAZARD_LABEL.flood.toLowerCase()},{' '}
           {HAZARD_LABEL.landslide.toLowerCase()}); más altas cuanto mayor la proporción de inmuebles altos o

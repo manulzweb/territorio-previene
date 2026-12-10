@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useMap, type MapRef } from 'react-map-gl/maplibre';
 import { StateArt } from '@/brand/Illustrations';
 import { PageContainer } from '@/app/Shell';
+import { SHOW_PEOPLE } from '@/config/privacy';
 import { formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -210,9 +211,11 @@ function Result({ result }: { result: PlanSimulationResult }) {
                   <th scope="col" className={styles.right}>
                     Críticos después
                   </th>
-                  <th scope="col" className={styles.right}>
-                    Personas que bajan
-                  </th>
+                  {SHOW_PEOPLE && (
+                    <th scope="col" className={styles.right}>
+                      Personas que bajan
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -226,7 +229,7 @@ function Result({ result }: { result: PlanSimulationResult }) {
                     <td className={styles.right}>{formatInt(scenario.criticalMitigated)}</td>
                     <td className={styles.right}>{formatInt(scenario.criticalRelocated)}</td>
                     <td className={styles.right}>{formatInt(scenario.criticalAfter)}</td>
-                    <td className={styles.right}>{formatInt(scenario.peopleLowered)}</td>
+                    {SHOW_PEOPLE && <td className={styles.right}>{formatInt(scenario.peopleLowered)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -247,9 +250,11 @@ function Result({ result }: { result: PlanSimulationResult }) {
                 <th scope="col" className={styles.right}>
                   Críticos antes → después
                 </th>
-                <th scope="col" className={styles.right}>
-                  Personas que bajan
-                </th>
+                {SHOW_PEOPLE && (
+                  <th scope="col" className={styles.right}>
+                    Personas que bajan
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -263,7 +268,7 @@ function Result({ result }: { result: PlanSimulationResult }) {
                   <td className={styles.right}>
                     {formatInt(zone.target?.criticalBefore)} → {formatInt(zone.target?.criticalAfter)}
                   </td>
-                  <td className={styles.right}>{formatInt(zone.target?.peopleLowered)}</td>
+                  {SHOW_PEOPLE && <td className={styles.right}>{formatInt(zone.target?.peopleLowered)}</td>}
                 </tr>
               ))}
             </tbody>

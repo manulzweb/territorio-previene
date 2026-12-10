@@ -1,3 +1,4 @@
+import { SHOW_PEOPLE } from '@/config/privacy';
 import { DownloadOutlined, FilterOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { Alert, Button, Popover, Segmented, Select as AntSelect } from 'antd';
 import { Link } from '@tanstack/react-router';
@@ -46,8 +47,9 @@ export interface TerritoryPageProps {
 }
 
 const DENSITY_OPTIONS: { value: DensityMetric; label: string }[] = [
+  // Con SHOW_PEOPLE apagado se omite la opción «personas».
+  ...(SHOW_PEOPLE ? [{ value: 'people' as const, label: 'Concentración de personas expuestas' }] : []),
   { value: 'risk', label: 'Concentración de puntajes de riesgo' },
-  { value: 'people', label: 'Concentración de personas expuestas' },
   { value: 'critical', label: 'Concentración de inmuebles críticos' },
 ];
 
@@ -177,7 +179,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
     if (!o) return null;
     if (info.layer?.id === LAYER_IDS.property) {
       const p = (o as PropertyFeature).properties;
-      return `${p.propertyId} · ${LEVEL_LABEL[p.level]} (${formatScore(p.score)})\n${p.neighborhood} · ${p.people} personas`;
+      return `${p.propertyId} · ${LEVEL_LABEL[p.level]} (${formatScore(p.score)})\n${p.neighborhood}${SHOW_PEOPLE ? ` · ${p.people} personas` : ''}`;
     }
     const props = o.properties as Record<string, unknown>;
     return Object.entries(props)

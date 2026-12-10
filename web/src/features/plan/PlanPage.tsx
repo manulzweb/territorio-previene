@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { Button, Empty, Table, type TableColumnsType } from 'antd';
 import { PageContainer } from '@/app/Shell';
+import { SHOW_PEOPLE } from '@/config/privacy';
 import { formatCop, formatInt, formatPct, formatScore } from '@/config/format';
 import { downloadFile } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -65,11 +66,13 @@ function InterventionComparison({
                 <td>{formatInt(mitigate.criticalLowered)}</td>
                 <td>{formatInt(relocate.criticalLowered)}</td>
               </tr>
-              <tr>
-                <th scope="row">Personas que salen de crítico</th>
-                <td>{formatInt(mitigate.peopleProtected)}</td>
-                <td>{formatInt(relocate.peopleProtected)}</td>
-              </tr>
+              {SHOW_PEOPLE && (
+                <tr>
+                  <th scope="row">Personas que salen de crítico</th>
+                  <td>{formatInt(mitigate.peopleProtected)}</td>
+                  <td>{formatInt(relocate.peopleProtected)}</td>
+                </tr>
+              )}
               <tr>
                 <th scope="row">Costo de referencia</th>
                 <td>{costLabel(mitigate)}</td>
@@ -124,7 +127,8 @@ function ZoneDetail({ zoneId }: { zoneId: string }) {
                         <span className={styles.code}>{rule.id}</span>
                         <MeasureTag measure={rule.measure} />
                         <span className={styles.metadata}>
-                          {formatInt(rule.propertyCount)} inmuebles · {formatInt(rule.peopleCount)} personas
+                          {formatInt(rule.propertyCount)} inmuebles
+                          {SHOW_PEOPLE && ` · ${formatInt(rule.peopleCount)} personas`}
                         </span>
                       </div>
                       <p className={styles.muted}>{rule.description}</p>
@@ -152,9 +156,11 @@ function ZoneDetail({ zoneId }: { zoneId: string }) {
                       <th scope="col">Medida</th>
                       <th scope="col">Antes</th>
                       <th scope="col">Proyección</th>
-                      <th scope="col" className={styles.right}>
-                        Personas
-                      </th>
+                      {SHOW_PEOPLE && (
+                        <th scope="col" className={styles.right}>
+                          Personas
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -189,7 +195,7 @@ function ZoneDetail({ zoneId }: { zoneId: string }) {
                             {formatScore(detail.scoreAfter)}
                           </div>
                         </td>
-                        <td className={styles.right}>{formatInt(detail.people)}</td>
+                        {SHOW_PEOPLE && <td className={styles.right}>{formatInt(detail.people)}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -250,7 +256,11 @@ function ZoneTable({
       render: (measure: PlanZone['measure']) => <MeasureTag measure={measure} />,
     },
     { title: 'Inmuebles', dataIndex: 'propertyCount', align: 'right', width: 83, render: formatInt },
-    { title: 'Personas', dataIndex: 'peopleCount', align: 'right', width: 75, render: formatInt },
+    ...(SHOW_PEOPLE
+      ? ([
+          { title: 'Personas', dataIndex: 'peopleCount', align: 'right', width: 75, render: formatInt },
+        ] as TableColumnsType<PlanZone>)
+      : []),
     {
       title: 'Alto + crítico',
       key: 'highCritical',
@@ -311,10 +321,10 @@ export default function PlanPage() {
       />
       <QueryBoundary query={summary}>
         {(data) => (
-          <dl className={`${styles.kpis} ${styles.three} ${styles.statStrip}`}>
+          <dl className={`${styles.kpis} ${SHOW_PEOPLE ? styles.three : styles.two} ${styles.statStrip}`}>
             <Metric label="Zonas con medida" value={formatInt(data.zoneCount)} />
             <Metric label="Inmuebles en el plan" value={formatInt(data.propertyCount)} />
-            <Metric label="Personas cubiertas" value={formatInt(data.peopleCount)} />
+            {SHOW_PEOPLE && <Metric label="Personas cubiertas" value={formatInt(data.peopleCount)} />}
           </dl>
         )}
       </QueryBoundary>

@@ -1,4 +1,5 @@
 import { formatInt } from '@/config/format';
+import { SHOW_PEOPLE } from '@/config/privacy';
 import type { ReductionTarget as Target } from '@/lib/api/types';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { Metric, PlanningSection } from './PlanningSection';
@@ -20,7 +21,7 @@ export function ReductionTargetView({
 }) {
   return (
     <PlanningSection title={title} actions={<ProvenanceTag provenance="projected_scenario" />} flush>
-      <dl className={`${styles.kpis} ${styles.four}`}>
+      <dl className={`${styles.kpis} ${SHOW_PEOPLE ? styles.four : styles.three}`}>
         <Metric
           label="Críticos atendidos"
           value={formatInt(target.criticalBefore)}
@@ -36,38 +37,42 @@ export function ReductionTargetView({
           value={formatInt(target.propertiesLowered)}
           detail={`${formatInt(target.propertiesLoweredByMitigation)} con obras · ${formatInt(target.propertiesLoweredByRelocation)} con reubicación`}
         />
-        <Metric
-          label="Personas que salen de riesgo crítico"
-          value={formatInt(target.criticalPeopleLowered)}
-          {...(target.criticalPeopleBefore != null && {
-            detail: `En crítico: ${formatInt(target.criticalPeopleBefore)} → ${formatInt(target.criticalPeopleAfter)}`,
-          })}
-        />
+        {SHOW_PEOPLE && (
+          <Metric
+            label="Personas que salen de riesgo crítico"
+            value={formatInt(target.criticalPeopleLowered)}
+            {...(target.criticalPeopleBefore != null && {
+              detail: `En crítico: ${formatInt(target.criticalPeopleBefore)} → ${formatInt(target.criticalPeopleAfter)}`,
+            })}
+          />
+        )}
       </dl>
-      <div className={styles.body}>
-        <table className={styles.table} aria-label="Población vulnerable en riesgo crítico">
-          <thead>
-            <tr>
-              <th scope="col">Personas vulnerables en riesgo crítico</th>
-              <th scope="col" className={styles.right}>
-                Antes
-              </th>
-              <th scope="col" className={styles.right}>
-                Con el plan
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {VULNERABLE.map(([key, label]) => (
-              <tr key={key}>
-                <td>{label}</td>
-                <td className={styles.right}>{formatInt(target.vulnerableCriticalBefore[key])}</td>
-                <td className={styles.right}>{formatInt(target.vulnerableCriticalAfter[key])}</td>
+      {SHOW_PEOPLE && (
+        <div className={styles.body}>
+          <table className={styles.table} aria-label="Población vulnerable en riesgo crítico">
+            <thead>
+              <tr>
+                <th scope="col">Personas vulnerables en riesgo crítico</th>
+                <th scope="col" className={styles.right}>
+                  Antes
+                </th>
+                <th scope="col" className={styles.right}>
+                  Con el plan
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {VULNERABLE.map(([key, label]) => (
+                <tr key={key}>
+                  <td>{label}</td>
+                  <td className={styles.right}>{formatInt(target.vulnerableCriticalBefore[key])}</td>
+                  <td className={styles.right}>{formatInt(target.vulnerableCriticalAfter[key])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </PlanningSection>
   );
 }

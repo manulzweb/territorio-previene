@@ -1,3 +1,4 @@
+import { SHOW_PEOPLE } from '@/config/privacy';
 import { Button, Empty } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { formatScore } from '@/config/format';
@@ -61,7 +62,8 @@ export function PriorityList({
                   <span className={styles.propertyId}>
                     {/* The accessible name keeps the visible text (WCAG 2.5.3, label in name). */}
                     <span className={shared.visuallyHidden}>Abrir ficha de {p.propertyId}: </span>
-                    {p.neighborhood} · {p.people} {p.people === 1 ? 'persona' : 'personas'}
+                    {p.neighborhood}
+                    {SHOW_PEOPLE && ` · ${p.people} ${p.people === 1 ? 'persona' : 'personas'}`}
                   </span>
                   <span className={styles.meta}>
                     {HAZARD_LABEL[p.hazardType]} · <span aria-hidden>{p.propertyId}</span>
