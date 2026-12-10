@@ -73,7 +73,7 @@ function AlertCard({
             {alert.zoneId} · estación {alert.stationId}
           </span>
         </div>
-        <Tag color={alert.active ? 'warning' : undefined}>{alert.active ? 'Activa' : 'Histórica'}</Tag>
+        <Tag color={alert.active ? 'error' : undefined}>{alert.active ? 'Activa' : 'Histórica'}</Tag>
       </div>
       <dl className={styles.measurements}>
         <div>
@@ -91,7 +91,12 @@ function AlertCard({
       </dl>
       <div className={styles.rowHeader}>
         <span className={styles.muted}>Último pico: {alert.peakAt}</span>
-        {canCreate && <Button onClick={onPrepare}>Preparar alerta</Button>}
+        {/* Only active alerts can be turned into a notice; past peaks are context. */}
+        {canCreate && alert.active && (
+          <Button type="primary" onClick={onPrepare}>
+            Preparar alerta
+          </Button>
+        )}
       </div>
     </li>
   );
@@ -160,8 +165,8 @@ function NotificationWizard({
         {!draft.data && (
           <>
             <p>
-              El motor genera el texto con una plantilla fija y lo envía solo a hogares que aceptaron avisos
-              por el canal elegido.
+              El mensaje usa una plantilla fija y solo llega a los hogares que aceptaron avisos por el canal
+              elegido. En el siguiente paso verá el texto y a cuántos hogares llega antes de aprobar el envío.
             </p>
             <Radio.Group
               aria-label="Canal"
@@ -218,24 +223,37 @@ export default function CommunicationsPage() {
       <div className={styles.split}>
         <OperationsSection title="Alertas por lluvia" actions={<ProvenanceTag provenance="calculated" />}>
           <QueryBoundary query={alerts}>
-            {(list) =>
-              list.length ? (
-                <ul className={styles.rows}>
-                  {[...list]
-                    .sort((a, b) => Number(b.active) - Number(a.active) || b.peakMmH - a.peakMmH)
-                    .map((a) => (
-                      <AlertCard
-                        key={`${a.zoneId}-${a.stationId}`}
-                        alert={a}
-                        canCreate={canCreate}
-                        onPrepare={() => setZone({ zoneId: a.zoneId, zoneName: a.zoneName })}
-                      />
-                    ))}
-                </ul>
-              ) : (
-                <EmptyState title="Sin alertas por lluvia" />
-              )
-            }
+            {(list) => {
+              if (!list.length) return <EmptyState title="Sin alertas por lluvia" />;
+              const byPeak = [...list].sort((a, b) => b.peakMmH - a.peakMmH);
+              const active = byPeak.filter((a) => a.active);
+              const past = byPeak.filter((a) => !a.active);
+              const card = (a: RainAlert) => (
+                <AlertCard
+                  key={`${a.zoneId}-${a.stationId}`}
+                  alert={a}
+                  canCreate={canCreate}
+                  onPrepare={() => setZone({ zoneId: a.zoneId, zoneName: a.zoneName })}
+                />
+              );
+              return (
+                <>
+                  {active.length ? (
+                    <ul className={styles.rows}>{active.map(card)}</ul>
+                  ) : (
+                    <EmptyState title="No hay alertas activas">
+                      Ninguna estación supera hoy el umbral de su zona.
+                    </EmptyState>
+                  )}
+                  {past.length > 0 && (
+                    <details className={styles.pastAlerts}>
+                      <summary>Alertas históricas ({formatInt(past.length)})</summary>
+                      <ul className={styles.rows}>{past.map(card)}</ul>
+                    </details>
+                  )}
+                </>
+              );
+            }}
           </QueryBoundary>
         </OperationsSection>
         <OperationsSection title="Historial de notificaciones">

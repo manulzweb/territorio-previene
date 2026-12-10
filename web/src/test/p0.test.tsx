@@ -59,7 +59,10 @@ describe('P-04 full plan by zone', () => {
 describe('P-02 rain alerts and simulated notifications', () => {
   it('lists computed rain alerts and creates, previews and approves a simulated notification', async () => {
     const { api } = renderApp('/planner/communications', 'planner');
-    expect((await screen.findAllByRole('button', { name: 'Preparar alerta' }, T)).length).toBe(alerts.length);
+    // Only active alerts can be prepared; historical peaks are listed folded, without an action.
+    expect((await screen.findAllByRole('button', { name: 'Preparar alerta' }, T)).length).toBe(
+      alerts.filter((a) => a.active).length,
+    );
     const user = userEvent.setup();
     await user.click(screen.getAllByRole('button', { name: 'Preparar alerta' })[0]!);
     await user.click(await screen.findByRole('button', { name: 'Crear borrador' }));
@@ -83,7 +86,7 @@ describe('P-02 rain alerts and simulated notifications', () => {
 describe('P-03 family sheet', () => {
   it('shows level, what to do and consent; printable; no technical score', async () => {
     renderApp('/family', 'family');
-    const sheet = await screen.findByRole('article', { name: 'Ficha para la familia' }, T);
+    const sheet = await screen.findByRole('article', { name: 'Su vivienda' }, T);
     for (const t of family.whatToDo) expect(within(sheet).getByText(t)).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Imprimir ficha' })).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent(/puntaje/i);

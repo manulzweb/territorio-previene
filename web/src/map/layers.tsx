@@ -18,6 +18,23 @@ export const LAYER_IDS = {
 } as const;
 
 /** Properties coloured by level; critical points are larger. Selection gets a white ring. */
+const LEVEL_ORDER: Record<RiskLevel, number> = {
+  low: 0,
+  medium: 1,
+  high: 2,
+  critical: 3,
+};
+const drawOrder = new WeakMap<PropertyFeature[], PropertyFeature[]>();
+/** deck.gl paints in data order: sort by level so critical properties are never hidden under low ones. */
+export function byLevelForDrawing(data: PropertyFeature[]): PropertyFeature[] {
+  let sorted = drawOrder.get(data);
+  if (!sorted) {
+    sorted = [...data].sort((x, y) => LEVEL_ORDER[x.properties.level] - LEVEL_ORDER[y.properties.level]);
+    drawOrder.set(data, sorted);
+  }
+  return sorted;
+}
+
 export function propertyRiskLayer(p: {
   data: PropertyFeature[];
   visible: boolean;
@@ -25,7 +42,7 @@ export function propertyRiskLayer(p: {
 }) {
   return new ScatterplotLayer<PropertyFeature>({
     id: LAYER_IDS.property,
-    data: p.data,
+    data: byLevelForDrawing(p.data),
     visible: p.visible,
     pickable: true,
     getPosition: (d) => d.geometry.coordinates as [number, number],

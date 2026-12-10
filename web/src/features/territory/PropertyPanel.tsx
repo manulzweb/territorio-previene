@@ -2,7 +2,7 @@ import { Alert, Button, Drawer, Tag } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { formatInt, formatScore } from '@/config/format';
+import { formatFactor, formatInt, formatScore } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { PropertyDetail } from '@/lib/api/types';
@@ -63,8 +63,8 @@ function ComponentBars({
             <div className={styles.spread}>
               <span className={styles.muted}>{COMPONENT_LABEL[k]}</span>
               <span className={styles.numeric}>
-                {v.toFixed(2)}
-                {a !== undefined && a !== v && <span className={styles.action}> → {a.toFixed(2)}</span>}
+                {formatFactor(v)}
+                {a !== undefined && a !== v && <span className={styles.action}> → {formatFactor(a)}</span>}
               </span>
             </div>
             <div className={styles.bar}>
@@ -98,7 +98,7 @@ function Contributions({ items }: { items: PropertyDetail['contributions'] }) {
             </span>
             <span className={styles.contributionNumber}>
               {c.contribution >= 0 ? '+' : '−'}
-              {Math.abs(c.contribution).toFixed(1)}
+              {formatScore(Math.abs(c.contribution))}
             </span>
           </span>
         </li>
@@ -144,7 +144,7 @@ function WhatIf({ detail }: { detail: PropertyDetail }) {
             <label key={k} className={styles.rangeLabel}>
               <span className={styles.spread}>
                 {COMPONENT_LABEL[k]}
-                <span className={styles.numeric}>× {factors[k].toFixed(2)}</span>
+                <span className={styles.numeric}>× {formatFactor(factors[k])}</span>
               </span>
               <input
                 type="range"

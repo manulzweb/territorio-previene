@@ -28,12 +28,12 @@
   font-size: 13px;
 }
 
-.legend h3,
+.legend .legendTitle,
 .legend p {
   margin: 0 0 4px;
 }
 
-.legend h3 {
+.legend .legendTitle {
   font-size: 13px;
   font-weight: 650;
 }

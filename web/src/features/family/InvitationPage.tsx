@@ -51,12 +51,16 @@ export default function InvitationPage() {
         />
       ) : (
         <form onSubmit={submit} className={styles.form}>
+          <p className={styles.description}>
+            Esta invitación le da acceso a la ficha de riesgo de su vivienda: el nivel de riesgo y qué hacer.
+            Cree su cuenta con un correo y una contraseña.
+          </p>
           <div className={styles.field}>
             <label htmlFor="invitation-name">Nombre</label>
             <Input id="invitation-name" name="name" autoComplete="name" maxLength={120} />
           </div>
           <div className={styles.field}>
-            <label htmlFor="invitation-email">Correo</label>
+            <label htmlFor="invitation-email">Correo electrónico</label>
             <Input
               id="invitation-email"
               name="email"
@@ -75,7 +79,11 @@ export default function InvitationPage() {
               minLength={10}
               maxLength={128}
               required
+              aria-describedby="invitation-password-hint"
             />
+            <p id="invitation-password-hint" className={styles.hint}>
+              Mínimo 10 caracteres.
+            </p>
           </div>
           {signup.error && <Alert type="error" title={signup.error.message} showIcon />}
           <Button htmlType="submit" type="primary" block loading={signup.isPending}>
