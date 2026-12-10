@@ -1,6 +1,12 @@
-import { CheckCircleFilled, EnvironmentOutlined, RightOutlined, CameraOutlined } from '@ant-design/icons';
+import {
+  CameraOutlined,
+  CheckCircleFilled,
+  EnvironmentOutlined,
+  QrcodeOutlined,
+  RightOutlined,
+} from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Alert, Button, Empty, Input, Tabs } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
@@ -106,6 +112,7 @@ export default function FieldVisitsPage() {
   const [selected, setSelected] = useState<Visit | null>(null);
   const returnTo = useRef<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const scanning = new URLSearchParams(window.location.search).has('property');
 
   useEffect(() => {
     if (selected || !returnTo.current) return;
@@ -176,11 +183,17 @@ export default function FieldVisitsPage() {
           )}
         </div>
         {zoneId && (
-          <Link className={styles.mapLink} to="/field/map">
-            <EnvironmentOutlined aria-hidden /> Ver en el mapa
-          </Link>
+          <div className={styles.headerLinks}>
+            <Link className={styles.mapLink} to="/field/scan">
+              <QrcodeOutlined aria-hidden /> Escanear vivienda
+            </Link>
+            <Link className={styles.mapLink} to="/field/map">
+              <EnvironmentOutlined aria-hidden /> Ver en el mapa
+            </Link>
+          </div>
         )}
       </header>
+      {scanning && assignment.data?.zoneId && <ScannedProperty onOpen={setSelected} />}
       {assignment.isPending ? (
         <LoadingState label="Cargando su zona…" />
       ) : assignment.isError ? (
@@ -211,6 +224,35 @@ export default function FieldVisitsPage() {
         />
       )}
     </div>
+  );
+}
+
+/** `?property=` comes from scanning a property QR label: open that property's visit form, or explain why not. */
+function ScannedProperty({ onOpen }: { onOpen: (visit: Visit) => void }) {
+  const { property }: { property?: string } = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const pending = useQuery({ ...visitsQuery('pending'), enabled: !!property });
+  const match = property
+    ? pending.data?.find((v) => v.propertyId.toUpperCase() === property.toUpperCase())
+    : undefined;
+  useEffect(() => {
+    if (!match) return;
+    onOpen(match);
+    void navigate({ to: '/field', search: {}, replace: true });
+  }, [match, onOpen, navigate]);
+  if (pending.isError) return <ErrorAlert error={pending.error} />;
+  if (!property || !pending.data || match) return null;
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      title={`El inmueble ${property} no está entre sus visitas pendientes: ya tiene visita o es de otra zona.`}
+      action={
+        <a href="/field/scan">
+          <Button size="small">Escanear otro</Button>
+        </a>
+      }
+    />
   );
 }
 

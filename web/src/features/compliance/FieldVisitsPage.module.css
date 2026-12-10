@@ -267,3 +267,9 @@ button.visitButton:focus-visible {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.headerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--civic-space-12, 0.75rem);
+}
