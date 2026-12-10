@@ -8,6 +8,7 @@ import { queries } from '@/lib/api/queries';
 import type { Ingestion } from '@/lib/api/types';
 import { ROLE_LABEL } from '@/lib/labels';
 import { LevelDistribution } from '@/ui/LevelDistribution';
+import shared from '@/ui/shared.module.css';
 import { PageHeader } from '@/ui/PageHeader';
 import { EmptyState, QueryBoundary } from '@/ui/states';
 import styles from './Operations.module.css';
@@ -78,11 +79,14 @@ export default function AdminPage() {
           type="link"
           size="small"
           onClick={() => setErrorsFor(errorsFor === edition.id ? null : edition.id)}
-          aria-label={`Ver registros con problemas de la edición ${edition.id.slice(0, 8)}`}
           aria-expanded={errorsFor === edition.id}
           aria-controls={errorsFor === edition.id ? 'edition-errors' : undefined}
         >
           {formatInt(edition.report?.summary?.propertiesValid)}
+          <span className={shared.visuallyHidden}>
+            {' '}
+            válidos: ver registros con problemas de la edición {edition.id.slice(0, 8)}
+          </span>
         </Button>
       ),
     },

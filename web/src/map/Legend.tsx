@@ -17,7 +17,7 @@ export function Legend({
     <div className={styles.legend}>
       {showRisk && (
         <section>
-          <h3>Nivel de riesgo</h3>
+          <p className={styles.legendTitle}>Nivel de riesgo</p>
           <ul>
             {RISK_LEVELS.map((level) => (
               <li key={level}>
@@ -35,7 +35,7 @@ export function Legend({
       )}
       {showHazards && (
         <section>
-          <h3>Amenaza · Contorno discontinuo</h3>
+          <p className={styles.legendTitle}>Amenaza · Contorno discontinuo</p>
           <ul>
             {(Object.keys(HAZARD_HEX) as (keyof typeof HAZARD_HEX)[]).map((hazard) => (
               <li key={hazard}>
@@ -48,7 +48,7 @@ export function Legend({
       )}
       {plan && (
         <section>
-          <h3>Intervención · Plan de prevención</h3>
+          <p className={styles.legendTitle}>Intervención · Plan de prevención</p>
           <ul>
             {(Object.keys(MAP_INTERVENTION_COLOR) as (keyof typeof MAP_INTERVENTION_COLOR)[]).map(
               (measure) => (

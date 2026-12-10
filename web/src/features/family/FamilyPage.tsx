@@ -7,7 +7,6 @@ import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { FamilyProfile, RiskLevel } from '@/lib/api/types';
 import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
-import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { QueryBoundary } from '@/ui/states';
 import styles from './FamilyPage.module.css';
 
@@ -15,7 +14,8 @@ const LEVEL_TEXT: Record<RiskLevel, string> = {
   low: 'Su vivienda tiene un riesgo bajo. Manténgase informado.',
   medium: 'Su vivienda tiene un riesgo medio. Prepárese y conozca su ruta de evacuación.',
   high: 'Su vivienda tiene un riesgo alto. Siga las recomendaciones y esté atento a las alertas.',
-  critical: 'Su vivienda tiene un riesgo crítico. Atienda las indicaciones de las autoridades.',
+  critical:
+    'Su vivienda tiene un riesgo crítico. Siga estos pasos y atienda las indicaciones de las autoridades.',
 };
 type ConsentChannel = FamilyProfile['consents'][number]['channel'];
 const CHANNELS: { id: ConsentChannel; label: string }[] = [
@@ -41,7 +41,7 @@ export default function FamilyPage() {
               <div>
                 <h1>Ficha para la familia</h1>
                 <p>
-                  {profile.neighborhood} · {profile.zoneName} · {HAZARD_LABEL[profile.hazardType]}
+                  Barrio {profile.neighborhood} · Amenaza por {HAZARD_LABEL[profile.hazardType].toLowerCase()}
                 </p>
               </div>
               <Button
@@ -93,7 +93,6 @@ export default function FamilyPage() {
               {consent.error && <Alert type="error" title={consent.error.message} showIcon />}
             </section>
             <footer className={styles.footer}>
-              <ProvenanceTag provenance={profile.provenance} />
               {'updatedAt' in profile && (
                 <span>Actualizado: {formatDateTime((profile as { updatedAt?: string }).updatedAt)}</span>
               )}

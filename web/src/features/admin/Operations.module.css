@@ -461,3 +461,13 @@
 .downloadLink:active {
   transform: scale(0.97);
 }
+
+.pastAlerts {
+  border-top: 1px solid var(--civic-border);
+}
+
+.pastAlerts summary {
+  padding: 12px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
