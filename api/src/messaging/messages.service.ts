@@ -6,6 +6,7 @@ import { type DispatchRecord, MESSAGE_STORE, type MessageFilter, type MessageRec
   type MessageStore } from "./message-store.js";
 import { MESSAGE_QUEUE, type MessageJob, type MessageQueue } from "./message-queue.port.js";
 import { type MessageProvider, ProviderError } from "./providers.js";
+import { describeProviderError, isPermanentProviderError } from "./twilio.js";
 import { type MessageChannel, type RenderedMessage, renderMessage, TEMPLATE_VERSION } from "./templates/renderer.js";
 
 export const MESSAGE_PROVIDER = Symbol("MESSAGE_PROVIDER");
@@ -27,7 +28,7 @@ export const serializeMessage = (m: MessageRecord) => ({
   id: m.id, dispatchId: m.dispatchId, householdId: m.householdId, propertyId: m.propertyId, zoneId: m.zoneId, zoneName: m.zoneName,
   channel: m.channel, riskLevel: m.riskLevel, priority: m.priority, templateId: m.templateId,
   templateVersion: m.templateVersion, subject: m.subject, bodyText: m.bodyText, recipientMasked: m.recipientMasked,
-  status: m.status, attempts: m.attempts, lastError: m.lastError, simulated: m.simulated,
+  status: m.status, attempts: m.attempts, lastError: m.lastError, lastErrorMessage: describeProviderError(m.lastError), simulated: m.simulated,
   queuedAt: m.queuedAt.toISOString(), updatedAt: m.updatedAt.toISOString(),
   sentAt: m.sentAt?.toISOString() ?? null, failedAt: m.failedAt?.toISOString() ?? null,
 });
@@ -47,7 +48,8 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
   onModuleInit() {
     if (process.env.MESSAGE_WORKER !== "off") this.queue.start((job, attempt) => this.process(job, attempt));
     this.logger.log(`Message queue: ${this.queue.backend}, ${this.queue.settings.ratePerMinute}/min, `
-      + `${this.queue.settings.attempts} attempts, provider ${this.provider.simulated ? "simulated" : "real"}`);
+      + `${this.queue.settings.attempts} attempts, provider ${this.provider.simulated ? "simulated" : "real"} `
+      + `(sms ${this.mode("sms")}, whatsapp ${this.mode("whatsapp")}, email ${this.mode("email")})`);
   }
 
   async onApplicationShutdown() {
@@ -67,7 +69,8 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
       zoneId = notification.zoneId;
     }
     if (!zoneId) throw new NotFoundException("Zona no disponible");
-    const audience = await this.store.zoneAudience(zoneId, input.channels);
+    const live = new Set(input.channels.filter((c) => !this.provider.simulatedFor(c)));
+    const audience = await this.store.zoneAudience(zoneId, input.channels, live);
     if (!audience) throw new NotFoundException("Zona no disponible en la edición publicada");
 
     const minRank = RISK_LEVELS.indexOf(input.minLevel ?? "low");
@@ -78,21 +81,21 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
     const dispatch: DispatchRecord = {
       id: randomUUID(), ingestionId: audience.ingestionId, zoneId, zoneName: audience.zoneName,
       channels: input.channels, notificationId: input.notificationId ?? null, requestedBy: actor,
-      simulated: this.provider.simulated, householdsTotal: audience.householdsTotal,
+      simulated: input.channels.every((c) => this.provider.simulatedFor(c)), householdsTotal: audience.householdsTotal,
       messagesQueued: eligible.length, skippedWithoutConsent: inScope.length - eligible.length, createdAt: now,
     };
     const link = publicLink();
     const messages: MessageRecord[] = eligible.map((c) => {
       const id = randomUUID();
       const rendered = renderMessage(c.channel, c.riskLevel, {
-        zoneName: audience.zoneName, link, sentAt: now, messageId: id, simulated: this.provider.simulated,
+        zoneName: audience.zoneName, link, sentAt: now, messageId: id, simulated: this.provider.simulatedFor(c.channel),
       });
       return {
         id, dispatchId: dispatch.id, ingestionId: audience.ingestionId, householdId: c.householdId,
         propertyId: c.propertyId, zoneId, zoneName: audience.zoneName, channel: c.channel, riskLevel: c.riskLevel,
         priority: LEVEL_COPY[c.riskLevel].priority, templateId: rendered.templateId, templateVersion: TEMPLATE_VERSION,
         subject: rendered.subject, bodyText: rendered.text, recipientMasked: c.recipientMasked, status: "queued",
-        attempts: 0, lastError: null, providerMessageId: null, simulated: this.provider.simulated, queuedAt: now,
+        attempts: 0, lastError: null, providerMessageId: null, simulated: this.provider.simulatedFor(c.channel), queuedAt: now,
         updatedAt: now, sentAt: null, failedAt: null,
       };
     });
@@ -113,15 +116,20 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
       return;
     }
     const rendered = this.rerender(message);
+    const simulated = this.provider.simulatedFor(message.channel);
     try {
+      // Real delivery only reaches a number or address the family verified; the full contact lives in memory just for this call.
+      const recipient = simulated ? null : await this.store.resolveRecipient(message);
+      if (!simulated && !recipient) throw new ProviderError("no_verified_recipient", false);
       const result = await this.provider.send({
-        id: message.id, channel: message.channel, recipientMasked: message.recipientMasked,
+        id: message.id, channel: message.channel, recipientMasked: message.recipientMasked, recipient,
         subject: message.subject, text: message.bodyText, html: rendered.html,
+        whatsappTemplate: { "1": message.zoneName, "2": LEVEL_COPY[message.riskLevel].label, "3": publicLink() },
       });
-      await this.store.markSent(message.id, this.provider.simulated ? "sent_simulated" : "sent", result.providerMessageId);
+      await this.store.markSent(message.id, simulated ? "sent_simulated" : "sent", result.providerMessageId);
     } catch (error) {
       const code = error instanceof ProviderError ? error.code : "provider_error";
-      const final = attempt.final || (error instanceof ProviderError && !error.retryable);
+      const final = attempt.final || (error instanceof ProviderError && (!error.retryable || isPermanentProviderError(error.code)));
       await this.store.markFailure(message.id, code, final);
       if (!final) throw error;
     }
@@ -147,11 +155,19 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async dashboard() {
-    const [stats, queue, dispatches] = await Promise.all([
+    const [stats, queue, dispatches, failed] = await Promise.all([
       this.store.stats(), this.queue.counts(), this.store.recentDispatches(10),
+      this.store.list({ status: "failed", limit: 200, offset: 0 }),
     ]);
+    // Why messages failed, most frequent first (trial limits, unverified recipient, daily limit...).
+    const reasons = new Map<string, number>();
+    for (const m of failed.items) reasons.set(m.lastError ?? "unknown", (reasons.get(m.lastError ?? "unknown") ?? 0) + 1);
+    const failureReasons = [...reasons].sort((a, b) => b[1] - a[1]).map(([code, count]) =>
+      ({ code, count, message: describeProviderError(code) }));
     return {
       mode: this.provider.simulated ? "simulation" : "live",
+      failureReasons,
+      channelModes: { sms: this.mode("sms"), whatsapp: this.mode("whatsapp"), email: this.mode("email") },
       queue: { backend: this.queue.backend, ...this.queue.settings, counts: queue },
       // pending = queued or being sent; the dashboard shows pending, sent and failed side by side.
       totals: {
@@ -163,6 +179,15 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
       ...stats,
       recentDispatches: dispatches.map(serializeDispatch),
     };
+  }
+
+  private mode(channel: MessageChannel) {
+    return this.provider.simulatedFor(channel) ? "simulation" : "live";
+  }
+
+  /** Provider delivery callback (Twilio status): updates the message and the dashboard. */
+  async deliveryStatus(providerMessageId: string, status: string, errorCode: string | null) {
+    return this.store.applyDeliveryStatus(providerMessageId, status, errorCode);
   }
 
   private rerender(message: MessageRecord): RenderedMessage {

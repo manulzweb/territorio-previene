@@ -109,6 +109,20 @@ test('communications: rain alert → draft PRUEBA → approval → simulated sen
   await expect(page.getByText(/Envío simulado registrado/)).toBeVisible();
 });
 
+test('family: registers a mobile number with a one-time code', async ({ page }) => {
+  test.skip(LIVE, 'The live API only shows the demo code in simulation mode');
+  await login(page, 'family');
+  await page.getByLabel('Número de celular').fill('300 123 4567');
+  await page.getByRole('button', { name: 'Enviarme el código' }).click();
+  await expect(page.getByText(/Modo de demostración: no se envió ningún mensaje/)).toBeVisible();
+  await page.getByLabel('Código de 6 números').fill('123456');
+  await page.getByRole('button', { name: 'Confirmar mi número' }).click();
+  await expect(page.getByText('+57 *** *** 4567')).toBeVisible();
+  await expect(page.getByText('Confirmado')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('3001234567');
+  expect(await seriousViolations(page)).toEqual([]);
+});
+
 test('role restrictions: field sees neither administration nor family', async ({ page }) => {
   await login(page, 'field');
   await expect(page).toHaveURL(/\/field/);
@@ -132,7 +146,7 @@ test('family: level and what to do, printable, no technical data', async ({ page
   await expect(page.locator('main')).not.toContainText(/puntaje/i);
   expect(await seriousViolations(page)).toEqual([]);
   await page.emulateMedia({ media: 'print' });
-  await expect(page.getByRole('button', { name: 'Imprimir ficha' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Imprimir esta página' })).toBeHidden();
 });
 
 const INVITATION_LINK = '/family/invitation#invitation=0198a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';

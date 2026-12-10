@@ -82,7 +82,7 @@ export function buildEmailMjml(level: RiskLevel): string {
 
     <mj-section background-color="#FFFFFF" padding="16px 0 24px 0">
       <mj-column>
-        <mj-button href="{{link}}" background-color="${BRAND.primary}" color="#FFFFFF" font-size="15px" font-weight="700" border-radius="6px" inner-padding="14px 28px">Ver mi ficha y recomendaciones</mj-button>
+        <mj-button href="{{link}}" background-color="${BRAND.primary}" color="#FFFFFF" font-size="15px" font-weight="700" border-radius="6px" inner-padding="14px 28px">Ver recomendaciones para mi vivienda</mj-button>
         <mj-text align="center" color="${BRAND.muted}" font-size="13px">En una emergencia llama a la <strong>línea 123</strong>.</mj-text>
       </mj-column>
     </mj-section>

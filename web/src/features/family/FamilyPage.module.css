@@ -294,6 +294,60 @@
   }
 }
 
+/* Phone registration */
+.form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.input {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--civic-control-border);
+  border-radius: 8px;
+  background: var(--civic-surface);
+  color: var(--civic-text);
+  font: inherit;
+  font-size: 1.125rem;
+}
+
+.input:focus-visible {
+  outline: 3px solid var(--civic-focus);
+  outline-offset: 2px;
+}
+
+.choice {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.primary {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--civic-action);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* ---- Arroyo brand: status card with landscape banner ---- */
 .status {
   position: relative;

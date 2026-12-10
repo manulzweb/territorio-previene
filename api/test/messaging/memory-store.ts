@@ -14,12 +14,25 @@ export class MemoryMessageStore implements MessageStore {
 
   constructor(private readonly households: HouseholdRow[], private readonly zone = { id: "ZD-01", name: "Ladera Norte" }) {}
 
-  async zoneAudience(zoneId: string, channels: readonly MessageChannel[]): Promise<ZoneAudience | null> {
+  /** householdId → full contact per channel, as PgMessageStore.resolveRecipient would find it. */
+  recipients = new Map<string, string>();
+  deliveries: Array<{ providerMessageId: string; status: string; errorCode: string | null }> = [];
+
+  async resolveRecipient(m: MessageRecord) { return this.recipients.get(`${m.householdId}:${m.channel}`) ?? null; }
+  async applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null) {
+    const m = [...this.messages.values()].find((x) => x.providerMessageId === providerMessageId);
+    if (!m) return false;
+    this.deliveries.push({ providerMessageId, status, errorCode });
+    if (status === "undelivered" || status === "failed") Object.assign(m, { status: "failed", lastError: `twilio_${errorCode}` });
+    return true;
+  }
+
+  async zoneAudience(zoneId: string, channels: readonly MessageChannel[], live: ReadonlySet<MessageChannel> = new Set()): Promise<ZoneAudience | null> {
     if (zoneId !== this.zone.id) return null;
     return {
       ingestionId: "11111111-1111-1111-1111-111111111111", zoneName: this.zone.name,
       householdsTotal: this.households.length,
-      candidates: this.households.flatMap((h) => channels.map((c) => toCandidate(h, c, this.allowed.has(`${h.householdId}:${c}`)))),
+      candidates: this.households.flatMap((h) => channels.map((c) => toCandidate(h, c, this.allowed.has(`${h.householdId}:${c}`), live.has(c)))),
     };
   }
   async notificationZone(id: string) { return this.notifications.get(id) ?? null; }

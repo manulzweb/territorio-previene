@@ -88,7 +88,7 @@ describe('P-03 family sheet', () => {
     renderApp('/family', 'family');
     const sheet = await screen.findByRole('article', { name: 'Su vivienda' }, T);
     for (const t of family.whatToDo) expect(within(sheet).getByText(t)).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: 'Imprimir ficha' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Imprimir esta página' })).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent(/puntaje/i);
     const user = userEvent.setup();
     const sw = within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso por SMS' });
@@ -99,6 +99,37 @@ describe('P-03 family sheet', () => {
         within(sheet).getByRole('switch', { name: 'Aceptar mensajes de aviso por SMS' }),
       ).not.toBeChecked(),
     );
+  });
+  it('registers a mobile number with a one-time code and shows only the masked number', async () => {
+    renderApp('/family', 'family');
+    const sheet = await screen.findByRole('article', { name: 'Su vivienda' }, T);
+    const user = userEvent.setup();
+    await user.type(await within(sheet).findByLabelText('Número de celular', undefined, T), '300 123 4567');
+    await user.click(within(sheet).getByRole('button', { name: 'Enviarme el código' }));
+    expect(
+      await within(sheet).findByText(/Modo de demostración: no se envió ningún mensaje/, undefined, T),
+    ).toBeInTheDocument();
+    await user.type(within(sheet).getByLabelText('Código de 6 números'), '000000');
+    await user.click(within(sheet).getByRole('button', { name: 'Confirmar mi número' }));
+    expect(await within(sheet).findByText(/Código incorrecto/, undefined, T)).toBeInTheDocument();
+    await user.clear(within(sheet).getByLabelText('Código de 6 números'));
+    await user.type(within(sheet).getByLabelText('Código de 6 números'), '123456');
+    await user.click(within(sheet).getByRole('button', { name: 'Confirmar mi número' }));
+    expect(await within(sheet).findByText('+57 *** *** 4567', undefined, T)).toBeInTheDocument();
+    expect(within(sheet).getByText('Confirmado')).toBeInTheDocument();
+    expect(sheet).not.toHaveTextContent('3001234567');
+    await user.click(within(sheet).getByRole('button', { name: 'Quitar mi número' }));
+    expect(await within(sheet).findByLabelText('Número de celular', undefined, T)).toBeInTheDocument();
+  });
+  it('rejects a number that is not a Colombian mobile', async () => {
+    renderApp('/family', 'family');
+    const sheet = await screen.findByRole('article', { name: 'Su vivienda' }, T);
+    const user = userEvent.setup();
+    await user.type(await within(sheet).findByLabelText('Número de celular', undefined, T), '6012345678');
+    await user.click(within(sheet).getByRole('button', { name: 'Enviarme el código' }));
+    expect(
+      await within(sheet).findByText(/celular colombiano de 10 dígitos/, undefined, T),
+    ).toBeInTheDocument();
   });
   it('a planner cannot open the family sheet', async () => {
     renderApp('/family', 'planner');
