@@ -66,7 +66,7 @@ export function ZoneAiBrief({ zoneId }: { zoneId: string }) {
   });
   if (status.data && !status.data.configured) return null;
   return (
-    <PlanningSection title="Asistente de IA local (QVAC)">
+    <PlanningSection title="PrevIA powered by QVAC · asistente de IA local">
       <div className={styles.stack}>
         <p className={styles.muted}>
           El modelo corre en infraestructura propia y solo recibe cifras agregadas de la zona, sin datos personales.
@@ -94,7 +94,7 @@ export function PlanAiAsk() {
   if (status.data && !status.data.configured) return null;
   const submit = () => question.trim().length >= 3 && ask.mutate(question.trim());
   return (
-    <PlanningSection title="Pregúntale al plan (IA local QVAC)">
+    <PlanningSection title="Pregúntale al plan · PrevIA powered by QVAC">
       <div className={styles.stack}>
         <Input.Search
           value={question}
