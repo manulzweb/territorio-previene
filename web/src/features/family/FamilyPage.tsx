@@ -9,6 +9,7 @@ import {
 import { Alert, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { RiskLandscape } from '@/brand/Illustrations';
 import { formatDateTime } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -106,6 +107,7 @@ export default function FamilyPage() {
       </header>
 
       <section aria-labelledby="family-risk" className={styles.status} data-level={profile.level}>
+        <RiskLandscape level={profile.level} className={styles.statusArt} />
         <p className={styles.statusEyebrow}>Nivel de riesgo</p>
         <h2 id="family-risk" className={styles.statusTitle}>
           {message.title}
