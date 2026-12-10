@@ -47,6 +47,7 @@ export const NAV: NavItem[] = [
   { to: '/field', label: 'Visitas', hint: 'Inmuebles por visitar', roles: ['field'] },
   { to: '/field/map', label: 'Mapa de campo', hint: 'Riesgo por inmueble', roles: ['field'] },
   { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', roles: ['family'] },
+  { to: '/admin/users', label: 'Usuarios', hint: 'Crear, desactivar y restaurar cuentas', roles: ['admin'] },
   { to: '/admin/messages', label: 'Mensajes', hint: 'Cola de correo, SMS y WhatsApp', roles: ['admin'] },
   {
     to: '/admin/sessions',

@@ -13,6 +13,7 @@ import { RiskBadge } from '@/ui/RiskBadge';
 import { Segmented } from '@/ui/Segmented';
 import { Stat } from '@/ui/Stat';
 import { EmptyState, QueryBoundary } from '@/ui/states';
+import { DispatchButton } from './DispatchButton';
 import { messageQueries } from './queries';
 import { CHANNEL_LABEL, STATUS_LABEL, type MessageChannel, type MessageStatus } from './types';
 
@@ -162,6 +163,7 @@ export default function MessagesPage() {
         eyebrow="Administración · cola de mensajes"
         title="Mensajes a hogares"
         description="Estado de los mensajes por correo, SMS y WhatsApp. Solo se envían a hogares con consentimiento vigente (Ley 1581), comprobado al encolar y al enviar."
+        actions={<DispatchButton />}
       />
       <QueryBoundary query={dashboard}>
         {(d) => (

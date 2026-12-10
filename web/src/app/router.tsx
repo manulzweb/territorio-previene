@@ -185,6 +185,12 @@ const adminSessions = createRoute({
   component: lazyRouteComponent(() => import('@/features/sessions/ActiveSessionsPage')),
 });
 
+const adminUsers = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/users',
+  component: lazyRouteComponent(() => import('@/features/users/UsersPage')),
+});
+
 const adminMessages = createRoute({
   getParentRoute: () => adminRoute,
   path: '/messages',
@@ -310,7 +316,7 @@ const routeTree = rootRoute.addChildren([
     reportsRoute,
     fieldTeamRoute,
   ]),
-  adminRoute.addChildren([adminIndex, adminIngestions, adminSessions, adminMessages, adminAudit]),
+  adminRoute.addChildren([adminIndex, adminIngestions, adminSessions, adminUsers, adminMessages, adminAudit]),
   accountRoute.addChildren([accountSessions]),
   fieldRoute.addChildren([fieldIndex, fieldMap]),
   familyRoute.addChildren([familyIndex]),

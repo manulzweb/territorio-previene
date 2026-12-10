@@ -9,6 +9,7 @@ import { formatDateTime, formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { Notification, NotificationChannel, RainAlert } from '@/lib/api/types';
+import { DispatchButton } from '@/features/messages/DispatchButton';
 import { PageHeader } from '@/ui/PageHeader';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { EmptyState, QueryBoundary } from '@/ui/states';
@@ -214,6 +215,7 @@ export default function CommunicationsPage() {
       <PageHeader
         title="Alertas y comunicaciones"
         description="Alertas calculadas con la lluvia horaria de las estaciones frente al umbral de cada zona. Modo de prueba: los envíos son simulados y se marcan como PRUEBA."
+        actions={<DispatchButton label="Enviar por la cola de mensajes" />}
       />
       <div className={styles.split}>
         <OperationsSection title="Alertas por lluvia" actions={<ProvenanceTag provenance="calculated" />}>
