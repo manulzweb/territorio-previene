@@ -371,3 +371,61 @@
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* ---- Desktop: two columns (risk and steps | alerts, phone and contacts) ---- */
+.layout,
+.column {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+@media (min-width: 64rem) {
+  .profile {
+    gap: 1.5rem;
+  }
+
+  .intro h1 {
+    font-size: 2rem;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .column {
+    gap: 1.5rem;
+  }
+
+  .status {
+    padding: 1.75rem;
+  }
+
+  .statusArt {
+    inline-size: calc(100% + 3.5rem);
+    block-size: 11rem;
+    margin: -1.75rem -1.75rem 0.5rem;
+  }
+
+  .statusTitle {
+    font-size: 2.75rem;
+  }
+
+  .card {
+    padding: 1.5rem;
+  }
+
+  .actions {
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
+@media print {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,14 +1,16 @@
 import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { BadRequestException, ForbiddenException, GoneException, HttpException, HttpStatus, Inject, Injectable,
+import { BadRequestException, ForbiddenException, GoneException, HttpException, HttpStatus, Inject, Injectable, Logger,
   ServiceUnavailableException } from "@nestjs/common";
 import { ProviderError } from "../messaging/provider-error.js";
 import { describeProviderError, TwilioClient, twilioConfigFromEnv } from "../messaging/twilio.js";
 import { BrevoSmsClient, brevoSmsConfigFromEnv } from "../messaging/brevo-sms.js";
+import { MetaWhatsAppClient, metaWhatsAppConfigFromEnv } from "../messaging/meta-whatsapp.js";
 import { decryptPhone, encryptPhone, hashCode, hashPhone, maskPhone, normalizeColombianMobile } from "./phone.js";
 import { type HouseholdRef, PHONE_STORE, type PhoneStore } from "./phone.store.js";
 
 export const PHONE_TWILIO = Symbol("PHONE_TWILIO");
 export const PHONE_BREVO_SMS = Symbol("PHONE_BREVO_SMS");
+export const PHONE_META_WHATSAPP = Symbol("PHONE_META_WHATSAPP");
 
 export const CODE_TTL_MS = 10 * 60_000;
 export const MAX_ATTEMPTS = 5;
@@ -29,6 +31,13 @@ export function brevoSmsForPhonesFromEnv(env: NodeJS.ProcessEnv = process.env, f
   return config ? new BrevoSmsClient(config, fetchImpl) : null;
 }
 
+/** Meta WhatsApp for verification codes: only when an approved Authentication template is configured. */
+export function metaWhatsAppForPhonesFromEnv(env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): MetaWhatsAppClient | null {
+  if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated" || env.WHATSAPP_PROVIDER !== "meta") return null;
+  const config = metaWhatsAppConfigFromEnv(env);
+  return config ? new MetaWhatsAppClient(config, fetchImpl) : null;
+}
+
 const tooMany = (message: string, retryAfterSeconds?: number) =>
   new HttpException({ code: "RATE_LIMITED", message, ...(retryAfterSeconds ? { retryAfterSeconds } : {}) }, HttpStatus.TOO_MANY_REQUESTS);
 
@@ -44,10 +53,27 @@ export class PhonesService {
     @Inject(PHONE_TWILIO) private readonly twilio: TwilioClient | null,
     private readonly now: () => Date = () => new Date(),
     @Inject(PHONE_BREVO_SMS) private readonly brevoSms: BrevoSmsClient | null = null,
+    @Inject(PHONE_META_WHATSAPP) private readonly metaWhatsApp: MetaWhatsAppClient | null = null,
   ) {}
 
+  private readonly logger = new Logger(PhonesService.name);
+
+  private get canSendSms() {
+    return Boolean(this.twilio?.verifyEnabled || this.twilio?.canSendSms || this.brevoSms?.canSend);
+  }
+
+  private get canSendWhatsapp() {
+    return Boolean(this.twilio?.verifyEnabled || this.twilio?.canSendWhatsapp || this.metaWhatsApp?.canSendOtp);
+  }
+
   private get live() {
-    return Boolean((this.twilio && (this.twilio.verifyEnabled || this.twilio.canSendSms)) || this.brevoSms?.canSend);
+    return this.canSendSms || this.canSendWhatsapp;
+  }
+
+  /** Channels the family can pick for the code. In simulation both work (the code is shown on screen). */
+  private get channels(): VerificationChannel[] {
+    if (!this.live) return ["sms", "whatsapp"];
+    return (["sms", "whatsapp"] as const).filter((c) => (c === "sms" ? this.canSendSms : this.canSendWhatsapp));
   }
 
   private async household(userId: string): Promise<HouseholdRef> {
@@ -62,6 +88,7 @@ export class PhonesService {
     const pending = await this.store.openVerification(household);
     return {
       mode: this.live ? "live" as const : "simulation" as const,
+      channels: this.channels,
       phone: phone ? { masked: phone.masked, verifiedAt: phone.verifiedAt.toISOString() } : null,
       pending: pending ? { masked: pending.phoneMasked, expiresAt: pending.expiresAt.toISOString() } : null,
     };
@@ -88,14 +115,18 @@ export class PhonesService {
     const useVerify = Boolean(this.live && this.twilio?.verifyEnabled);
     const code = useVerify ? null : String(randomInt(0, 1_000_000)).padStart(6, "0");
     if (this.live) {
+      const text = `PrevIA: su código para confirmar este celular es ${code}. Vence en 10 minutos. No lo comparta con nadie.`;
       try {
         if (useVerify) await this.twilio!.startVerify(e164, channel);
-        else if (channel === "sms" && this.brevoSms) await this.brevoSms.sendSms(e164,
-          `PrevIA: su código para confirmar este celular es ${code}. Vence en 10 minutos. No lo comparta con nadie.`);
-        else if (this.twilio) await this.twilio.sendMessage({ channel, to: e164,
-          body: `PrevIA: su código para confirmar este celular es ${code}. Vence en 10 minutos. No lo comparta con nadie.` });
-        else throw new ProviderError("sms_sender_not_configured", false);
+        else if (channel === "sms" && this.brevoSms) await this.brevoSms.sendSms(e164, text);
+        else if (channel === "sms" && this.twilio?.canSendSms) await this.twilio.sendMessage({ channel, to: e164, body: text });
+        else if (channel === "whatsapp" && this.metaWhatsApp?.canSendOtp) await this.metaWhatsApp.sendOtp(e164, code!);
+        else if (channel === "whatsapp" && this.twilio?.canSendWhatsapp) await this.twilio.sendMessage({ channel, to: e164, body: text });
+        else throw new ProviderError(`${channel}_sender_not_configured`, false);
       } catch (error) {
+        // Only the channel and provider error code are logged: never the number or the code.
+        const providerCode = error instanceof ProviderError ? error.code : error instanceof Error ? error.name : "unknown";
+        this.logger.warn(`Verification code not sent (channel=${channel}, error=${providerCode})`);
         const reason = error instanceof ProviderError ? describeProviderError(error.code) : null;
         if (error instanceof ProviderError && !error.retryable && reason) {
           // Trial-account and permission problems are fixed in Twilio, not by the family: say what happened.
