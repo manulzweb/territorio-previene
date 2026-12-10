@@ -239,6 +239,53 @@
   cursor: pointer;
 }
 
+/* Devices page */
+.badge {
+  flex-shrink: 0;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--civic-action) 12%, var(--civic-surface));
+  color: var(--civic-action);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.danger {
+  min-height: 2.75rem;
+  width: fit-content;
+  padding: 0 1.25rem;
+  border: 1px solid var(--civic-alert);
+  border-radius: 999px;
+  background: var(--civic-surface);
+  color: var(--civic-alert);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.danger:focus-visible,
+.back:focus-visible {
+  outline: 3px solid var(--civic-focus);
+  outline-offset: 2px;
+}
+
+.confirm {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.confirm > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.back {
+  width: fit-content;
+  color: var(--civic-action);
+  font-weight: 650;
+}
+
 @media print {
   .status,
   .card {

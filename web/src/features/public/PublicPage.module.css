@@ -218,8 +218,35 @@
   list-style: disc;
 }
 
+.recommendations p.summary {
+  font-weight: 400;
+}
+
+.recommendations p.emergency {
+  font-weight: 400;
+}
+
+.emergency a {
+  color: var(--civic-action);
+  font-weight: 650;
+}
+
+.clear {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--civic-control-border);
+  border-radius: 999px;
+  background: var(--civic-surface);
+  color: var(--civic-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .source {
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 1rem 1rem;
+  color: var(--civic-muted);
+  font-size: 0.8125rem;
 }
 
 @media (max-width: 48rem) {

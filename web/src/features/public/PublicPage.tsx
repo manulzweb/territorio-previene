@@ -1,17 +1,17 @@
 import { DownOutlined, SearchOutlined, WarningOutlined } from '@ant-design/icons';
 import { Alert, Empty, Input, Segmented } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Layer, Source } from 'react-map-gl/maplibre';
 import { formatInt } from '@/config/format';
 import { queries } from '@/lib/api/queries';
-import type { PublicUnit } from '@/lib/api/types';
+import type { PublicUnit, RiskLevel } from '@/lib/api/types';
 import { MAP_HEX, RISK_HEX } from '@/lib/tokens';
 import { boundsOf } from '@/map/geo';
 import { Legend } from '@/map/Legend';
-import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { RiskBadge } from '@/ui/RiskBadge';
-import { QueryBoundary, LoadingState } from '@/ui/states';
+import { LoadingState } from '@/ui/states';
+import { CitizenError, CitizenLoading } from '@/features/family/CitizenState';
 import styles from './PublicPage.module.css';
 
 const MapView = lazy(() => import('@/map/MapView'));
@@ -90,13 +90,57 @@ const normalize = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
+/** Reserved unit codes from the API get names a citizen understands. */
+const RESERVED_NAMES: Record<string, string> = {
+  grouped: 'Otros sectores pequeños (se agrupan para proteger la privacidad)',
+  'no-zone': 'Viviendas fuera de las zonas de riesgo identificadas',
+  'no-data': 'Viviendas sin barrio registrado',
+};
+const unitName = (unit: PublicUnit) => RESERVED_NAMES[unit.code] ?? unit.name;
+
+const LEVEL_SUMMARY: Record<RiskLevel, string> = {
+  low: 'En este lugar predomina el riesgo bajo.',
+  medium: 'En este lugar predomina el riesgo medio: conviene estar preparado.',
+  high: 'En este lugar predomina el riesgo alto: prepárese y esté atento a las alertas.',
+  critical: 'En este lugar predomina el riesgo crítico: siga las indicaciones de las autoridades.',
+};
+
+/** General advice by level, used when the API sends no recommendations for the area. */
+const LEVEL_ADVICE: Record<RiskLevel, string[]> = {
+  low: [
+    'Manténgase informado sobre las alertas por lluvia.',
+    'Conozca la ruta de evacuación y el punto de encuentro de su barrio.',
+  ],
+  medium: [
+    'Conozca la ruta de evacuación y el punto de encuentro de su barrio.',
+    'Tenga a mano documentos, agua y linterna por si debe salir.',
+    'Esté atento a las alertas por lluvia.',
+  ],
+  high: [
+    'Prepare un morral con documentos, agua, linterna, radio y medicamentos.',
+    'Conozca la ruta de evacuación y el punto de encuentro de su barrio.',
+    'Cuando llueva fuerte, esté atento a las alertas y a las indicaciones de las autoridades.',
+  ],
+  critical: [
+    'Prepare un morral con documentos, agua, linterna, radio y medicamentos.',
+    'Acuerde con su familia dónde encontrarse si deben salir de la casa.',
+    'Ante una alerta, siga de inmediato las indicaciones de las autoridades.',
+  ],
+};
+
 function UnitResult({ unit, open, onToggle }: { unit: PublicUnit; open: boolean; onToggle: () => void }) {
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    // Selecting an area on the map opens it here; bring it into view (the list is below the map on phones).
+    if (open) ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [open]);
+  const advice = unit.recommendations?.length ? unit.recommendations : LEVEL_ADVICE[unit.level];
   return (
-    <li className={styles.result} data-open={open}>
+    <li ref={ref} className={styles.result} data-open={open}>
       <button type="button" aria-expanded={open} onClick={onToggle} className={styles.resultButton}>
         <span className={styles.resultName}>
-          <strong>{unit.name}</strong>
-          <span>≈ {formatInt(unit.propertyCount)} viviendas</span>
+          <strong>{unitName(unit)}</strong>
+          <span>Unas {formatInt(unit.propertyCount)} viviendas</span>
           {unit.activeAlert && (
             <span className={styles.alertLabel}>
               <WarningOutlined aria-hidden /> Alerta por lluvia
@@ -109,14 +153,22 @@ function UnitResult({ unit, open, onToggle }: { unit: PublicUnit; open: boolean;
       {open && (
         <div className={styles.recommendations}>
           {unit.activeAlert && (
-            <Alert type="warning" title="Alerta por lluvia activa en esta zona." showIcon />
+            <Alert
+              type="warning"
+              title="Hay una alerta por lluvia en este lugar. Siga las indicaciones de las autoridades."
+              showIcon
+            />
           )}
+          <p className={styles.summary}>{LEVEL_SUMMARY[unit.level]}</p>
           <p>Recomendaciones generales</p>
           <ul>
-            {(unit.recommendations ?? []).map((recommendation) => (
+            {advice.map((recommendation) => (
               <li key={recommendation}>{recommendation}</li>
             ))}
           </ul>
+          <p className={styles.emergency}>
+            En una emergencia llame al <a href="tel:123">123</a>.
+          </p>
         </div>
       )}
     </li>
@@ -130,6 +182,7 @@ export default function PublicPage() {
   const [search, setSearch] = useState('');
   const q = useQuery(queries.publicAggregates(level));
   const searchLabel = level === 'zone' ? 'Buscar por zona' : 'Buscar por barrio';
+  const placeholder = level === 'zone' ? 'Ej.: San Isidro' : 'Ej.: Loma Verde';
   const units = useMemo(() => {
     const term = normalize(search.trim());
     return (q.data?.units ?? [])
@@ -145,12 +198,16 @@ export default function PublicPage() {
       <header className={styles.header}>
         <div>
           <h1>Riesgo {level === 'zone' ? 'por zona' : 'por barrio'}</h1>
-          <p>Nivel predominante y recomendaciones generales. No muestra viviendas ni datos de hogares.</p>
+          <p>
+            Busque su {level === 'zone' ? 'zona' : 'barrio'} para ver qué tan expuesto está a inundaciones,
+            deslizamientos o incendios y qué puede hacer. Para proteger la privacidad no mostramos viviendas
+            ni datos de las familias.
+          </p>
         </div>
         <div className={styles.options}>
           <Segmented<'zone' | 'neighborhood'>
             name="public-area-level"
-            aria-label="Nivel territorial"
+            aria-label="Ver por"
             value={level}
             onChange={(value) => {
               setLevel(value);
@@ -158,8 +215,8 @@ export default function PublicPage() {
               setSearch('');
             }}
             options={[
-              { value: 'zone', label: 'Zonas de amenaza' },
-              { value: 'neighborhood', label: 'Barrios' },
+              { value: 'zone', label: 'Por zona de riesgo' },
+              { value: 'neighborhood', label: 'Por barrio' },
             ]}
           />
         </div>
@@ -175,13 +232,13 @@ export default function PublicPage() {
             </>
           ) : (
             <p className={styles.mapStatus}>
-              {q.isPending ? 'Cargando mapa…' : 'El mapa se mostrará cuando haya datos disponibles.'}
+              {q.isPending ? 'Cargando el mapa…' : 'El mapa no está disponible en este momento.'}
             </p>
           )}
         </div>
         <section className={styles.results} aria-labelledby="public-results">
           <div className={styles.resultsHeader}>
-            <h2 id="public-results">{level === 'zone' ? 'Zonas de amenaza' : 'Barrios'}</h2>
+            <h2 id="public-results">{level === 'zone' ? 'Zonas de riesgo' : 'Barrios'}</h2>
             <div className={styles.searchField}>
               <label htmlFor="public-area-search">{searchLabel}</label>
               <Input
@@ -189,38 +246,60 @@ export default function PublicPage() {
                 className={styles.searchInput}
                 allowClear
                 prefix={<SearchOutlined aria-hidden />}
+                placeholder={placeholder}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
           </div>
           <div className={styles.resultList}>
-            <QueryBoundary query={q}>
-              {(data) => (
-                <>
-                  {units.length ? (
-                    <ul aria-label="Unidades territoriales">
-                      {units.map((unit) => (
-                        <UnitResult
-                          key={unit.code}
-                          unit={unit}
-                          open={selected === unit.code}
-                          onToggle={() => setSelected(selected === unit.code ? undefined : unit.code)}
-                        />
-                      ))}
-                    </ul>
-                  ) : (
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description="No hay resultados para mostrar."
-                    />
-                  )}
-                  <div className={styles.source}>
-                    <ProvenanceTag provenance={data.provenance} />
-                  </div>
-                </>
-              )}
-            </QueryBoundary>
+            {q.isPending ? (
+              <CitizenLoading label="Cargando la información de riesgo…" />
+            ) : q.error || !q.data ? (
+              <CitizenError
+                error={q.error}
+                onRetry={() => void q.refetch()}
+                notFound={{
+                  title: 'La consulta aún no está disponible',
+                  text: 'Estamos preparando la información de riesgo de la ciudad. Vuelva más tarde.',
+                }}
+              />
+            ) : (
+              <>
+                {units.length ? (
+                  <ul aria-label={level === 'zone' ? 'Zonas de riesgo' : 'Barrios'}>
+                    {units.map((unit) => (
+                      <UnitResult
+                        key={unit.code}
+                        unit={unit}
+                        open={selected === unit.code}
+                        onToggle={() => setSelected(selected === unit.code ? undefined : unit.code)}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description={
+                      search.trim()
+                        ? `No encontramos «${search.trim()}». Revise cómo lo escribió o pruebe con otro nombre.`
+                        : 'Todavía no hay lugares para mostrar.'
+                    }
+                  >
+                    {search.trim() && (
+                      <button type="button" className={styles.clear} onClick={() => setSearch('')}>
+                        Ver todos
+                      </button>
+                    )}
+                  </Empty>
+                )}
+                <p className={styles.source}>
+                  Los niveles son una estimación con los datos disponibles y pueden cambiar. Si recibió una
+                  invitación para ver la ficha de su vivienda, ábrala con el enlace o el código QR que le
+                  entregaron.
+                </p>
+              </>
+            )}
           </div>
         </section>
       </div>
