@@ -26,14 +26,18 @@ export function Brand({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   );
 }
 
-function ModeBadge({ showMethod }: { showMethod: boolean }) {
+/** Only says something when it matters to the user: in simulation nothing reaches real people. */
+function ModeBadge() {
   const { data } = useQuery(queries.config());
-  if (!data) return null;
+  if (!data || data.appMode !== 'simulation') return null;
 
   return (
-    <span className={styles.mode} data-mode={data.appMode}>
-      <span>{data.appMode === 'simulation' ? 'Modo simulación' : 'Producción'}</span>
-      {showMethod && data.methodId && <span className={styles.method}>{data.methodId}</span>}
+    <span
+      className={styles.mode}
+      data-mode={data.appMode}
+      title="Los datos son de prueba y ningún mensaje llega a personas reales."
+    >
+      <span>Datos de prueba</span>
     </span>
   );
 }
@@ -41,7 +45,7 @@ function ModeBadge({ showMethod }: { showMethod: boolean }) {
 const WORKSPACE: Record<Role, string> = {
   admin: 'Administración',
   planner: 'Planeación territorial',
-  field: 'Operaciones de campo',
+  field: 'Visitas de campo',
   family: 'Prevención familiar',
   public: 'Consulta pública',
 };
@@ -110,19 +114,22 @@ function UserMenu({ session }: { session: Session | null | undefined }) {
 
   return (
     <div className={styles.user}>
-      <div className={styles.userDetails}>
-        <strong title={session.email}>{session.email}</strong>
+      <Link
+        to="/account/sessions"
+        className={styles.userDetails}
+        title="Mi cuenta: equipos donde está conectado"
+      >
+        <strong>{session.email}</strong>
         <span>{ROLE_LABEL[session.role]}</span>
-      </div>
+      </Link>
       <Button
         type="text"
         icon={<LogoutOutlined aria-hidden />}
         loading={isSigningOut}
         onClick={() => void leave()}
-        aria-label="Salir"
         className={styles.logout}
       >
-        <span className={styles.logoutLabel}>Salir</span>
+        Salir
       </Button>
       {error && (
         <p className={styles.logoutError} role="alert">
@@ -171,8 +178,7 @@ export function Shell({ session, fullBleed }: { session: Session | null | undefi
           <Brand />
         </div>
         <div className={styles.headerStatus}>
-          {/* The risk method id is for technical staff, not for families or the public. */}
-          <ModeBadge showMethod={role !== 'family' && role !== 'public'} />
+          <ModeBadge />
         </div>
         <UserMenu session={session} />
       </header>

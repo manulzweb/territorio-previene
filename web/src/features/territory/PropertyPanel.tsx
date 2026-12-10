@@ -30,20 +30,20 @@ const NEUTRAL: Factors = { hazard: 1, physicalVulnerability: 1, socialVulnerabil
 
 /** Presets mirror the plan's declared assumptions (SDD-10): coefficients are hypotheses, not measurements. */
 const PRESETS: { id: string; label: string; detail: string; factors: Partial<Factors> }[] = [
-  { id: 'mitigate', label: 'Obra de mitigación', detail: 'Amenaza × 0,6', factors: { hazard: 0.6 } },
+  { id: 'mitigate', label: 'Obra de mitigación', detail: 'Reduce el peligro 40 %', factors: { hazard: 0.6 } },
   {
     id: 'retrofit',
     label: 'Mejoramiento estructural',
-    detail: 'Vuln. física × 0,5',
+    detail: 'Reduce el daño 50 %',
     factors: { physicalVulnerability: 0.5 },
   },
   {
     id: 'both',
     label: 'Mitigación + mejoramiento',
-    detail: 'A × 0,6 · VF × 0,5',
+    detail: 'Las dos medidas juntas',
     factors: { hazard: 0.6, physicalVulnerability: 0.5 },
   },
-  { id: 'relocate', label: 'Reubicación', detail: 'Exposición = 0', factors: { exposure: 0 } },
+  { id: 'relocate', label: 'Reubicación', detail: 'La familia se muda', factors: { exposure: 0 } },
 ];
 
 function ComponentBars({
@@ -124,10 +124,10 @@ function WhatIf({ detail }: { detail: PropertyDetail }) {
   };
   const r = sim.data;
   return (
-    <section aria-label="Simulación what-if" className={styles.section}>
+    <section aria-label="Qué pasa si se interviene" className={styles.section}>
       <div className={styles.spread}>
-        <h3 className={styles.heading}>Simular medida (what-if)</h3>
-        <span className={styles.caption}>Calcula el motor · no se guarda</span>
+        <h3 className={styles.heading}>¿Qué pasa si se interviene?</h3>
+        <span className={styles.caption}>Solo es una prueba: no se guarda</span>
       </div>
       <div className={styles.presets}>
         {PRESETS.map((p) => (
@@ -138,7 +138,7 @@ function WhatIf({ detail }: { detail: PropertyDetail }) {
         ))}
       </div>
       <details className={styles.details}>
-        <summary className={styles.summary}>Ajustar multiplicadores</summary>
+        <summary className={styles.summary}>Ajuste fino (avanzado)</summary>
         <div className={styles.controlGroup}>
           {(Object.keys(NEUTRAL) as (keyof Factors)[]).map((k) => (
             <label key={k} className={styles.rangeLabel}>
@@ -260,7 +260,7 @@ function PropertyDetails({
               <p className={styles.heading}>Puntaje</p>
               <p className={styles.score}>{formatScore(d.score)}</p>
               <p className={styles.caption}>
-                Posición <span className={styles.numeric}>#{d.rank}</span> de {total} · {d.methodId}
+                Puesto <span className={styles.numeric}>{d.rank}</span> de {total} en riesgo
               </p>
             </div>
             <RiskBadge level={d.level} className={styles.leadBadge} />
