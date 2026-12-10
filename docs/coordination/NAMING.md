@@ -473,3 +473,10 @@ Rutas de la SPA (URLs que ve la persona usuaria) pueden seguir en español; los 
 - `interventionComparison`, `InterventionScenario`: escenarios de mitigación y reubicación sobre los inmuebles inicialmente críticos.
 - `criticalProperties`, `propertiesTreated`, `peopleProtected`: críticos de referencia, inmuebles tratados y personas que salen del nivel crítico.
 - `childrenUnder5`, `olderAdults`, `peopleWithDisability`: contribuciones separadas a la vulnerabilidad social.
+
+## Paquete de entrega
+- `scripts/demo.sh`: arranque local de la demo con Compose.
+- `compose.demo.yaml`: configuración adicional para el entorno de evaluación local.
+- `DEMO_SAMPLE_DIR`: ubicación de los tres archivos de entrada dentro del contenedor.
+- `data/official-sample/`: copia de evaluación. Respeta los nombres de archivos de entrada del reto.
+- `deliverables/`: CSV del riesgo y del plan, documento de integración y guía de uso.
