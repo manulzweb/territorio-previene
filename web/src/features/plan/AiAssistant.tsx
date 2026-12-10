@@ -79,7 +79,7 @@ export function ZoneAiBrief({ zoneId }: { zoneId: string }) {
             Borrador de aviso a familias
           </Button>
         </div>
-        {brief.isError && <Alert type="warning" showIcon message={errorText(brief.error)} />}
+        {brief.isError && <Alert type="warning" showIcon title={errorText(brief.error)} />}
         {brief.data && <Answer answer={brief.data} />}
       </div>
     </PlanningSection>
@@ -106,9 +106,34 @@ export function PlanAiAsk() {
           aria-label="Pregunta sobre el plan de prevención"
           placeholder="¿Qué zona atiendo primero y por qué?"
         />
-        {ask.isError && <Alert type="warning" showIcon message={errorText(ask.error)} />}
+        {ask.isError && <Alert type="warning" showIcon title={errorText(ask.error)} />}
         {ask.data && <Answer answer={ask.data} />}
       </div>
     </PlanningSection>
+  );
+}
+
+/** Borrador de aviso para el diálogo de envío: solo referencia, el mensaje real sale con plantillas aprobadas. */
+export function NoticeDraft({ zoneId }: { zoneId: string | undefined }) {
+  const status = useAiStatus();
+  const brief = useMutation({
+    mutationFn: (id: string) => aiFetch<AiAnswer>(`/zones/${encodeURIComponent(id)}/brief`, { kind: 'notice' }),
+  });
+  if (!status.data?.configured) return null;
+  return (
+    <div className={styles.stack}>
+      <Button disabled={!zoneId} loading={brief.isPending} onClick={() => zoneId && brief.mutate(zoneId)}>
+        Redactar texto sugerido con IA (QVAC)
+      </Button>
+      {brief.isError && <Alert type="warning" showIcon title={errorText(brief.error)} />}
+      {brief.data && (
+        <>
+          <Answer answer={brief.data} />
+          <p className={styles.metadata}>
+            Es una sugerencia para revisar: los mensajes se envían con las plantillas aprobadas de cada canal.
+          </p>
+        </>
+      )}
+    </div>
   );
 }

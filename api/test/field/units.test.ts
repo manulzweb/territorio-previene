@@ -192,4 +192,11 @@ describe("zone PDF report", () => {
     const all = await renderAllZonesReport([model], { compress: false });
     expect(all.length).toBeGreaterThan(pdf.length);
   });
+
+  it("adds the QVAC summary section only when it is given", async () => {
+    const plain = await renderZoneReport(model, { compress: false });
+    const withAi = await renderZoneReport(model, { compress: false, aiSummary: { text: "Zona prioritaria por crítico.", model: "qwen4-mtp" } });
+    expect(withAi.length).toBeGreaterThan(plain.length);
+    expect(withAi.subarray(0, 5).toString()).toBe("%PDF-");
+  });
 });

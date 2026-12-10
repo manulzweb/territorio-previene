@@ -8,6 +8,7 @@ import { HttpQvacClient, qvacConfigFromEnv } from "./qvac.client.js";
 @Module({
   imports: [PlanModule],
   controllers: [AiController],
+  exports: [AiService],
   providers: [AiService, { provide: QVAC_CLIENT, useFactory: () => new HttpQvacClient(qvacConfigFromEnv(process.env)) }],
 })
 export class AiModule {}

@@ -1,5 +1,5 @@
 import { DownloadOutlined } from '@ant-design/icons';
-import { Button, Table, Tag, type TableColumnsType } from 'antd';
+import { Button, Space, Table, Tag, type TableColumnsType } from 'antd';
 import { PageContainer } from '@/app/Shell';
 import { formatInt, formatPct } from '@/config/format';
 import { OperationsSection } from '@/features/admin/OperationsSection';
@@ -44,14 +44,24 @@ const COLUMNS: TableColumnsType<ReportZone> = [
     title: 'Reporte',
     key: 'report',
     render: (_, zone) => (
-      <Button
-        icon={<DownloadOutlined />}
-        href={zoneReportUrl(zone.zoneId)}
-        download
-        aria-label={`Descargar PDF de ${zone.zoneId}`}
-      >
-        PDF
-      </Button>
+      <Space wrap>
+        <Button
+          icon={<DownloadOutlined />}
+          href={zoneReportUrl(zone.zoneId)}
+          download
+          aria-label={`Descargar PDF de ${zone.zoneId}`}
+        >
+          PDF
+        </Button>
+        <Button
+          href={zoneReportUrl(zone.zoneId, true)}
+          download
+          aria-label={`Descargar PDF de ${zone.zoneId} con resumen de IA local`}
+          title="Agrega un resumen en lenguaje claro escrito por QVAC (puede tardar). Si QVAC no está disponible, sale sin resumen."
+        >
+          PDF con IA
+        </Button>
+      </Space>
     ),
   },
 ];
