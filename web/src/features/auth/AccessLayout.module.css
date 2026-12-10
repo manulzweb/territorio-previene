@@ -6,7 +6,10 @@
   min-height: 100vh;
   min-height: 100dvh;
   padding: clamp(1rem, 6vw, 3rem) 1rem;
-  background: var(--civic-bg);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='160' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E%3Cpath d='M0 70c100-50 200-50 300 0s200 50 300 0 200-50 300 0 200 50 300 0v90H0z' fill='%230b2e3a'/%3E%3Cpath d='M0 105c100-40 200-40 300 0s200 40 300 0 200-40 300 0 200 40 300 0' fill='none' stroke='%232cd1c0' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E")
+      bottom / 100% 9rem no-repeat,
+    var(--civic-bg);
   color: var(--civic-text);
 }
 
@@ -21,14 +24,15 @@
   gap: var(--civic-space-16, 1rem);
   padding: clamp(1rem, 4vw, 2rem);
   border: 1px solid var(--civic-border);
-  border-radius: 0.5rem;
+  border-radius: var(--civic-radius-lg);
   background: var(--civic-surface);
+  box-shadow: 0 0.5rem 2rem rgb(11 46 58 / 0.12);
 }
 
 .surface h1 {
-  color: var(--civic-brand);
-  font-size: clamp(1.375rem, 3vw, 1.75rem);
-  font-weight: 650;
+  color: var(--civic-ink);
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
+  font-weight: 750;
   line-height: 1.25;
 }
 

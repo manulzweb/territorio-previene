@@ -1,19 +1,37 @@
 import type { HazardType, Provenance, RiskLevel } from '@/lib/api/types';
 
+/**
+ * "Arroyo" brand: deep marine ink, Caribbean sand paper, an arroyo-turquoise
+ * signal and a guayacan-gold spark. Warm hues are reserved for risk, so brand
+ * chrome never competes with the data. Rules live in docs/design/BRAND.md.
+ */
+export const brandPalette = {
+  ink: '#0b2e3a',
+  inkRaised: '#123f4e',
+  inkLine: '#245160',
+  sand: '#f5efe3',
+  paper: '#fffdf8',
+  arroyo: '#0a6b68',
+  arroyoGlow: '#2cd1c0',
+  gold: '#f4b63d',
+  onInkMuted: '#a9bdc0',
+} as const;
+
 export const civic = {
-  brand: '#15394b',
-  secondary: '#087f8c',
-  action: '#245eaa',
-  background: '#f4f6f8',
-  surface: '#ffffff',
-  text: '#172b3a',
-  muted: '#526575',
-  border: '#cbd5e1',
-  controlBorder: '#788d9e',
-  focus: '#245eaa',
-  feedback: { success: '#216b47', warning: '#82501a', error: '#a32432', info: '#245eaa' },
-  font: "'Inter Variable', Inter, system-ui, sans-serif",
-  radius: { small: 4, medium: 6, large: 8 },
+  brand: brandPalette.ink,
+  secondary: '#0e7c86',
+  action: brandPalette.arroyo,
+  background: brandPalette.sand,
+  surface: brandPalette.paper,
+  text: '#1b2a2e',
+  muted: '#55615f',
+  border: '#ddd3bf',
+  controlBorder: '#837866',
+  focus: '#0a6b68',
+  feedback: { success: '#2b6e46', warning: '#7a5200', error: '#8e1b3a', info: '#245f85' },
+  font: "'Figtree Variable', Figtree, system-ui, sans-serif",
+  fontDisplay: "'Bricolage Grotesque Variable', 'Figtree Variable', system-ui, sans-serif",
+  radius: { small: 6, medium: 10, large: 16 },
   spacing: [4, 8, 12, 16, 24, 32, 40, 48],
   // Motion follows Apple's fluid-interface guidance (via Emil Kowalski's skills):
   // strong ease-out for anything entering or responding to a press, a strong
@@ -33,40 +51,40 @@ export const civic = {
 // These fills also appear on the map and in charts. Medium and high use
 // slightly deeper tones than the proposal to reach 3:1 against white.
 export const riskColors = {
-  low: '#28834f',
-  medium: '#a67a00',
-  high: '#c25813',
-  critical: '#c52f36',
+  low: '#3a7ca5',
+  medium: '#b88700',
+  high: '#d4551f',
+  critical: '#8e1b3a',
 } satisfies Record<RiskLevel, string>;
 
 export const riskText = {
-  low: '#216a42',
-  medium: '#725400',
-  high: '#8f400d',
-  critical: '#a8242b',
+  low: '#245f85',
+  medium: '#6b4e00',
+  high: '#99390f',
+  critical: '#8e1b3a',
 } satisfies Record<RiskLevel, string>;
 
 export const threatColors = {
-  flood: '#326bb4',
-  landslide: '#855699',
-  wildfire: '#a2507d',
+  flood: '#0e7c86',
+  landslide: '#7a5a3a',
+  wildfire: '#b0347a',
 } satisfies Record<HazardType, string>;
 
 export const mapColors = {
-  waterway: '#26738f',
-  rainStation: '#087f8c',
-  historicalEvent: '#5c6375',
-  newConstruction: '#425a6b',
-  selection: '#15394b',
+  waterway: '#2a7f9a',
+  rainStation: '#0e7c86',
+  historicalEvent: '#6b6455',
+  newConstruction: '#4d5f63',
+  selection: brandPalette.ink,
   surface: civic.surface,
 } as const;
 
 export const provenanceColors = {
-  synthetic_challenge: '#526575',
-  open_external: '#235b88',
-  calculated: '#086372',
-  projected_scenario: '#69419a',
-  notification_simulation: '#805117',
+  synthetic_challenge: '#55615f',
+  open_external: '#245f85',
+  calculated: '#0a6b68',
+  projected_scenario: '#6a3f8f',
+  notification_simulation: '#7a5200',
 } satisfies Record<Provenance, string>;
 
 const cssTokens: Record<string, string> = {
@@ -88,6 +106,16 @@ const cssTokens: Record<string, string> = {
   alert: civic.feedback.error,
   selected: mapColors.selection,
   font: civic.font,
+  'font-display': civic.fontDisplay,
+  ink: brandPalette.ink,
+  'ink-raised': brandPalette.inkRaised,
+  'ink-line': brandPalette.inkLine,
+  sand: brandPalette.sand,
+  paper: brandPalette.paper,
+  arroyo: brandPalette.arroyo,
+  'arroyo-glow': brandPalette.arroyoGlow,
+  gold: brandPalette.gold,
+  'on-ink-muted': brandPalette.onInkMuted,
   ...Object.fromEntries(Object.entries(civic.feedback).map(([tone, color]) => [`feedback-${tone}`, color])),
   ...Object.fromEntries(Object.entries(riskColors).map(([level, color]) => [`risk-${level}`, color])),
   ...Object.fromEntries(Object.entries(riskText).map(([level, color]) => [`risk-${level}-text`, color])),
