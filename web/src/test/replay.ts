@@ -46,17 +46,14 @@ const ROLES: Record<string, readonly string[]> = {
   'POST /api/notifications/:id/approve': ['planner'],
   'GET /api/family/profile': ['family'],
   'POST /api/family/consent': ['family'],
-<<<<<<< HEAD
   'GET /api/family/phone': ['family'],
   'POST /api/family/phone/request-code': ['family'],
   'POST /api/family/phone/confirm': ['family'],
   'DELETE /api/family/phone': ['family'],
-=======
   'GET /api/zones/:id/invitations': ['admin', 'planner'],
   'POST /api/zones/:id/invitations': ['planner'],
   'POST /api/households/:id/invitation': ['planner'],
   'POST /api/invitations/:id/revoke': ['admin', 'planner'],
->>>>>>> origin/develop
 };
 
 /** QR of the replayed invitations: a real QR of the replayed link. */
@@ -119,13 +116,10 @@ export interface ReplayState {
   calls: { method: string; path: string; body?: unknown }[];
   notifications: unknown[];
   family: typeof familyProfile;
-<<<<<<< HEAD
   /** Verified number (masked) and pending code, as the simulation-mode API returns them. */
   phone: { masked: string; verifiedAt: string } | null;
   pendingPhone: { masked: string; expiresAt: string } | null;
-=======
   invitations: InvitationRow[];
->>>>>>> origin/develop
 }
 
 /** The replayed API always issues this code (simulation mode shows it on screen). */
@@ -136,18 +130,15 @@ export const createReplayState = (role: TestRole): ReplayState => ({
   calls: [],
   notifications: [],
   family: structuredClone(familyProfile),
-<<<<<<< HEAD
   phone: null,
   pendingPhone: null,
+  invitations: invitationRows(),
 });
 
 const phoneStatus = (state: ReplayState) => ({
   mode: 'simulation' as const,
   phone: state.phone,
   pending: state.pendingPhone,
-=======
-  invitations: invitationRows(),
->>>>>>> origin/develop
 });
 
 export interface Replayed {
