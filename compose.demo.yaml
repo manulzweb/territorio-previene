@@ -1,0 +1,39 @@
+services:
+  postgres:
+    container_name: previa-demo-postgres
+  redis:
+    container_name: previa-demo-redis
+  api:
+    container_name: previa-demo-api
+    image: territorio-previene-api:demo
+    build:
+      target: demo
+    environment:
+      APP_MODE: simulation
+      NOTIFICATION_PROVIDER: simulation
+      ADMIN_EMAIL: admin@demo.test
+      ADMIN_PASSWORD: previa-demo-2026
+      DEMO_SAMPLE_DIR: /sample
+    command:
+      - sh
+      - -ec
+      - |
+        node dist/scripts/migrate.js
+        MESSAGE_WORKER=off node dist/scripts/seed-demo.js
+        exec node dist/src/main.js
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+      start_period: 120s
+  frontend:
+    container_name: previa-demo-web
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
