@@ -1,18 +1,43 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Input } from 'antd';
-import { type FormEvent, useState } from 'react';
+import { Alert, Button, Checkbox, Input } from 'antd';
+import { type FormEvent, useEffect, useState } from 'react';
+import { formatDateTime } from '@/config/format';
 import { ApiError, api, unwrap } from '@/lib/api/client';
 import { sessionQuery, signIn } from '@/lib/auth/session';
 import { AccessLayout } from '@/features/auth/AccessLayout';
+import { invitationStatusQuery } from '@/features/qr/api';
 import styles from '@/features/auth/AccessLayout.module.css';
+
+const STORAGE_KEY = 'prevenia:invitation';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Reads the one-time token from the QR link (`#invitation=`) and removes it from the address bar and history,
+ * keeping it in sessionStorage only so a reload during signup does not lose it.
+ */
+function useInvitationToken(hash: string): string | null {
+  const navigate = useNavigate();
+  const [token] = useState<string | null>(() => {
+    const fromHash = new URLSearchParams(hash.replace(/^#/, '')).get('invitation');
+    const candidate = fromHash ?? sessionStorage.getItem(STORAGE_KEY);
+    return candidate && UUID.test(candidate) ? candidate : null;
+  });
+  useEffect(() => {
+    if (token) sessionStorage.setItem(STORAGE_KEY, token);
+    if (window.location.hash) void navigate({ to: '/family/invitation', hash: '', replace: true });
+  }, [token, navigate]);
+  return token;
+}
 
 export default function InvitationPage() {
   const hash = useLocation({ select: (location) => location.hash });
-  const token = new URLSearchParams(hash.replace(/^#/, '')).get('invitation');
+  const token = useInvitationToken(hash);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [accountCreated, setAccountCreated] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const check = useQuery({ ...invitationStatusQuery(token), enabled: Boolean(token) });
   const signup = useMutation({
     mutationFn: async ({ email, name, password }: { email: string; name: string; password: string }) => {
       if (!token) throw new Error('El enlace de invitación está incompleto.');
@@ -22,6 +47,7 @@ export default function InvitationPage() {
           body: { email, name, password },
         }),
       );
+      sessionStorage.removeItem(STORAGE_KEY);
       setAccountCreated(true);
       await signIn({ email, password });
       await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
@@ -31,6 +57,7 @@ export default function InvitationPage() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!accepted) return;
     const form = new FormData(event.currentTarget);
     const [name, email, password] = ['name', 'email', 'password'].map((key) => form.get(key));
     if (typeof name === 'string' && typeof email === 'string' && typeof password === 'string') {
@@ -39,49 +66,82 @@ export default function InvitationPage() {
   }
 
   const expired = signup.error instanceof ApiError && signup.error.status === 410;
+  const rateLimited = check.error instanceof ApiError && check.error.status === 429;
+  const invalid = !token || expired || (check.isSuccess && !check.data.valid);
   return (
-    <AccessLayout title="Activar ficha familiar">
-      {!token || expired ? (
-        <Alert type="error" title="El enlace no está disponible. Solicite una nueva invitación." showIcon />
-      ) : accountCreated ? (
+    <AccessLayout title="Active su ficha familiar">
+      {invalid ? (
         <Alert
-          type="success"
-          title="Su cuenta fue creada. Puede iniciar sesión con su correo y contraseña."
+          type="error"
           showIcon
+          title="Este código ya no sirve."
+          description="Pudo vencer, usarse o ser reemplazado por otro. Pida una nueva tarjeta de invitación al equipo de PrevIA."
         />
+      ) : accountCreated ? (
+        <Alert type="success" title="Su cuenta fue creada. Estamos abriendo su ficha." showIcon />
+      ) : rateLimited ? (
+        <Alert type="warning" showIcon title="Demasiados intentos. Espere un minuto y escanee de nuevo." />
+      ) : check.isPending || check.isError ? (
+        <p className={styles.description} role="status">
+          {check.isError
+            ? 'No pudimos validar el código. Revise su conexión e intente de nuevo.'
+            : 'Validando su invitación…'}
+        </p>
       ) : (
-        <form onSubmit={submit} className={styles.form}>
-          <div className={styles.field}>
-            <label htmlFor="invitation-name">Nombre</label>
-            <Input id="invitation-name" name="name" autoComplete="name" maxLength={120} />
-          </div>
-          <div className={styles.field}>
-            <label htmlFor="invitation-email">Correo</label>
-            <Input
-              id="invitation-email"
-              name="email"
-              autoComplete="email"
-              type="email"
-              maxLength={254}
-              required
-            />
-          </div>
-          <div className={styles.field}>
-            <label htmlFor="invitation-password">Contraseña</label>
-            <Input.Password
-              id="invitation-password"
-              name="password"
-              autoComplete="new-password"
-              minLength={10}
-              maxLength={128}
-              required
-            />
-          </div>
-          {signup.error && <Alert type="error" title={signup.error.message} showIcon />}
-          <Button htmlType="submit" type="primary" block loading={signup.isPending}>
-            Crear cuenta
-          </Button>
-        </form>
+        <>
+          <p className={styles.description}>
+            Invitación válida{check.data.neighborhood ? ` para el barrio ${check.data.neighborhood}` : ''}
+            {check.data.expiresAt ? `. Vence el ${formatDateTime(check.data.expiresAt)}.` : '.'} Cree su
+            cuenta para ver el nivel de riesgo de su vivienda y qué hacer.
+          </p>
+          <form onSubmit={submit} className={styles.form}>
+            <div className={styles.field}>
+              <label htmlFor="invitation-name">Nombre</label>
+              <Input id="invitation-name" name="name" autoComplete="name" maxLength={120} size="large" />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="invitation-email">Correo</label>
+              <Input
+                id="invitation-email"
+                name="email"
+                autoComplete="email"
+                inputMode="email"
+                type="email"
+                maxLength={254}
+                size="large"
+                required
+              />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="invitation-password">Contraseña (mínimo 10 caracteres)</label>
+              <Input.Password
+                id="invitation-password"
+                name="password"
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={128}
+                size="large"
+                required
+              />
+            </div>
+            <Checkbox checked={accepted} onChange={(e) => setAccepted(e.target.checked)}>
+              Autorizo el tratamiento de mis datos personales para gestionar el riesgo de mi hogar, conforme a
+              la Ley 1581 de 2012. Los avisos por SMS, WhatsApp o correo solo se activan si usted los acepta
+              después, en su ficha, y puede retirarlos cuando quiera.
+            </Checkbox>
+            {signup.error && !expired && <Alert type="error" title={signup.error.message} showIcon />}
+            <Button
+              htmlType="submit"
+              type="primary"
+              block
+              size="large"
+              loading={signup.isPending}
+              disabled={!accepted}
+            >
+              Crear cuenta
+            </Button>
+          </form>
+        </>
       )}
       <Link to="/login" className={styles.link}>
         Iniciar sesión

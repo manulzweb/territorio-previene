@@ -126,7 +126,10 @@ function UnitResult({ unit, open, onToggle }: { unit: PublicUnit; open: boolean;
 /** Public view: the API aggregates and suppresses small cells before returning any areas. */
 export default function PublicPage() {
   const [level, setLevel] = useState<'zone' | 'neighborhood'>('zone');
-  const [selected, setSelected] = useState<string | undefined>();
+  // `?zone=ZI-04`: opened from the QR printed on a zone report.
+  const [selected, setSelected] = useState<string | undefined>(
+    () => new URLSearchParams(window.location.search).get('zone') ?? undefined,
+  );
   const [search, setSearch] = useState('');
   const q = useQuery(queries.publicAggregates(level));
   const searchLabel = level === 'zone' ? 'Buscar por zona' : 'Buscar por barrio';

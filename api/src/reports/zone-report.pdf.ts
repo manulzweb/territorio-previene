@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import PDFDocument from "pdfkit";
+import QRCode from "qrcode";
 import { RISK_LEVELS } from "../plan/types.js";
 import {
   bogotaDate, cop, HAZARD_LABEL, LEVEL_COLOR, LEVEL_LABEL, MEASURE_LABEL, pct, type ZoneReportModel,
@@ -57,13 +58,39 @@ function sectionTitle(doc: Doc, text: string) {
   doc.moveDown(0.5);
 }
 
+/** Base URL of the web app (PUBLIC_APP_URL, else the first trusted origin). */
+export function publicBaseUrl(): string {
+  return (process.env.PUBLIC_APP_URL || (process.env.TRUSTED_ORIGINS ?? "http://localhost:5173").split(",")[0]).trim().replace(/\/$/, "");
+}
+
+/** Public consultation page of a zone, or of the whole city when `zoneId` is omitted. No personal data in the URL. */
+export function publicConsultationUrl(zoneId?: string): string {
+  return zoneId ? `${publicBaseUrl()}/public?zone=${encodeURIComponent(zoneId)}` : `${publicBaseUrl()}/public`;
+}
+
+/** Draws a QR as vector squares on a white card (scans from a printout and stays sharp at any zoom) and links it. */
+function drawQr(doc: Doc, url: string, x: number, y: number, size: number, caption: string) {
+  const qr = QRCode.create(url, { errorCorrectionLevel: "M" });
+  const n = qr.modules.size;
+  const quiet = 2;
+  const cell = size / (n + quiet * 2);
+  doc.roundedRect(x, y, size, size, 4).fill("#FFFFFF");
+  doc.fillColor("#102A43");
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (qr.modules.get(r, c)) doc.rect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell + 0.2, cell + 0.2).fill();
+  }
+  doc.link(x, y, size, size, url);
+  doc.font(FONT).fontSize(6.5).fillColor("#D9E2EC").text(caption, x - 6, y + size + 3, { width: size + 12, align: "center" });
+}
+
 function header(doc: Doc, m: ZoneReportModel) {
   doc.rect(0, 0, doc.page.width, 92).fill(BRAND);
   doc.font(BOLD).fontSize(10).fillColor("#BCCCDC").text("PrevIA · Territorio Previene", MARGIN, 22);
   doc.font(BOLD).fontSize(20).fillColor("#FFFFFF")
-    .text(`${m.zone.zoneName ?? m.zone.zoneId}`, MARGIN, 38, { width: width(doc), ellipsis: true, lineBreak: false });
+    .text(`${m.zone.zoneName ?? m.zone.zoneId}`, MARGIN, 38, { width: width(doc) - 90, ellipsis: true, lineBreak: false });
   doc.font(FONT).fontSize(10).fillColor("#D9E2EC")
-    .text(`Zona ${m.zone.zoneId} · Amenaza: ${m.hazardLabel} · Prioridad ${m.zone.priority} de ${m.zoneCount}`, MARGIN, 66);
+    .text(`Zona ${m.zone.zoneId} · Amenaza: ${m.hazardLabel} · Prioridad ${m.zone.priority} de ${m.zoneCount}`, MARGIN, 66, { width: width(doc) - 90 });
+  drawQr(doc, publicConsultationUrl(m.zone.zoneId), doc.page.width - MARGIN - 56, 10, 56, "Consulta pública");
   doc.y = 110;
   doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(
     `Generado el ${bogotaDate(m.generatedAt)} (hora de Bogotá) · Edición ${m.ingestionId} · Perfil de riesgo ${m.methodId} · Plan ${m.planId}`,
@@ -270,7 +297,8 @@ export async function renderAllZonesReport(models: ZoneReportModel[], opts: Rend
   const first = models[0];
   doc.rect(0, 0, doc.page.width, 92).fill(BRAND);
   doc.font(BOLD).fontSize(10).fillColor("#BCCCDC").text("PrevIA · Territorio Previene", MARGIN, 22);
-  doc.font(BOLD).fontSize(20).fillColor("#FFFFFF").text("Riesgo y plan de prevención por zona", MARGIN, 38);
+  doc.font(BOLD).fontSize(20).fillColor("#FFFFFF").text("Riesgo y plan de prevención por zona", MARGIN, 38, { width: width(doc) - 90 });
+  drawQr(doc, publicConsultationUrl(), doc.page.width - MARGIN - 56, 10, 56, "Consulta pública");
   doc.y = 110;
   if (first) {
     doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(

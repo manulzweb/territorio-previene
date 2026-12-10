@@ -140,3 +140,9 @@
     flex-direction: column;
   }
 }
+
+.headerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--civic-space-12, 0.75rem);
+}
