@@ -29,7 +29,23 @@
   border-bottom: 1px solid var(--civic-border);
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.demo {
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--civic-bg);
+  color: var(--civic-muted);
+  font-size: 0.8125rem;
+}
+
 .leave {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 1px solid var(--civic-control-border);
@@ -39,6 +55,8 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .leave:focus-visible {
@@ -74,6 +92,40 @@
 .footer a {
   color: var(--civic-action);
   font-weight: 600;
+}
+
+.footer nav a[data-status='active'] {
+  color: var(--civic-text);
+  text-decoration: none;
+}
+
+/* Public map: the page fills the screen and scrolls inside its panels. */
+.shell[data-wide] {
+  height: 100dvh;
+}
+
+.shell[data-wide] .main {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+}
+
+.shell[data-wide] .main > * {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 48rem) {
+  .shell[data-wide] {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .demo {
+    display: none;
+  }
 }
 
 @media print {
