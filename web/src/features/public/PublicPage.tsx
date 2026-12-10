@@ -13,6 +13,7 @@ import { Legend } from '@/map/Legend';
 import { RiskBadge } from '@/ui/RiskBadge';
 import { LoadingState } from '@/ui/states';
 import { CitizenError, CitizenLoading } from '@/features/family/CitizenState';
+import { mapUnavailableText } from './mapUnavailable';
 import styles from './PublicPage.module.css';
 
 const MapView = lazy(() => import('@/map/MapView'));
@@ -329,7 +330,7 @@ export default function PublicPage() {
             </>
           ) : (
             <p className={styles.mapStatus}>
-              {q.isPending ? 'Cargando el mapa…' : 'El mapa no está disponible en este momento.'}
+              {q.isPending ? 'Cargando el mapa…' : mapUnavailableText(q.error)}
             </p>
           )}
         </div>

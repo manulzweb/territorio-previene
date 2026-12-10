@@ -3,10 +3,19 @@ import { NestFactory } from "@nestjs/core";
 import type { IncomingMessage } from "node:http";
 import helmet from "helmet";
 import { AppModule } from "./app.module.js";
+import { auth } from "./auth/auth.js";
+import { ensureAdmin, type AdminContext } from "./auth/bootstrap-admin.js";
 import { originGuard } from "./security/origin-guard.js";
 
 async function bootstrap() {
   // bodyParser:false lo exige Better Auth; el módulo reañade los parsers para el resto de rutas.
+  // Un despliegue nuevo no tiene usuarios: con ADMIN_EMAIL y ADMIN_PASSWORD se crea el primer admin (idempotente).
+  try {
+    const result = await ensureAdmin(() => auth.$context as unknown as Promise<AdminContext>);
+    if (result === "created") console.log(`Primer administrador creado: ${process.env.ADMIN_EMAIL}`);
+  } catch (error) {
+    console.error(`No se pudo crear el administrador inicial: ${(error as Error).message}`);
+  }
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   const trustedOrigins = (process.env.TRUSTED_ORIGINS ?? "http://localhost:5173").split(",");
   // Security headers (audit H-01). The API only returns JSON/CSV, so the strictest CSP applies here;

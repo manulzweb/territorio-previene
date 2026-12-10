@@ -1,32 +1,15 @@
 /**
- * Crea el primer admin (no hay registro libre). Uso:
+ * Crea el primer admin a mano (la API también lo hace al arrancar si ADMIN_EMAIL y ADMIN_PASSWORD están definidos).
  *   ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run seed:admin
  * Es idempotente: si el correo ya existe no hace nada.
  */
 import { auth } from "../src/auth/auth.js";
+import { ensureAdmin, type AdminContext } from "../src/auth/bootstrap-admin.js";
 
 async function main() {
-  const email = process.env.ADMIN_EMAIL;
-  const password = process.env.ADMIN_PASSWORD;
-  if (!email || !password) throw new Error("Defina ADMIN_EMAIL y ADMIN_PASSWORD");
-  const ctx = await auth.$context;
-  if (await ctx.internalAdapter.findUserByEmail(email)) {
-    console.log("El admin ya existe:", email);
-    return;
-  }
-  const user = await ctx.internalAdapter.createUser({
-    email,
-    name: process.env.ADMIN_NAME ?? "Administrador",
-    emailVerified: true,
-    role: "admin",
-  }, { method: "admin" });
-  await ctx.internalAdapter.linkAccount({
-    userId: user.id,
-    providerId: "credential",
-    accountId: user.id,
-    password: await ctx.password.hash(password),
-  });
-  console.log("Admin creado:", email);
+  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) throw new Error("Defina ADMIN_EMAIL y ADMIN_PASSWORD");
+  const result = await ensureAdmin(() => auth.$context as unknown as Promise<AdminContext>);
+  console.log(result === "created" ? "Admin creado:" : "El admin ya existe:", process.env.ADMIN_EMAIL);
 }
 
 main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

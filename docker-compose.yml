@@ -91,6 +91,10 @@ services:
       EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
       EMAIL_ALLOWED_RECIPIENTS: ${EMAIL_ALLOWED_RECIPIENTS:-}
       PHONE_ENCRYPTION_KEY: ${PHONE_ENCRYPTION_KEY:-}
+      # Primer administrador (opcional, idempotente): se crea al arrancar si el correo no existe. Retire ADMIN_PASSWORD después.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
       # Web Push (vacío = notificaciones push simuladas). Generar con: npx web-push generate-vapid-keys
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
