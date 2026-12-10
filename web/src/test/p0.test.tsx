@@ -42,6 +42,12 @@ describe('P-04 full plan by zone', () => {
     expect(
       await screen.findByRole('region', { name: `Inmuebles cubiertos en ${first.zoneId}` }, T),
     ).toBeInTheDocument();
+    const comparison = screen.getByRole('table', { name: 'Comparación de mitigar y reubicar' });
+    expect(within(comparison).getByRole('columnheader', { name: 'Mitigar' })).toBeVisible();
+    expect(within(comparison).getByRole('columnheader', { name: 'Reubicar' })).toBeVisible();
+    expect(within(comparison).getByRole('row', { name: /Personas que salen de crítico/ })).toHaveTextContent(
+      '66',
+    );
     const zoneLink = screen.getByRole('link', { name: `Ver en el mapa: zona ${first.zoneId}` });
     expect(zoneLink).toHaveAttribute('href', expect.stringContaining(`zoneId=${first.zoneId}`));
     const propertyLinks = screen.getAllByRole('link', { name: /Ver INM-\d+ en el mapa/ });
