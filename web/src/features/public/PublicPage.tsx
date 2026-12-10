@@ -62,7 +62,7 @@ function UnitsMap({
           .filter((u) => u.geometry)
           .map((u) => ({
             type: 'Feature',
-            geometry: u.geometry,
+            geometry: outerParts(u.geometry),
             properties: { code: u.code, name: u.name, level: u.level },
           })),
       }) as unknown as GeoJSON.FeatureCollection,
@@ -113,6 +113,44 @@ function UnitsMap({
       </MapView>
     </Suspense>
   );
+}
+
+type Ring = number[][];
+type PolygonCoords = Ring[];
+
+const bbox = (polygon: PolygonCoords) => {
+  const ring = polygon[0] ?? [];
+  const xs = ring.map((p) => p[0] ?? 0);
+  const ys = ring.map((p) => p[1] ?? 0);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
+};
+
+/**
+ * A hazard zone arrives as a MultiPolygon whose parts overlap (the high-hazard core sits inside the
+ * medium-hazard band). Drawn as is, the overlap paints twice: darker "rings" in 2D and flickering
+ * blocks in 3D. The public map shows one level per area, so parts nested inside another are dropped.
+ */
+function outerParts(geometry: unknown): GeoJSON.Geometry | null {
+  const g = geometry as { type?: string; coordinates?: unknown } | null;
+  if (!g || g.type !== 'MultiPolygon' || !Array.isArray(g.coordinates)) return g as GeoJSON.Geometry | null;
+  const parts = g.coordinates as PolygonCoords[];
+  const boxes = parts.map(bbox);
+  const kept = parts.filter((_, i) => {
+    const [x0, y0, x1, y1] = boxes[i]!;
+    return !boxes.some(
+      ([a0, b0, a1, b1], j) =>
+        j !== i &&
+        a0 <= x0 &&
+        b0 <= y0 &&
+        a1 >= x1 &&
+        b1 >= y1 &&
+        // identical boxes: keep the first one only
+        (a0 !== x0 || b0 !== y0 || a1 !== x1 || b1 !== y1 || j < i),
+    );
+  });
+  return kept.length === 1
+    ? { type: 'Polygon', coordinates: kept[0]! }
+    : { type: 'MultiPolygon', coordinates: kept };
 }
 
 const RISK_ORDER = ['critical', 'high', 'medium', 'low'];
