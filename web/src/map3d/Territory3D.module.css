@@ -1,0 +1,141 @@
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--civic-text, #172b3a);
+  border: 1px solid var(--material-chrome-border);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+  white-space: nowrap;
+}
+
+.controls {
+  position: absolute;
+  right: 12px;
+  bottom: 56px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+
+.scenario {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  max-width: min(480px, calc(100% - 24px));
+  transform: translateX(-50%);
+}
+
+.scenarioNote {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--material-chrome-border);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
+  color: var(--civic-text, #172b3a);
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  width: min(230px, calc(100% - 90px));
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--material-chrome-border);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
+  color: var(--civic-text, #172b3a);
+  font-size: 12px;
+}
+
+.legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend p {
+  margin: 0;
+}
+
+.legendTitle {
+  font-weight: 650;
+}
+
+.legendNote {
+  color: var(--civic-muted, #526575);
+}
+
+.swatch {
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 640px) {
+  .legend {
+    display: none;
+  }
+
+  .controls {
+    bottom: 120px;
+  }
+
+  .scenario {
+    bottom: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    transition: none;
+  }
+}

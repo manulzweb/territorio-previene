@@ -1,5 +1,5 @@
 import { DownloadOutlined, FilterOutlined, AppstoreOutlined } from '@ant-design/icons';
-import { Alert, Button, Popover, Select as AntSelect } from 'antd';
+import { Alert, Button, Popover, Segmented, Select as AntSelect } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { PickingInfo } from '@deck.gl/core';
 import { useQuery } from '@tanstack/react-query';
@@ -22,6 +22,7 @@ import {
   rainStationLayer,
   type DensityMetric,
 } from '@/map/layers';
+import { detectSupport3D, initialView, storeView, type MapView as MapViewMode } from '@/map3d/capability';
 import { LayerControl } from '@/map/LayerControl';
 import { Legend } from '@/map/Legend';
 import { DENSITY_COLORS } from '@/map/palette';
@@ -34,6 +35,7 @@ import { PropertyPanel } from './PropertyPanel';
 import styles from './Territory.module.css';
 
 const MapView = lazy(() => import('@/map/MapView'));
+const Territory3D = lazy(() => import('@/map3d/Territory3D'));
 
 export interface TerritoryPageProps {
   search: TerritorySearch;
@@ -95,6 +97,14 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [density, setDensity] = useState<DensityMetric | undefined>();
   const [planVisible, setPlanVisible] = useState(false);
+  const support3d = useMemo(detectSupport3D, []);
+  const [view, setView] = useState<MapViewMode>(() => initialView(support3d));
+  const [fallbackNote, setFallbackNote] = useState(false);
+  const chooseView = (next: MapViewMode) => {
+    setView(next);
+    setFallbackNote(false);
+    storeView(next);
+  };
   const all = useQuery(queries.properties());
   const zones = useQuery(queries.zones());
   const visibility = useMapUi((s) => s.visibility);
@@ -192,6 +202,17 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
             <ProvenanceTag provenance={all.data.provenance} methodId={all.data.methodId} />
           </div>
           <div className={styles.actions}>
+            {support3d.available && (
+              <Segmented<MapViewMode>
+                aria-label="Tipo de mapa"
+                value={view}
+                onChange={chooseView}
+                options={[
+                  { value: '3d', label: 'Vista 3D' },
+                  { value: '2d', label: 'Mapa plano' },
+                ]}
+              />
+            )}
             <Button
               icon={<FilterOutlined aria-hidden />}
               type={hasFilters ? 'primary' : 'default'}
@@ -259,41 +280,64 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
 
       <div className={styles.layout}>
         <div className={styles.mapStage}>
-          <Suspense fallback={<LoadingState label="Cargando mapa…" />}>
-            <MapView
-              ariaLabel="Mapa de riesgo por inmueble"
-              deckLayers={layers}
-              tooltip={tooltip}
-              onPick={(info) => {
-                if (info.layer?.id === LAYER_IDS.property && info.object)
-                  select((info.object as PropertyFeature).properties.propertyId);
-              }}
-              interactiveLayerIds={
-                canSimulate && planVisible && plan.data ? ['plan-zone-priority'] : undefined
-              }
-              onFeatureClick={(properties) => {
-                if (typeof properties.zoneId === 'string')
-                  onSearchChange({ ...search, zoneId: properties.zoneId, sel: undefined });
-              }}
-              fitBounds={fit}
-              fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
-            >
-              {density && <DensityLayer features={filtered} metric={density} />}
-              {zones.data && (
-                <>
-                  <HazardZoneLayer
-                    zones={zones.data}
-                    visible={visibility.hazardZones}
-                    highlightZoneId={search.zoneId}
-                  />
-                  <WaterwayLayer zones={zones.data} visible={visibility.waterways} />
-                  {canSimulate && planVisible && plan.data && (
-                    <PlanZoneLayer zones={zones.data} plan={plan.data} zoneId={search.zoneId} />
-                  )}
-                </>
-              )}
-            </MapView>
-          </Suspense>
+          {view === '3d' ? (
+            <Suspense fallback={<LoadingState label="Cargando el mapa 3D…" />}>
+              <Territory3D
+                properties={filtered}
+                zones={zones.data}
+                selectedId={search.sel}
+                zoneId={search.zoneId}
+                onSelect={select}
+                onZoneSelect={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
+                onUnavailable={() => {
+                  setView('2d');
+                  setFallbackNote(true);
+                }}
+                fitBounds={fit}
+                fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
+                showProperties={visibility.propertyRisk}
+                showZones={visibility.hazardZones}
+                showWaterways={visibility.waterways}
+                canSimulate={canSimulate}
+              />
+            </Suspense>
+          ) : (
+            <Suspense fallback={<LoadingState label="Cargando mapa…" />}>
+              <MapView
+                ariaLabel="Mapa de riesgo por inmueble"
+                deckLayers={layers}
+                tooltip={tooltip}
+                onPick={(info) => {
+                  if (info.layer?.id === LAYER_IDS.property && info.object)
+                    select((info.object as PropertyFeature).properties.propertyId);
+                }}
+                interactiveLayerIds={
+                  canSimulate && planVisible && plan.data ? ['plan-zone-priority'] : undefined
+                }
+                onFeatureClick={(properties) => {
+                  if (typeof properties.zoneId === 'string')
+                    onSearchChange({ ...search, zoneId: properties.zoneId, sel: undefined });
+                }}
+                fitBounds={fit}
+                fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
+              >
+                {density && <DensityLayer features={filtered} metric={density} />}
+                {zones.data && (
+                  <>
+                    <HazardZoneLayer
+                      zones={zones.data}
+                      visible={visibility.hazardZones}
+                      highlightZoneId={search.zoneId}
+                    />
+                    <WaterwayLayer zones={zones.data} visible={visibility.waterways} />
+                    {canSimulate && planVisible && plan.data && (
+                      <PlanZoneLayer zones={zones.data} plan={plan.data} zoneId={search.zoneId} />
+                    )}
+                  </>
+                )}
+              </MapView>
+            </Suspense>
+          )}
           <div className={styles.mapTools}>
             <Popover
               trigger="click"
@@ -339,6 +383,14 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
               <Button>Leyenda</Button>
             </Popover>
           </div>
+          {fallbackNote && (
+            <div className={styles.mapSummary}>
+              <p role="status">
+                La vista 3D no está disponible en este dispositivo. Se muestra el mapa plano con la misma
+                información.
+              </p>
+            </div>
+          )}
           {(density || selectedZonePlan || (planVisible && plan.isError)) && (
             <div className={styles.mapSummary}>
               {density && (

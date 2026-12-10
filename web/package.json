@@ -29,6 +29,7 @@
   "dependencies": {
     "@ant-design/charts": "2.6.7",
     "@ant-design/icons": "6.3.4",
+    "@babylonjs/core": "^9.39.0",
     "@deck.gl/core": "^9.4.2",
     "@deck.gl/layers": "^9.4.2",
     "@deck.gl/maplibre": "^9.4.2",
