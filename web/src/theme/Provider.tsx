@@ -48,8 +48,11 @@ const baseTheme: ThemeConfig = {
   components: {
     Button: { primaryShadow: 'none', dangerShadow: 'none', fontWeight: 650, defaultShadow: 'none' },
     Table: {
-      headerBg: '#efe7d7',
-      headerColor: brandPalette.ink,
+      headerBg: brandPalette.ink,
+      headerColor: brandPalette.paper,
+      headerSortActiveBg: brandPalette.inkRaised,
+      headerSortHoverBg: brandPalette.inkRaised,
+      headerSplitColor: brandPalette.inkLine,
       cellPaddingBlock: 10,
       borderColor: civic.border,
     },

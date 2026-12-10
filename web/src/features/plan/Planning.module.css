@@ -412,8 +412,8 @@
   color: var(--civic-ink);
 }
 .table th {
-  background: color-mix(in srgb, var(--civic-sand) 70%, var(--civic-surface));
-  color: var(--civic-muted);
+  background: var(--civic-ink);
+  color: var(--civic-paper);
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;

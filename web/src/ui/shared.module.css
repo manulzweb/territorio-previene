@@ -313,9 +313,10 @@
 }
 
 .tableHead {
-  background: color-mix(in srgb, var(--civic-sand) 70%, var(--civic-surface));
+  background: var(--civic-ink);
 }
 .tableHeading {
+  color: var(--civic-paper);
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
