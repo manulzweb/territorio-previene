@@ -402,8 +402,10 @@
   cursor: pointer;
 }
 
-.uploadPicker:hover {
-  border-color: var(--civic-action);
+@media (hover: hover) and (pointer: fine) {
+  .uploadPicker:hover {
+    border-color: var(--civic-action);
+  }
 }
 
 .uploadSlot:focus-within .uploadPicker {
@@ -442,7 +444,20 @@
   text-decoration: none;
 }
 
-.downloadLink:hover {
-  background: var(--civic-brand);
-  color: white;
+.downloadLink {
+  transition:
+    background-color var(--civic-motion-fast) ease,
+    color var(--civic-motion-fast) ease,
+    transform var(--civic-motion-press) var(--civic-motion-easing);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .downloadLink:hover {
+    background: var(--civic-brand);
+    color: white;
+  }
+}
+
+.downloadLink:active {
+  transform: scale(0.97);
 }

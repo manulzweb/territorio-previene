@@ -180,8 +180,10 @@
   font-size: 0.8125rem;
   font-weight: 650;
 }
-.tableRow:hover {
-  background: var(--civic-bg);
+@media (hover: hover) and (pointer: fine) {
+  .tableRow:hover {
+    background: var(--civic-bg);
+  }
 }
 
 .state {

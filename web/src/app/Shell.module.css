@@ -114,8 +114,10 @@
   text-underline-offset: 0.25rem;
 }
 
-.loginLink:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .loginLink:hover {
+    text-decoration: underline;
+  }
 }
 
 .user {
@@ -216,7 +218,24 @@
   opacity: 0;
 }
 
-.navLink:hover,
+.navLink {
+  transition:
+    background-color var(--civic-motion-fast) ease,
+    color var(--civic-motion-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .navLink:hover {
+    background: color-mix(in srgb, var(--civic-action) 8%, var(--civic-surface));
+    color: var(--civic-action);
+  }
+}
+
+.navLink:active {
+  background: color-mix(in srgb, var(--civic-action) 14%, var(--civic-surface));
+  transition-duration: 0ms;
+}
+
 .navLink[data-status='active'] {
   background: color-mix(in srgb, var(--civic-action) 8%, var(--civic-surface));
   color: var(--civic-action);

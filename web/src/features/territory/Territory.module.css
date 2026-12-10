@@ -85,10 +85,13 @@
   left: 12px;
   max-width: min(440px, calc(100% - 24px));
   padding: 8px 12px;
-  border: 1px solid var(--civic-border, #cbd5e1);
   border-radius: 6px;
   color: var(--civic-text, #172b3a);
-  background: var(--civic-surface, #fff);
+  border: 1px solid var(--material-chrome-border);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
   font-size: 12px;
 }
 

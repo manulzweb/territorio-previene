@@ -4,8 +4,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   html:root {
+    --civic-motion-press: 0ms;
     --civic-motion-fast: 0ms;
     --civic-motion-normal: 0ms;
     --civic-motion-overlay: 0ms;
+    --civic-motion-drawer: 0ms;
   }
 }
