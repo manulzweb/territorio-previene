@@ -1,6 +1,6 @@
 # Handoff: integración de PRs en develop
 
-Última actualización: 2026-12-10, 11:30 AM hora de Bogotá. Trabajo detenido a pedido de Susie; este es el estado exacto. Todo lo hecho está en GitHub.
+Última actualización: 2026-12-10, 11:30 AM hora de Bogotá. Trabajo detenido a pedido de Susie tras fusionar 25 y este documento; este es el estado exacto. Todo lo hecho está en GitHub.
 
 ## Cómo correr y verificar
 - Demo completa con Docker: `./scripts/demo.sh` (PostgreSQL, Redis, API y web en http://localhost:3021; administrador `admin@demo.test`, la clave está en `scripts/export-deliverables.py` y `compose.demo.yaml`). Los secretos se generan en `.env.demo.local`.
@@ -23,7 +23,7 @@ Método de fusión: commit de merge (igual que los PRs 1 a 15). Cada PR se actua
 | 22 | Sistema de marca Arroyo: tokens, logo, fuentes, shell | `web/src/theme`, `app/Shell`, `docs/design/BRAND.md` | Fusionado | Sin conflicto de texto. Arreglo extra: el encabezado claro de familia y público usa `Brand tone="dark"` (contraste AA). |
 | 23 | Marca aplicada a gráficos, insignias, estados y PDF de reportes | gráficos, `zone-report.pdf.ts` | Fusionado | Sin conflicto. |
 | 24 | QR: invitaciones familiares, etiquetas de inmueble, QR en reportes | `web/src/features/qr`, `zone-report.pdf.ts`, `api` | Fusionado | Conflicto en `zone-report.pdf.ts` contra la ola de marca de 23: se conservaron la ola y el QR; se quitó el sol dorado (el QR ocupa esa esquina). Colores de QR y chips migrados a la paleta Arroyo. |
-| 25 | Mapa 3D con Babylon.js, columnas de riesgo, plan y recorrido | `web/src/map3d`, `map/MapView`, `TerritoryPage` | Abierto, CI verde, listo para fusionar (se detuvo a pedido de Susie) | Conflicto en `MapView.tsx` y `baseStyle.ts` contra el arreglo de mapa base de 19: queda una sola cadena de mapas base (`basemap.ts`, con aviso) con la pintura más clara de 19, y se conserva `pitch` de 19. Colores migrados a la marca. |
+| 25 | Mapa 3D con Babylon.js, columnas de riesgo, plan y recorrido | `web/src/map3d`, `map/MapView`, `TerritoryPage` | Fusionado | Conflicto en `MapView.tsx` y `baseStyle.ts` contra el arreglo de mapa base de 19: queda una sola cadena de mapas base (`basemap.ts`, con aviso) con la pintura más clara de 19, y se conserva `pitch` de 19. Colores migrados a la marca. |
 | 26 | Quita OFICIAL-1 del subtítulo del plan | `PlanPage` | Fusionado | Sin conflicto. |
 | 27 | Verificación de teléfono familiar, SMS, WhatsApp y correo reales | 50 archivos, `web/features/family`, `messages`, api | Abierto (hilo Twilio) | Pendiente: actualizar con develop y revisar `FamilyShell`, `PublicPage`, `MessagesPage`, `nav.ts`. No usa colores fijos. |
 | 28 | Web Push y PWA | 1 archivo, borrador | Abierto (hilo Web Push) | Borrador, sin conflicto hoy. |
@@ -34,11 +34,11 @@ Método de fusión: commit de merge (igual que los PRs 1 a 15). Cada PR se actua
 - Regla para ramas nuevas: usar `web/src/theme/tokens.ts` o las variables `--civic-*`; no escribir hexadecimales en CSS.
 
 ## Estado de ramas
-- `develop`: contiene los PRs 16 a 24 y 26; el 25 está listo y sin fusionar. `main`: aún en el estado del PR 12. Cuando develop esté verde, `main` se actualiza por fast-forward, sin force-push.
+- `develop`: contiene los PRs 16 a 26. `main`: aún en el estado del PR 12. Cuando develop esté verde, `main` se actualiza por fast-forward, sin force-push.
 - No se borraron ramas fusionadas: la API de GitHub rechazó escrituras de borrado antes. Borrarlas desde GitHub si se desea (Settings → Branches o el botón de cada PR).
 
 ## Pendiente y pasos siguientes
-1. Fusionar 25 (rama actualizada con develop, CI verde: `PUT /pulls/25/merge` con merge commit).
+1. (Hecho) PR 25 fusionado.
 2. Pedir al hilo de Twilio (27) que actualice su rama con develop y resolver los cruces de familia/mensajes; luego fusionar. Después, 28 cuando salga de borrador.
 3. En develop: pruebas completas de API (`npx vitest run`) y de web, y `./scripts/demo.sh` con Docker.
 4. `main` = develop por fast-forward.
