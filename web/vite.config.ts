@@ -1,13 +1,18 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
+import { createRequire } from 'node:module';
 import { defineConfig, loadEnv } from 'vite';
+
+const maplibreVersion = (createRequire(import.meta.url)('maplibre-gl/package.json') as { version: string })
+  .version;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiTarget = env.API_PROXY_TARGET ?? 'http://localhost:3020';
   return {
     plugins: [react()],
+    define: { __MAPLIBRE_VERSION__: JSON.stringify(maplibreVersion) },
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: {
       port: 5173,
