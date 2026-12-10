@@ -34,6 +34,7 @@ Los agentes (Claude, Codex, otros) se coordinan **solo por archivos .md en esta 
 | T04 Risk Engine OFICIAL-1 (cálculo puro + persistencia) | codex-risk | PENDIENTE | `api/src/risk/`, `api/sql/002_riesgo.sql` | — |
 | T05 Calibración de pesos/cortes + `resultados_riesgo.csv` | codex-risk | PENDIENTE | `api/src/risk/` | T04 |
 | T06b Simulación what-if por inmueble | codex-risk | PENDIENTE | `api/src/risk/` | T04 |
+| Rebalanceo OFICIAL-1 y comparación PLAN-1 por zona | codex-risk | HECHO | Motor, plan, contrato, pantalla del plan y pruebas | — |
 | T08 Endpoints de lectura (inmuebles GeoJSON, ficha, resultados) | codex-risk | PENDIENTE | `api/src/risk/` | T04 |
 | Hook: calcular riesgo al publicar una edición | claude-backend | BLOQUEADA | `api/src/ingestas/ingestas.service.ts` | espera `RiskService.calcularEdicion` (T04) |
 | T06 Intervention Engine (plan por zona) | por asignar | PENDIENTE | `api/src/plan/` | T04 |

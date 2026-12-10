@@ -535,6 +535,26 @@ components:
         cost: { type: object, nullable: true, allOf: [{ $ref: '#/components/schemas/ZoneCost' }] }
         reachableHouseholds: { type: integer, description: "Households reachable by communication (accepts notifications)." }
         technicalVisits: { type: integer }
+        interventionComparison:
+          type: object
+          description: Alternative scenarios over the same baseline critical properties in this zone. These are projections, separate from the recommended plan.
+          required: [criticalProperties, mitigate, relocate]
+          properties:
+            criticalProperties: { type: integer, minimum: 0 }
+            mitigate:
+              description: Applies the mitigation factors only where the plan rules consider on-site mitigation feasible.
+              allOf: [{ $ref: '#/components/schemas/InterventionScenario' }]
+            relocate:
+              description: Assumes all baseline critical properties are relocated. Physical risk at the original sites persists.
+              allOf: [{ $ref: '#/components/schemas/InterventionScenario' }]
+    InterventionScenario:
+      type: object
+      required: [propertiesTreated, peopleProtected, criticalLowered, cost]
+      properties:
+        propertiesTreated: { type: integer, minimum: 0 }
+        peopleProtected: { type: integer, minimum: 0, description: People in properties projected to leave the critical level. }
+        criticalLowered: { type: integer, minimum: 0, description: Properties projected to leave the critical level. }
+        cost: { type: object, nullable: true, allOf: [{ $ref: '#/components/schemas/ZoneCost' }] }
     PlanProperty:
       type: object
       required: [propertyId, order, mainMeasure, measures, rules, scoreBefore, levelBefore, scoreAfter, levelAfter, levelDrops, physicalRiskPersists, people]
@@ -579,7 +599,7 @@ components:
             maxWatercourseDistanceM: { type: number }
             minSlopePct: { type: number }
             maxVegetationDistanceM: { type: number }
-            minPreviousEvents: { type: integer }
+            minPreviousEvents: { type: integer, deprecated: true, description: Historical field. Event count alone no longer triggers relocation. }
         mitigateMinShare: { type: number }
         note: { type: string }
     PlanSimulationRequest:
