@@ -35,7 +35,31 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 ## Cola de mensajes y plantillas (`src/messaging/`)
 - **Cola:** BullMQ sobre Redis (`REDIS_URL`, el mismo de las sesiones). Un trabajo por hogar y canal, con prioridad por nivel de riesgo (crítico = 1), reintentos con backoff exponencial (`MESSAGE_MAX_ATTEMPTS`, `MESSAGE_BACKOFF_MS`) y límite de envíos por minuto (`MESSAGE_RATE_PER_MINUTE`). Sin `REDIS_URL` usa una cola en memoria con la misma semántica (solo desarrollo; en `APP_MODE=production` falla al arrancar).
 - **Ley 1581:** quién recibe cada canal lo decide `ConsentService` (registro `consent_record`, el mismo de `POST /api/consent/check`): consentimiento explícito, el del censo para SMS/WhatsApp salvo `CONSENT_STRICT=true`, y la revocación siempre gana. El email exige registro explícito. Se vuelve a revisar justo antes de enviar: si se retiró, el mensaje queda `cancelled`.
-- **Proveedores:** solo simulados (`sent_simulated`); nada sale a personas reales. `MESSAGE_SIMULATED_FAILURE_RATE` provoca fallos para mostrar los reintentos.
+- **Proveedores:** sin credenciales todo es simulado (`sent_simulated`, marcado PRUEBA) y nada sale a personas reales; `MESSAGE_SIMULATED_FAILURE_RATE` provoca fallos para mostrar los reintentos. Con `APP_MODE=production` y credenciales, cada canal pasa a envío real por separado (SMS/WhatsApp con Twilio, correo con Resend); un canal sin credenciales sigue simulado y así se ve en el tablero (`channelModes`). Ver «Mensajes reales».
 - **Plantillas:** email responsive en MJML (`templates/email-layout.ts`) con una variante por nivel, compilado a HTML con `npm run templates:build` (MJML es solo dependencia de desarrollo; una prueba verifica que el HTML versionado esté al día). SMS de un solo segmento GSM-7 con enlace a `/familia`.
 - **Endpoints:** `POST /api/messages/dispatch`, `GET /api/messages/dashboard`, `GET /api/messages`, `GET /api/messages/:id`, `POST /api/messages/:id/retry`, `GET /api/messages/templates`, `GET /api/messages/templates/:channel/:level/preview` (ver `docs/contracts/openapi.yaml`).
 - **Pruebas con Redis y Postgres reales:** `MESSAGE_PG_URL=<base migrada y vacía> MESSAGE_REDIS_URL=redis://... npx vitest run test/messaging`.
+
+## Mensajes reales: Twilio (SMS y WhatsApp) y Resend (correo)
+
+**Cómo funciona**
+- La familia registra su celular en «Su vivienda» (`/family`): número colombiano (+57 3XX…), código de 6 números por mensaje de texto o WhatsApp (vence a los 10 minutos, 5 intentos, 1 código por minuto y 5 por hora por hogar y por número). El código lo envía Twilio Verify si hay `TWILIO_VERIFY_SERVICE_SID`; si no, la API genera el suyo (guardado solo como hash) y lo envía por Twilio.
+- El número se guarda cifrado (AES-256-GCM, `PHONE_ENCRYPTION_KEY`) en `family_phone`; las respuestas, los registros de auditoría, `outbound_message` y los datos públicos solo llevan la forma enmascarada (`+57 *** *** 4567`). Quitar el número o anonimizar el hogar (Ley 1581) lo borra.
+- Con envío real, un SMS o WhatsApp solo sale hacia un número **verificado** de un hogar con consentimiento del canal (Ley 1581, se revisa otra vez justo antes de enviar). El correo sale hacia el correo de la cuenta familiar. El número enmascarado del censo no sirve para envío real.
+- No hay restricción a números de prueba. `TWILIO_ALLOWED_RECIPIENTS` / `EMAIL_ALLOWED_RECIPIENTS` son una red de seguridad opcional para staging: vacíos en producción.
+- Estado de entrega de Twilio: `POST /api/webhooks/twilio/status` (firmado con `X-Twilio-Signature`, validado con `TWILIO_AUTH_TOKEN` y la URL exacta `TWILIO_WEBHOOK_BASE_URL/api/webhooks/twilio/status`). Marca `delivered_at` y deja `failed` con el código de error (`twilio_30003`) si no llegó; el tablero cuenta `delivered`. El correo queda en `sent` (Resend no se conecta a este webhook todavía).
+
+**Configurar en Dokploy** (aplicación de la API; las mismas variables están en `docker-compose.yml`)
+1. `APP_MODE=production`, `BETTER_AUTH_SECRET`, `PHONE_ENCRYPTION_KEY`, `BETTER_AUTH_URL` y `TWILIO_WEBHOOK_BASE_URL` con el dominio público HTTPS (Twilio debe poder llegar a `/api/webhooks/twilio/status`).
+2. Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, y `TWILIO_MESSAGING_SERVICE_SID` (o `TWILIO_SMS_FROM`). Opcional `TWILIO_VERIFY_SERVICE_SID`.
+3. WhatsApp: `TWILIO_WHATSAPP_FROM` (+ `TWILIO_WHATSAPP_CONTENT_SID` con la plantilla aprobada).
+4. Correo: `RESEND_API_KEY` y `EMAIL_FROM`.
+5. Redesplegar y abrir el tablero de mensajes: cada canal debe decir «real». Un canal sin credenciales sigue en «simulación».
+
+**WhatsApp**
+- *Sandbox (demostración):* en Twilio Console > Messaging > Try it out > WhatsApp, cada celular de prueba envía «join <palabra>» a +1 415 523 8886 y queda activo 72 horas. `TWILIO_WHATSAPP_FROM=+14155238886` y sin `TWILIO_WHATSAPP_CONTENT_SID`; el texto sale libre. Solo llega a celulares que se unieron.
+- *Producción:* remitente propio registrado con Meta Business (WhatsApp Sender en Twilio) y plantilla aprobada. Un aviso que PrevIA inicia fuera de una conversación de 24 horas solo puede ser una plantilla aprobada (categoría Utility). Crear la plantilla en Twilio Content Template Builder con variables `{{1}}` zona, `{{2}}` nivel, `{{3}}` enlace, enviarla a aprobación y poner su SID `HX…` en `TWILIO_WHATSAPP_CONTENT_SID`. La aprobación de Meta suele tardar de minutos a unos días.
+
+**Correo (Resend)**: verificar un dominio propio en Resend (mejor un subdominio, ej. `mail.tudominio.co`) y publicar en su DNS los registros que Resend indica: SPF (TXT), DKIM (TXT/CNAME) y, recomendado, DMARC (`_dmarc` TXT `v=DMARC1; p=none; rua=mailto:...`). Hasta que el dominio figure como «Verified» Resend solo permite enviar a la cuenta propietaria.
+
+**Pruebas:** `npx vitest run` (Twilio y Resend simulados con `fetch` falso). Con Postgres real: `PHONE_PG_URL=<base migrada y vacía> npx vitest run test/phones`.

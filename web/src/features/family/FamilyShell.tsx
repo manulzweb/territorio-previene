@@ -57,7 +57,7 @@ export function CitizenShell({ signedIn, wide = false }: { signedIn: boolean; wi
       </main>
       {!wide && (
         <footer className={`${styles.footer} no-print`}>
-          {demo && <p>Versión de demostración: los datos de esta ficha son ficticios.</p>}
+          {demo && <p>Versión de demostración: los datos de esta página son ficticios.</p>}
           {signedIn && (
             <nav aria-label="Otros enlaces">
               <Link to="/family">Mi vivienda</Link>

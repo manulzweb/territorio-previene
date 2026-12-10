@@ -91,7 +91,7 @@ export const NAV: NavItem[] = [
     group: 'field',
     roles: ['field'],
   },
-  { to: '/family', label: 'Mi ficha', hint: 'Nivel y qué hacer', group: 'home', roles: ['family'] },
+  { to: '/family', label: 'Mi vivienda', hint: 'Nivel y qué hacer', group: 'home', roles: ['family'] },
   {
     to: '/admin/messages',
     label: 'Mensajes a hogares',

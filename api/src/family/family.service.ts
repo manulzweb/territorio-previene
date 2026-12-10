@@ -97,6 +97,9 @@ export class FamilyService {
         WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, params);
       await client.query(`UPDATE family_link SET deleted_at=now(), deactivated_by=$3
         WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, params);
+      // The verified mobile number goes with the household (Ley 1581 deletion request).
+      await client.query(`UPDATE family_phone SET deleted_at=now(), updated_at=now()
+        WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, [household.ingestion_id, household.household_id]);
       await client.query(`UPDATE family_consent SET accepted=false, updated_at=now(), deleted_at=now(), deactivated_by=$3
         WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, params);
     });
@@ -144,7 +147,7 @@ export class FamilyService {
         WHERE h.ingestion_id=$1 AND h.household_id=$2 AND h.deleted_at IS NULL`,
       [...params, process.env.RISK_METHOD_ID ?? "OFICIAL-1"]);
       if (!profile || !Object.hasOwn(recommendations, profile.hazard_type)) {
-        throw new ServiceUnavailableException("La ficha de riesgo aún no está disponible");
+        throw new ServiceUnavailableException("La información de su vivienda aún no está disponible");
       }
       return {
         level: profile.level, neighborhood: profile.neighborhood, zoneName: profile.zone_name, hazardType: profile.hazard_type,
@@ -200,7 +203,7 @@ export class FamilyService {
     } catch (error) {
       await client.query("ROLLBACK");
       if ((error as { code?: string }).code === "42P01") {
-        throw new ServiceUnavailableException("Los datos requeridos para la ficha aún no están disponibles");
+        throw new ServiceUnavailableException("Los datos requeridos aún no están disponibles");
       }
       throw error;
     } finally {

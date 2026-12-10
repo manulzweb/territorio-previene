@@ -58,7 +58,7 @@ export default function InvitationPage() {
       ) : accountCreated ? (
         <Alert
           type="success"
-          title="Su cuenta está lista. Inicie sesión con su correo y contraseña para ver su ficha."
+          title="Su cuenta está lista. Inicie sesión con su correo y contraseña para ver la información de su vivienda."
           showIcon
         />
       ) : (

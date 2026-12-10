@@ -15,6 +15,7 @@ import { queries } from '@/lib/api/queries';
 import { RISK_LEVELS, type FamilyProfile, type HazardType, type RiskLevel } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
 import { CitizenError, CitizenLoading } from './CitizenState';
+import PhoneSection from './PhoneSection';
 import styles from './FamilyPage.module.css';
 
 /** What the hazard means for a household, in everyday words. */
@@ -79,14 +80,14 @@ export default function FamilyPage() {
       unwrap(await api.POST('/family/consent', { body: b })),
     onSuccess: (data) => qc.setQueryData(queries.familyProfile().queryKey, data),
   });
-  if (q.isPending) return <CitizenLoading label="Cargando la ficha de su vivienda…" />;
+  if (q.isPending) return <CitizenLoading label="Cargando la información de su vivienda…" />;
   if (q.error || !q.data)
     return (
       <CitizenError
         error={q.error}
         onRetry={() => void q.refetch()}
         notFound={{
-          title: 'Su ficha todavía no está lista',
+          title: 'Su información todavía no está lista',
           text: 'Estamos actualizando la información de su barrio. Vuelva a entrar más tarde.',
         }}
       />
@@ -174,6 +175,8 @@ export default function FamilyPage() {
         )}
       </section>
 
+      <PhoneSection />
+
       <section aria-labelledby="contacts" className={styles.card}>
         <h2 id="contacts">Teléfonos útiles</h2>
         <ul className={styles.contacts}>
@@ -194,7 +197,7 @@ export default function FamilyPage() {
 
       <div className={styles.actions}>
         <button type="button" className={`${styles.print} no-print`} onClick={() => window.print()}>
-          <PrinterOutlined aria-hidden /> Imprimir ficha
+          <PrinterOutlined aria-hidden /> Imprimir esta página
         </button>
         {updatedAt && <p className={styles.muted}>Actualizada el {formatDateTime(updatedAt)}</p>}
       </div>

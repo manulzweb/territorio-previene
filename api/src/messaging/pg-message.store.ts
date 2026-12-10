@@ -7,6 +7,7 @@ import { RISK_LEVELS, type RiskLevel } from "./risk-copy.js";
 import { type DispatchRecord, MESSAGE_STATUSES, type MessageFilter, type MessageRecord, type MessageStats,
   type MessageStatus, type MessageStore, type ZoneAudience } from "./message-store.js";
 import type { MessageChannel } from "./templates/renderer.js";
+import { decryptPhone } from "../phones/phone.js";
 
 const UNDEFINED_TABLE = "42P01";
 const CHANNELS: readonly MessageChannel[] = ["email", "sms", "whatsapp"];
@@ -14,6 +15,7 @@ const CHANNELS: readonly MessageChannel[] = ["email", "sms", "whatsapp"];
 const householdsSql = (withRisk: boolean) => `
   SELECT h.household_id, h.property_id,
     COALESCE(h.data->>'masked_phone', h.data->>'telefono_enmascarado') AS masked_phone,
+    fp.phone_masked AS verified_phone_masked,
     p.hazard_level,
     ${withRisk ? "rr.level" : "NULL::text"} AS risk_level,
     (SELECT u.email FROM family_link l JOIN "user" u ON u.id=l.user_id
@@ -21,6 +23,7 @@ const householdsSql = (withRisk: boolean) => `
       ORDER BY l.user_id LIMIT 1) AS email
   FROM property p
   JOIN household h ON h.ingestion_id=p.ingestion_id AND h.property_id=p.property_id AND h.deleted_at IS NULL
+  LEFT JOIN family_phone fp ON fp.ingestion_id=h.ingestion_id AND fp.household_id=h.household_id AND fp.deleted_at IS NULL
   ${withRisk ? `LEFT JOIN risk_result rr ON rr.ingestion_id=p.ingestion_id AND rr.method_id=$3
     AND rr.property_id=p.property_id AND rr.deleted_at IS NULL` : ""}
   WHERE p.ingestion_id=$1 AND p.zone_id=$2 AND p.deleted_at IS NULL
@@ -60,7 +63,7 @@ const toDispatch = (r: DispatchRow): DispatchRecord => ({
 export class PgMessageStore implements MessageStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool, private readonly consent: ConsentService) {}
 
-  async zoneAudience(zoneId: string, channels: readonly MessageChannel[]): Promise<ZoneAudience | null> {
+  async zoneAudience(zoneId: string, channels: readonly MessageChannel[], liveChannels: ReadonlySet<MessageChannel> = new Set()): Promise<ZoneAudience | null> {
     const { rows: [zone] } = await this.pool.query<{ ingestion_id: string; zone_name: string | null }>(`
       SELECT e.id AS ingestion_id,
         min(COALESCE(f.feature #>> '{properties,zoneName}', f.feature #>> '{properties,nombre_zona}')) AS zone_name
@@ -76,7 +79,7 @@ export class PgMessageStore implements MessageStore {
       ({ rows } = await this.pool.query(householdsSql(false), [zone.ingestion_id, zoneId]));
     }
     const households: HouseholdRow[] = rows.map((r) => ({
-      householdId: r.household_id, propertyId: r.property_id, maskedPhone: r.masked_phone, email: r.email,
+      householdId: r.household_id, propertyId: r.property_id, maskedPhone: r.masked_phone, verifiedPhoneMasked: r.verified_phone_masked, email: r.email,
       riskLevel: r.risk_level, hazardLevel: r.hazard_level,
     }));
     const pairs = households.flatMap((h) => channels.map((channel) => ({ household: h, channel })));
@@ -85,8 +88,33 @@ export class PgMessageStore implements MessageStore {
       ingestionId: zone.ingestion_id,
       zoneName: zone.zone_name,
       householdsTotal: households.length,
-      candidates: pairs.map((p, i) => toCandidate(p.household, p.channel, decisions[i].allowed)),
+      candidates: pairs.map((p, i) => toCandidate(p.household, p.channel, decisions[i].allowed, liveChannels.has(p.channel))),
     };
+  }
+
+  async resolveRecipient(m: MessageRecord): Promise<string | null> {
+    if (m.channel === "email") {
+      const { rows: [row] } = await this.pool.query<{ email: string }>(`SELECT u.email FROM family_link l JOIN "user" u ON u.id=l.user_id
+        WHERE l.ingestion_id=$1 AND l.household_id=$2 AND l.deleted_at IS NULL ORDER BY l.user_id LIMIT 1`, [m.ingestionId, m.householdId]);
+      return row?.email ?? null;
+    }
+    const { rows: [row] } = await this.pool.query<{ phone_ciphertext: string }>(`SELECT phone_ciphertext FROM family_phone
+      WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL`, [m.ingestionId, m.householdId]);
+    return row ? decryptPhone(row.phone_ciphertext) : null;
+  }
+
+  async applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null): Promise<boolean> {
+    const delivered = status === "delivered" || status === "read";
+    const failed = status === "undelivered" || status === "failed";
+    const { rowCount } = await this.pool.query(`UPDATE outbound_message SET delivery_status=$2,
+        delivered_at=CASE WHEN $3 THEN COALESCE(delivered_at, now()) ELSE delivered_at END,
+        status=CASE WHEN $4 AND delivered_at IS NULL THEN 'failed' ELSE status END,
+        last_error=CASE WHEN $4 AND delivered_at IS NULL THEN $5 ELSE last_error END,
+        failed_at=CASE WHEN $4 AND delivered_at IS NULL THEN now() ELSE failed_at END, updated_at=now()
+      WHERE provider_message_id=$1 AND deleted_at IS NULL
+        AND (delivery_status IS NULL OR delivery_status NOT IN ('delivered','read') OR $3)`,
+    [providerMessageId, status.slice(0, 32), delivered, failed, errorCode ? `twilio_${errorCode}`.slice(0, 64) : "twilio_undelivered"]);
+    return (rowCount ?? 0) > 0;
   }
 
   async notificationZone(notificationId: string) {
@@ -188,7 +216,9 @@ export class PgMessageStore implements MessageStore {
       count(*) FILTER (WHERE sent_at > now() - interval '1 hour')::int AS sent,
       count(*) FILTER (WHERE failed_at > now() - interval '1 hour')::int AS failed
       FROM outbound_message WHERE deleted_at IS NULL`);
-    return buildStats(rows, hour ?? { sent: 0, failed: 0 });
+    const { rows: [d] } = await this.pool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM outbound_message WHERE deleted_at IS NULL AND delivered_at IS NOT NULL");
+    return { ...buildStats(rows, hour ?? { sent: 0, failed: 0 }), delivered: d?.n ?? 0 };
   }
 
   async recentDispatches(limit: number) {
