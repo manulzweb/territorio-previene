@@ -24,3 +24,7 @@
 - Aceptar `email` en `POST /family/consent`.
 - Vista del tablero en el frontend (consume `GET /api/messages/dashboard` y `.../preview`).
 - Proveedores reales (SMTP/Twilio) cuando se salga de simulación.
+
+## 2026-12-09 · Cola conectada al registro de consentimiento (rama `feature/message-consent`)
+- `PgMessageStore` usa `ConsentService.check` para la audiencia y `canMessage` antes de cada envío: la cola y `POST /api/consent/check` deciden lo mismo. Se quitó la regla duplicada de `audience.ts` y el filtro extra solo en modo estricto de `MessagesService`.
+- Pruebas: `test/messaging` 32/32 con Postgres (migraciones 001–009) y Redis reales.
