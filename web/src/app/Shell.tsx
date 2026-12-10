@@ -188,7 +188,8 @@ export function Shell({ session, fullBleed }: { session: Session | null | undefi
             <Navigation role={role} />
           </aside>
         )}
-        <main id="main" tabIndex={-1} className={fullBleed ? styles.fullBleed : styles.main}>
+        {/* The inner scroll region needs a tab stop for keyboard scrolling. */}
+        <main id="main" tabIndex={fullBleed ? -1 : 0} className={fullBleed ? styles.fullBleed : styles.main}>
           <ErrorBoundary scope="page">
             <Outlet />
           </ErrorBoundary>

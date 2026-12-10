@@ -24,7 +24,7 @@ async function login(page: Page, role: 'admin' | 'planner' | 'field' | 'family')
 }
 
 const seriousViolations = async (page: Page) => {
-  const res = await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze();
+  const res = await new AxeBuilder({ page }).analyze();
   return res.violations
     .filter((v) => v.impact === 'critical' || v.impact === 'serious')
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
@@ -68,6 +68,19 @@ test('planner: plan by zone and plan simulation computed by the engine', async (
   await expect(result.getByRole('region', { name: 'Resultado de la simulación' })).toContainText(
     '66 → 4 críticos',
   );
+  await result.getByText('Lado a lado', { exact: true }).click();
+  const before = result.getByRole('region', { name: 'Mapa del riesgo antes de intervenir' });
+  const after = result.getByRole('region', { name: 'Mapa del escenario simulado' });
+  const beforeScale = before.locator('.maplibregl-ctrl-scale');
+  const afterScale = after.locator('.maplibregl-ctrl-scale');
+  await expect(beforeScale).not.toHaveText('');
+  await expect(afterScale).toHaveText(await beforeScale.innerText());
+  const originalScale = await beforeScale.innerText();
+  await before.getByRole('button', { name: 'Acercar el mapa' }).click();
+  await expect(beforeScale).not.toHaveText(originalScale);
+  await expect
+    .poll(async () => (await beforeScale.innerText()) === (await afterScale.innerText()))
+    .toBe(true);
 });
 
 test('indicators: reduction target visible without simulating', async ({ page }) => {

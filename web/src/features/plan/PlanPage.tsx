@@ -44,7 +44,7 @@ function ZoneDetail({ zoneId }: { zoneId: string }) {
                   to="/planner/territory"
                   search={{ zoneId: zone.zoneId }}
                   className={styles.titleLink}
-                  aria-label={`Ver la zona ${zone.zoneId} en el mapa`}
+                  aria-label={`Ver en el mapa: zona ${zone.zoneId}`}
                 >
                   Ver en el mapa
                 </Link>
@@ -155,16 +155,16 @@ function ZoneTable({
       width: 230,
       render: (_, zone) => (
         <>
-          <Button
-            type="link"
+          <button
+            type="button"
             className={styles.sortLabel}
             onClick={() => onSelect(zone.zoneId)}
             aria-expanded={selected === zone.zoneId}
             aria-controls={selected === zone.zoneId ? 'plan-zone-detail' : undefined}
-            aria-label={`Ver plan de la zona ${zone.zoneId}`}
+            aria-label={`${zone.zoneName ?? zone.zoneId}: ver plan de la zona ${zone.zoneId}`}
           >
             {zone.zoneName ?? zone.zoneId}
-          </Button>
+          </button>
           <div className={styles.metadata}>
             {zone.zoneId}
             {zone.hazardType && ` · ${HAZARD_LABEL[zone.hazardType]}`}

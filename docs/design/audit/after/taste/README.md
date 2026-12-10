@@ -8,3 +8,7 @@ Las capturas corresponden a `/public` en simulación, con la base sin una edici�
 El gate también señala la etiqueta del buscador y el foco en controles. La lectura de 6.04:1 contra blanco en el texto secundario supera 4.5:1 de WCAG AA para texto normal. El gate exige 7:1 para su regla tipográfica. El informe de gate indica que su analizador de texto quedó sin ejecutar.
 
 Axe-core sin reglas desactivadas reportó cero violaciones en la consulta pública vacía y el inicio de sesión a 320×720. Con teclado se comprobó que «Saltar al contenido» enfoca el contenido principal y que la flecha derecha cambia de zonas a barrios. Con movimiento reducido, el token de duración normal se resolvió en `0ms`.
+
+## Seguimiento
+
+La segunda corrida registró 24 hallazgos después de añadir la etiqueta visible del buscador. La siguiente registró 23 tras reforzar el foco del buscador y oscurecer la descripción de los estados. El gate sigue fallando. Los hallazgos pendientes incluyen criterios de composición de la plantilla y detección del foco de los controles Ant Design. [Segunda corrida](gate-round-2.txt) · [Seguimiento](gate-followup.txt)

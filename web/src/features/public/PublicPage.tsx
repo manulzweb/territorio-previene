@@ -186,6 +186,7 @@ export default function PublicPage() {
               <label htmlFor="public-area-search">{searchLabel}</label>
               <Input
                 id="public-area-search"
+                className={styles.searchInput}
                 allowClear
                 prefix={<SearchOutlined aria-hidden />}
                 value={search}

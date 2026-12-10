@@ -246,6 +246,10 @@
   overflow-y: auto;
 }
 
+.main:focus-visible {
+  outline-offset: -2px;
+}
+
 .fullBleed {
   position: relative;
 }

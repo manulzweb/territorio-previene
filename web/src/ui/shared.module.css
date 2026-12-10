@@ -201,6 +201,7 @@
 }
 .stateDescription {
   max-width: 52ch;
+  color: var(--civic-text);
 }
 
 .distributionBar {

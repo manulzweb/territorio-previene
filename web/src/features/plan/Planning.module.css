@@ -108,8 +108,12 @@
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
-.kpi p {
-  margin: 4px 0 0;
+.metricDetail {
+  display: block;
+  margin-top: var(--civic-space-4);
+  color: var(--civic-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
 }
 .three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -173,15 +177,21 @@
 .table .rowHeading {
   font-weight: 600;
 }
-.table .selected {
+.numeric .selected {
   background: color-mix(in srgb, var(--civic-action, #245eaa) 8%, var(--civic-surface, #fff));
 }
-.table .sortLabel {
-  padding: 0;
-  height: auto;
+.sortLabel {
   max-width: 100%;
-  text-align: left;
-  white-space: normal;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--civic-action);
+  text-align: start;
+  cursor: pointer;
+}
+.sortLabel:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .detailTable th {
   position: sticky;

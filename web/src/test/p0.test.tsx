@@ -36,11 +36,13 @@ describe('P-04 full plan by zone', () => {
     expect(first.zoneId).toBe('ZI-05');
     expect(await screen.findByText(first.zoneName, undefined, T)).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: `Ver plan de la zona ${first.zoneId}` }));
+    await user.click(
+      screen.getByRole('button', { name: `${first.zoneName}: ver plan de la zona ${first.zoneId}` }),
+    );
     expect(
       await screen.findByRole('region', { name: `Inmuebles cubiertos en ${first.zoneId}` }, T),
     ).toBeInTheDocument();
-    const zoneLink = screen.getByRole('link', { name: `Ver la zona ${first.zoneId} en el mapa` });
+    const zoneLink = screen.getByRole('link', { name: `Ver en el mapa: zona ${first.zoneId}` });
     expect(zoneLink).toHaveAttribute('href', expect.stringContaining(`zoneId=${first.zoneId}`));
     const propertyLinks = screen.getAllByRole('link', { name: /Ver INM-\d+ en el mapa/ });
     expect(propertyLinks).toHaveLength(planZone.details.length);

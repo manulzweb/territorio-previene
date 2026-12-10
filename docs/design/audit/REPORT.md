@@ -23,3 +23,9 @@ El frontend publicado usa React, TypeScript, Vite, TanStack Router y Query, Zust
 - [Hallazgos por flujo](FINDINGS.md)
 - [Revisión inicial de movimiento](MOTION-REVIEW.md)
 - [Alcance de la revisión de accesibilidad](ACCESSIBILITY.md)
+
+## Resultado en avance-codex
+
+La migración usa Ant Design, AntV y CSS Modules. El build de producción y los ocho flujos de Playwright pasaron. El flujo público incluyó contraste con axe. El de simulación ejercitó el zoom sincronizado en la comparación de mapas. El build mantiene avisos de tamaño para los paquetes cartográficos y de gráficos.
+
+El gate de Design Taste conserva 23 hallazgos en la última corrida. Incluyen reglas de composición para páginas de servicio y avisos de detección de foco. El foco real de los controles públicos se comprobó con teclado. [Comparación visual](COMPARISON.md) · [Comprobaciones de accesibilidad](ACCESSIBILITY.md) · [Salida del gate](after/taste/gate-followup.txt)

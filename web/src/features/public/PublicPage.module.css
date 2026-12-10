@@ -35,7 +35,8 @@
   border-radius: var(--civic-radius-md);
 }
 
-.options:focus-within {
+.options:has(:focus-visible),
+.searchInput:has(:focus-visible) {
   outline: 2px solid var(--civic-focus);
   outline-offset: 2px;
 }
@@ -136,6 +137,9 @@
   width: 100%;
   min-height: 2.75rem;
   padding: 0.75rem 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
   text-align: start;
   cursor: pointer;
 }
@@ -176,12 +180,7 @@
   font-size: 0.6875rem;
 }
 
-.result[data-open='true'] .resultName > .alertLabel {
-  color: var(--civic-alert);
-  font-weight: 600;
-}
-
-.chevron {
+.result[data-open='true'] .chevron {
   transform: rotate(180deg);
 }
 

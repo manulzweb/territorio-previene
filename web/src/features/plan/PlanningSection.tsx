@@ -28,8 +28,10 @@ export function Metric({ label, value, detail }: { label: string; value: string;
   return (
     <div className={styles.kpi}>
       <dt>{label}</dt>
-      <dd>{value}</dd>
-      {detail && <p className={styles.metadata}>{detail}</p>}
+      <dd>
+        {value}
+        {detail && <span className={styles.metricDetail}>{detail}</span>}
+      </dd>
     </div>
   );
 }
