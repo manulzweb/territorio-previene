@@ -59,8 +59,12 @@ function addVulnerable(a: VulnerablePeople, b: VulnerablePeople): VulnerablePeop
 }
 
 /** Zone reduction target: properties and people that drop a level, and critical before/after. */
-export function computeTarget(properties: PropertyRisk[], sims: Map<string, PropertySimulation>): ReductionTarget {
+export function computeTarget(
+  properties: PropertyRisk[], sims: Map<string, PropertySimulation>, assignments: Map<string, MeasureAssignment> = new Map(),
+): ReductionTarget {
   const criticalBefore = properties.filter((p) => p.level === "critical");
+  const criticalRelocated = criticalBefore.filter((p) => assignments.get(p.propertyId)?.mainMeasure === "relocate").length;
+  const criticalMitigated = criticalBefore.filter((p) => assignments.get(p.propertyId)?.mainMeasure === "mitigate").length;
   const criticalAfter = properties.filter((p) => (sims.get(p.propertyId)?.levelAfter ?? p.level) === "critical");
   const lowered = properties.filter((p) => sims.get(p.propertyId)?.levelDrops === true);
   const leftCritical = lowered.filter((p) => p.level === "critical");
@@ -68,6 +72,8 @@ export function computeTarget(properties: PropertyRisk[], sims: Map<string, Prop
   return {
     criticalBefore: criticalBefore.length,
     criticalAfter: criticalAfter.length,
+    criticalMitigated,
+    criticalRelocated,
     criticalLowered: leftCritical.length,
     criticalPeopleLowered: leftCritical.reduce((sum, property) => sum + property.people, 0),
     propertiesLowered: lowered.length,
@@ -84,13 +90,15 @@ export function computeTarget(properties: PropertyRisk[], sims: Map<string, Prop
 
 export function sumTargets(targets: ReductionTarget[]): ReductionTarget {
   const empty: ReductionTarget = {
-    criticalBefore: 0, criticalAfter: 0, criticalLowered: 0, criticalPeopleLowered: 0, propertiesLowered: 0, peopleLowered: 0,
+    criticalBefore: 0, criticalAfter: 0, criticalMitigated: 0, criticalRelocated: 0, criticalLowered: 0, criticalPeopleLowered: 0, propertiesLowered: 0, peopleLowered: 0,
     propertiesLoweredByMitigation: 0, propertiesLoweredByRelocation: 0, criticalPeopleBefore: 0, criticalPeopleAfter: 0,
     vulnerableCriticalBefore: { ...NO_VULNERABLE }, vulnerableCriticalAfter: { ...NO_VULNERABLE }, provenance: "projected_scenario",
   };
   return targets.reduce<ReductionTarget>((s, t) => ({
     criticalBefore: s.criticalBefore + t.criticalBefore,
     criticalAfter: s.criticalAfter + t.criticalAfter,
+    criticalMitigated: s.criticalMitigated + t.criticalMitigated,
+    criticalRelocated: s.criticalRelocated + t.criticalRelocated,
     criticalLowered: s.criticalLowered + t.criticalLowered,
     criticalPeopleLowered: s.criticalPeopleLowered + t.criticalPeopleLowered,
     propertiesLowered: s.propertiesLowered + t.propertiesLowered,
@@ -149,8 +157,12 @@ function compareInterventions(
   return { criticalProperties: critical.length, mitigate: project("mitigate"), relocate: project("relocate") };
 }
 
+/**
+ * ±s % on the works' effect. Each scenario re-decides the measures with its own factors (R1 relocates what the works
+ * cannot bring below critical), so a pessimistic scenario shows how many more relocations the plan would need.
+ */
 function sensitivityScenarios(
-  properties: PropertyRisk[], assignments: Map<string, MeasureAssignment>, e: RiskEdition, cfg: PlanConfig,
+  properties: PropertyRisk[], e: RiskEdition, cfg: PlanConfig,
 ): SensitivityScenario[] {
   const s = cfg.sensitivity;
   const f = cfg.factors;
@@ -161,8 +173,13 @@ function sensitivityScenarios(
     ["conservative", { hazard: clamp(f.hazard * (1 + s)), physicalVulnerability: clamp(f.physicalVulnerability * (1 + s)) }],
   ];
   return variants.map(([label, factors]) => {
-    const t = computeTarget(properties, simulateAll(properties, assignments, e, factors));
-    return { label, factors, criticalAfter: t.criticalAfter, propertiesLowered: t.propertiesLowered, peopleLowered: t.peopleLowered };
+    const scenarioCfg: PlanConfig = { ...cfg, factors };
+    const assignments = new Map(assignZoneMeasures(properties, scenarioCfg, e.profile).map((a) => [a.propertyId, a]));
+    const t = computeTarget(properties, simulateAll(properties, assignments, e, factors), assignments);
+    return {
+      label, factors, criticalAfter: t.criticalAfter, criticalMitigated: t.criticalMitigated, criticalRelocated: t.criticalRelocated,
+      propertiesLowered: t.propertiesLowered, peopleLowered: t.peopleLowered,
+    };
   });
 }
 
@@ -171,6 +188,8 @@ export function sumScenarios(list: SensitivityScenario[][]): SensitivityScenario
   return list[0].map((first, idx) => ({
     ...first,
     criticalAfter: list.reduce((s, l) => s + l[idx].criticalAfter, 0),
+    criticalMitigated: list.reduce((s, l) => s + l[idx].criticalMitigated, 0),
+    criticalRelocated: list.reduce((s, l) => s + l[idx].criticalRelocated, 0),
     propertiesLowered: list.reduce((s, l) => s + l[idx].propertiesLowered, 0),
     peopleLowered: list.reduce((s, l) => s + l[idx].peopleLowered, 0),
   }));
@@ -260,8 +279,8 @@ export function buildPlan(e: RiskEdition, options: PlanOptions = {}, base: PlanC
       peopleCount: details.reduce((s, d) => s + d.people, 0),
       highCriticalProperties: properties.filter((p) => isAtLeast(p.level, "high")).length,
       highCriticalShare: share,
-      target: computeTarget(properties, sims),
-      sensitivity: sensitivityScenarios(properties, assignments, e, cfg),
+      target: computeTarget(properties, sims, assignments),
+      sensitivity: sensitivityScenarios(properties, e, cfg),
       cost: options.costReferences ? costZone(hazard, assignmentList, options.costReferences, options.workQuantities?.[zoneId]) : null,
       reachableHouseholds: communicated.reduce((s, a) => s + (byId.get(a.propertyId)?.householdsAcceptingNotifications ?? 0), 0),
       technicalVisits: assignmentList.filter((a) => a.measures.includes("monitor_control")).length,

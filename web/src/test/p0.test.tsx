@@ -20,6 +20,9 @@ describe('P-01 reduction target in Indicators', () => {
     expect(within(section).getByText('Críticos que bajan de nivel').parentElement).toHaveTextContent(
       String(t.criticalLowered),
     );
+    expect(within(section).getByText('Críticos atendidos').parentElement).toHaveTextContent(
+      `${t.criticalMitigated} se mitigan con obras · ${t.criticalRelocated} se reubican`,
+    );
     expect(within(section).getByText('Personas que salen de riesgo crítico').parentElement).toHaveTextContent(
       '625',
     );
@@ -120,6 +123,28 @@ describe('P-03 family sheet', () => {
     expect(sheet).not.toHaveTextContent('3001234567');
     await user.click(within(sheet).getByRole('button', { name: 'Quitar mi número' }));
     expect(await within(sheet).findByLabelText('Número de celular', undefined, T)).toBeInTheDocument();
+  });
+  it('turns browser alerts on with a click, sends a test alert and turns them off', async () => {
+    const { api } = renderApp('/family', 'family');
+    const sheet = await screen.findByRole('article', { name: 'Su vivienda' }, T);
+    const user = userEvent.setup();
+    const toggle = await within(sheet).findByRole('switch', { name: /Avisos en este celular/ }, T);
+    expect(toggle).not.toBeChecked();
+    expect(within(sheet).queryByRole('button', { name: 'Enviar aviso de prueba' })).toBeNull();
+    // Nothing is requested until the person clicks.
+    expect(api.calls.some((c) => c.path.endsWith('/family/push/subscribe'))).toBe(false);
+    await user.click(toggle);
+    expect(await within(sheet).findByText(/Le avisaremos en este celular/, undefined, T)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(sheet).getByRole('switch', { name: /Avisos en este celular/ })).toBeChecked(),
+    );
+    await user.click(within(sheet).getByRole('button', { name: 'Enviar aviso de prueba' }));
+    expect(await within(sheet).findByLabelText('Vista del aviso de prueba', undefined, T)).toHaveTextContent(
+      'Aviso de prueba',
+    );
+    await user.click(within(sheet).getByRole('switch', { name: /Avisos en este celular/ }));
+    expect(await within(sheet).findByText(/Ya no le enviaremos avisos/, undefined, T)).toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'Enviar aviso de prueba' })).toBeNull();
   });
   it('rejects a number that is not a Colombian mobile', async () => {
     renderApp('/family', 'family');

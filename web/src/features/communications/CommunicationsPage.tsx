@@ -20,7 +20,11 @@ const STATUS_LABEL: Record<Notification['status'], string> = {
   sent_simulated: 'Enviada (simulada)',
   failed: 'Fallida',
 };
-const CHANNEL_LABEL: Record<NotificationChannel, string> = { sms: 'SMS', whatsapp: 'WhatsApp' };
+const CHANNEL_LABEL: Record<NotificationChannel, string> = {
+  sms: 'SMS',
+  whatsapp: 'WhatsApp',
+  push: 'Aviso en el celular',
+};
 
 const STATUS_COLOR: Partial<Record<Notification['status'], string>> = {
   approved: 'processing',
@@ -174,6 +178,7 @@ function NotificationWizard({
               options={[
                 { value: 'sms', label: 'SMS' },
                 { value: 'whatsapp', label: 'WhatsApp' },
+                { value: 'push', label: 'Aviso en el celular (gratis)' },
               ]}
             />
           </>

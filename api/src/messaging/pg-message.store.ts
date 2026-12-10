@@ -16,6 +16,7 @@ const householdsSql = (withRisk: boolean) => `
   SELECT h.household_id, h.property_id,
     COALESCE(h.data->>'masked_phone', h.data->>'telefono_enmascarado') AS masked_phone,
     fp.phone_masked AS verified_phone_masked,
+    (SELECT count(*)::int FROM push_subscription ps WHERE ps.household_id=h.household_id AND ps.deleted_at IS NULL) AS push_devices,
     p.hazard_level,
     ${withRisk ? "rr.level" : "NULL::text"} AS risk_level,
     (SELECT u.email FROM family_link l JOIN "user" u ON u.id=l.user_id
@@ -80,7 +81,7 @@ export class PgMessageStore implements MessageStore {
     }
     const households: HouseholdRow[] = rows.map((r) => ({
       householdId: r.household_id, propertyId: r.property_id, maskedPhone: r.masked_phone, verifiedPhoneMasked: r.verified_phone_masked, email: r.email,
-      riskLevel: r.risk_level, hazardLevel: r.hazard_level,
+      riskLevel: r.risk_level, hazardLevel: r.hazard_level, pushDevices: r.push_devices,
     }));
     const pairs = households.flatMap((h) => channels.map((channel) => ({ household: h, channel })));
     const decisions = await this.consent.check(pairs.map((p) => ({ householdId: p.household.householdId, channel: p.channel })));
@@ -103,7 +104,7 @@ export class PgMessageStore implements MessageStore {
     return row ? decryptPhone(row.phone_ciphertext) : null;
   }
 
-  async applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null): Promise<boolean> {
+  async applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null, source = "twilio"): Promise<boolean> {
     const delivered = status === "delivered" || status === "read";
     const failed = status === "undelivered" || status === "failed";
     const { rowCount } = await this.pool.query(`UPDATE outbound_message SET delivery_status=$2,
@@ -113,7 +114,7 @@ export class PgMessageStore implements MessageStore {
         failed_at=CASE WHEN $4 AND delivered_at IS NULL THEN now() ELSE failed_at END, updated_at=now()
       WHERE provider_message_id=$1 AND deleted_at IS NULL
         AND (delivery_status IS NULL OR delivery_status NOT IN ('delivered','read') OR $3)`,
-    [providerMessageId, status.slice(0, 32), delivered, failed, errorCode ? `twilio_${errorCode}`.slice(0, 64) : "twilio_undelivered"]);
+    [providerMessageId, status.slice(0, 32), delivered, failed, errorCode ? `${source}_${errorCode}`.slice(0, 64) : `${source}_undelivered`]);
     return (rowCount ?? 0) > 0;
   }
 

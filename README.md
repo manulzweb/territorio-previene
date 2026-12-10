@@ -15,7 +15,7 @@ Requisitos: Docker con Compose v2, una terminal POSIX y al menos 5 GB libres par
 5. En **Territorio**, abre un inmueble del mapa o del listado. Revisa las variables, sus aportes y el nivel de riesgo. En **Plan de prevención**, abre una zona para ver su prioridad y la medida recomendada, y en **Indicadores** revisa la reducción proyectada.
 6. Abre **[Entregables](deliverables/README.md)** para descargar los dos CSV y el documento de integración en PDF. La [estimación de costos](docs/sdd/26-viabilidad.md) documenta el presupuesto de un piloto.
 
-`./scripts/demo.sh down` detiene la demo y conserva la base. El mismo comando de arranque reutiliza el volumen y conserva la edición publicada. Para un despliegue con configuración propia, consulta la [guía de la API](api/README.md).
+`./scripts/demo.sh down` detiene la demo y conserva la base. El mismo comando de arranque reutiliza el volumen y conserva la edición publicada. Para un despliegue con configuración propia, consulta la [guía de la API](api/README.md). La configuración de Meta WhatsApp Business, Brevo SMS y Mailtrap está en [`docs/deployment/messaging-providers.md`](docs/deployment/messaging-providers.md).
 
 ## Qué responde
 - ¿Qué zonas se atienden primero, con qué medida y por qué?
@@ -30,6 +30,7 @@ Amenazas: inundación por desbordamiento, deslizamiento e incendio de cobertura 
 - **Datos:** PostgreSQL. **Despliegue:** Docker, servidor propio (posible Oracle Cloud).
 - **Roles (borrador, `docs/sdd/27-roles-vistas-rbac.md`):** admin (valida datos, dashboard KPIs), planificador, campo, familia y consulta pública (solo agregados).
 - **Notificaciones (bonus, P1):** `NotificationProvider` simulado + Twilio SMS/WhatsApp con números de prueba y consentimiento.
+- **Avisos push del navegador:** Web Push gratuito (VAPID) como canal adicional, con la ficha «Su vivienda» instalable en el celular. Ver `api/README.md` y `docs/handoff/web-push.md`.
 
 ## Orden de trabajo (D-022)
 P0 Data Quality → Risk Engine → mapa → priorización → Intervention Engine → simulación antes/después → indicadores. P1 interfaz, notificaciones, alerta por lluvia (≥ 1 bonus funcionando). P2 optimización avanzada e IA.

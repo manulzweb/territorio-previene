@@ -66,8 +66,28 @@
   letter-spacing: 0.02em;
 }
 
+.brandText > .powered {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--civic-gold);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.brandText > .powered b {
+  font-weight: 800;
+}
+
 .brand[data-tone='dark'] .brandText > span {
   color: var(--civic-muted);
+}
+
+.brand[data-tone='dark'] .brandText > .powered {
+  color: var(--civic-arroyo);
 }
 
 .header .menuTrigger button {

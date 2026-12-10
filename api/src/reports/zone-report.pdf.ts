@@ -42,9 +42,16 @@ function registerFonts(doc: Doc) {
   }
 }
 
+/** Plain-language summary written by the local QVAC model; always labelled as AI-generated. */
+export interface ZoneAiSummary {
+  text: string;
+  model: string;
+}
+
 export interface RenderOptions {
   /** Uncompressed streams (tests read the text back). */
   compress?: boolean;
+  aiSummary?: ZoneAiSummary;
 }
 
 function width(doc: Doc) {
@@ -279,9 +286,18 @@ function footers(doc: Doc, note: string) {
   }
 }
 
-function zoneSection(doc: Doc, m: ZoneReportModel) {
+function aiSummary(doc: Doc, s: ZoneAiSummary) {
+  sectionTitle(doc, "Resumen en lenguaje claro");
+  doc.font(FONT).fontSize(9.5).fillColor(INK).text(s.text, MARGIN, doc.y, { width: width(doc) });
+  doc.moveDown(0.3).font(FONT).fontSize(8).fillColor(MUTED).text(
+    `Texto generado con IA local (PrevIA powered by QVAC · ${s.model}). Revisión humana pendiente; las cifras oficiales son las de este reporte.`,
+    MARGIN, doc.y, { width: width(doc) });
+}
+
+function zoneSection(doc: Doc, m: ZoneReportModel, ai?: ZoneAiSummary) {
   header(doc, m);
   kpis(doc, m);
+  if (ai) aiSummary(doc, ai);
   distribution(doc, m);
   plan(doc, m);
   target(doc, m);
@@ -310,7 +326,7 @@ function newDoc(title: string, opts: RenderOptions): Doc {
 export async function renderZoneReport(m: ZoneReportModel, opts: RenderOptions = {}): Promise<Buffer> {
   const doc = newDoc(`Reporte de zona ${m.zone.zoneId}`, opts);
   const done = toBuffer(doc);
-  zoneSection(doc, m);
+  zoneSection(doc, m, opts.aiSummary);
   footers(doc, m.assumptionsNote);
   doc.end();
   return done;

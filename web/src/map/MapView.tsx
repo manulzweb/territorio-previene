@@ -1,6 +1,5 @@
 import type { Layer as DeckLayer, PickingInfo } from '@deck.gl/core';
 import { MapLibreOverlay } from '@deck.gl/maplibre';
-import { setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import MapGL, {
@@ -13,9 +12,8 @@ import MapGL, {
 import styles from './Map.module.css';
 import { useBasemap } from './basemap';
 import { BasemapNotice } from './BasemapNotice';
+import './workerUrl';
 import type { Bounds } from './geo';
-
-setWorkerUrl(`${import.meta.env.BASE_URL}maplibre/maplibre-gl-worker.mjs`);
 
 function DeckOverlay({
   layers,

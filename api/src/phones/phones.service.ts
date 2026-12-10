@@ -3,10 +3,12 @@ import { BadRequestException, ForbiddenException, GoneException, HttpException, 
   ServiceUnavailableException } from "@nestjs/common";
 import { ProviderError } from "../messaging/provider-error.js";
 import { describeProviderError, TwilioClient, twilioConfigFromEnv } from "../messaging/twilio.js";
+import { BrevoSmsClient, brevoSmsConfigFromEnv } from "../messaging/brevo-sms.js";
 import { decryptPhone, encryptPhone, hashCode, hashPhone, maskPhone, normalizeColombianMobile } from "./phone.js";
 import { type HouseholdRef, PHONE_STORE, type PhoneStore } from "./phone.store.js";
 
 export const PHONE_TWILIO = Symbol("PHONE_TWILIO");
+export const PHONE_BREVO_SMS = Symbol("PHONE_BREVO_SMS");
 
 export const CODE_TTL_MS = 10 * 60_000;
 export const MAX_ATTEMPTS = 5;
@@ -19,6 +21,12 @@ export function twilioForPhonesFromEnv(env: NodeJS.ProcessEnv = process.env, fet
   if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated") return null;
   const config = twilioConfigFromEnv(env);
   return config ? new TwilioClient(config, fetchImpl) : null;
+}
+
+export function brevoSmsForPhonesFromEnv(env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): BrevoSmsClient | null {
+  if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated" || env.SMS_PROVIDER !== "brevo") return null;
+  const config = brevoSmsConfigFromEnv(env);
+  return config ? new BrevoSmsClient(config, fetchImpl) : null;
 }
 
 const tooMany = (message: string, retryAfterSeconds?: number) =>
@@ -35,10 +43,11 @@ export class PhonesService {
     @Inject(PHONE_STORE) private readonly store: PhoneStore,
     @Inject(PHONE_TWILIO) private readonly twilio: TwilioClient | null,
     private readonly now: () => Date = () => new Date(),
+    @Inject(PHONE_BREVO_SMS) private readonly brevoSms: BrevoSmsClient | null = null,
   ) {}
 
   private get live() {
-    return Boolean(this.twilio && (this.twilio.verifyEnabled || this.twilio.canSendSms));
+    return Boolean((this.twilio && (this.twilio.verifyEnabled || this.twilio.canSendSms)) || this.brevoSms?.canSend);
   }
 
   private async household(userId: string): Promise<HouseholdRef> {
@@ -76,13 +85,16 @@ export class PhonesService {
     }
 
     const id = randomUUID();
-    const useVerify = this.live && this.twilio!.verifyEnabled;
+    const useVerify = Boolean(this.live && this.twilio?.verifyEnabled);
     const code = useVerify ? null : String(randomInt(0, 1_000_000)).padStart(6, "0");
     if (this.live) {
       try {
         if (useVerify) await this.twilio!.startVerify(e164, channel);
-        else await this.twilio!.sendMessage({ channel, to: e164,
+        else if (channel === "sms" && this.brevoSms) await this.brevoSms.sendSms(e164,
+          `PrevIA: su código para confirmar este celular es ${code}. Vence en 10 minutos. No lo comparta con nadie.`);
+        else if (this.twilio) await this.twilio.sendMessage({ channel, to: e164,
           body: `PrevIA: su código para confirmar este celular es ${code}. Vence en 10 minutos. No lo comparta con nadie.` });
+        else throw new ProviderError("sms_sender_not_configured", false);
       } catch (error) {
         const reason = error instanceof ProviderError ? describeProviderError(error.code) : null;
         if (error instanceof ProviderError && !error.retryable && reason) {

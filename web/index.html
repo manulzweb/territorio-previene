@@ -6,14 +6,15 @@
     <meta name="theme-color" content="#0B2E3A" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PrevIA" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>PrevIA · Prevención del riesgo en el territorio</title>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator)
-        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
-    </script>
   </body>
 </html>

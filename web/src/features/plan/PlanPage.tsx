@@ -12,6 +12,7 @@ import { PageHeader } from '@/ui/PageHeader';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { RiskBadge } from '@/ui/RiskBadge';
 import { QueryBoundary } from '@/ui/states';
+import { PlanAiAsk, ZoneAiBrief } from './AiAssistant';
 import { CostTable } from './CostTable';
 import { MeasureTag } from './MeasureTag';
 import { Metric, PlanningSection, ScrollTable } from './PlanningSection';
@@ -195,6 +196,7 @@ function ZoneDetail({ zoneId }: { zoneId: string }) {
                 </table>
               </ScrollTable>
             </PlanningSection>
+            <ZoneAiBrief zoneId={zone.zoneId} />
             {zone.cost && (
               <PlanningSection title="Costo estimado de la zona">
                 <CostTable cost={zone.cost} />
@@ -321,6 +323,7 @@ export default function PlanPage() {
           {(zones) => <ZoneTable zones={zones} selected={zoneId} onSelect={select} />}
         </QueryBoundary>
       </PlanningSection>
+      <PlanAiAsk />
       {zoneId && <ZoneDetail zoneId={zoneId} />}
       {summary.data && (
         <>

@@ -37,13 +37,13 @@ Por inmueble (con nivel e indicadores de OFICIAL-1) y luego por zona:
 
 | Medida | Regla (se evalúa en este orden) | Efecto estimado al recalcular |
 |---|---|---|
-| **Reubicar** | Inmueble crítico **y** amenaza no mitigable en el sitio: `distancia_cauce_m ≤ 30`, o `pendiente_terreno_pct ≥ 45`, o `distancia_vegetacion_m ≤ 15`, o `eventos_previos ≥ 4`. | Exposición E = 0 (el riesgo físico del inmueble original persiste y se informa). |
-| **Mitigar** | Zona con ≥ 15 % de inmuebles críticos o altos y amenaza mitigable: muro y drenaje (deslizamiento), obra de control y limpieza de cauce (inundación), franja cortafuego (incendio). Se aplica a los críticos/altos no reubicados. | Amenaza A × 0.6 por obra de control; VF × 0.5 por mejoramiento estructural de viviendas en estado malo/regular. |
+| **Reubicar** | Inmueble crítico **y** (amenaza no mitigable en el sitio: `distancia_cauce_m ≤ 30`, o `pendiente_terreno_pct ≥ 45`, o `distancia_vegetacion_m ≤ 15`; **o** la mitigación base no lo saca del nivel crítico). El historial de eventos ya pesa en el puntaje y no es una condición propia. | Exposición E = 0 (el riesgo físico del inmueble original persiste y se informa). |
+| **Mitigar** | Todo inmueble crítico no reubicado, y los altos de zonas con ≥ 15 % de inmuebles críticos o altos: muro y drenaje (deslizamiento), obra de control y limpieza de cauce (inundación), franja cortafuego (incendio). | Amenaza A × 0.6 por obra de control; VF × 0.5 por mejoramiento estructural de viviendas en estado malo/regular. |
 | **Vigilar y controlar la ocupación** | Inmuebles con `construccion_nueva_sin_visita`, ocupación informal en nivel ≥ medio, o `dato_imputado` en nivel ≥ alto. Genera visita técnica. | Sin cambio de puntaje físico (D-010); cuenta visitas pendientes. |
 | **Comunicar** | Todos los inmuebles medio/alto/crítico de la zona sin medida física aplicada; y toda zona. | Sin cambio de puntaje (D-010); cuenta hogares alcanzables (`acepta_notificaciones`). |
 
-Los coeficientes 0.6 y 0.5 son supuestos declarados, con análisis de sensibilidad (±20 %).
+Los coeficientes 0.6 y 0.5 son supuestos declarados, con análisis de sensibilidad (±20 %). En cada escenario de sensibilidad **las medidas se deciden de nuevo** con los coeficientes del escenario: si las obras rinden menos, la regla de reubicación asigna más inmuebles a reubicar. Con el sample, el reparto de los críticos (54 mitigar / 35 reubicar) no cambia dentro de ±20 %: ningún crítico queda cerca del corte tras la mitigación base.
 
 **Orden de intervención.** Índice de prioridad por zona `IP = Σ puntaje(i) × (1 + proporción vulnerable(i))` sobre inmuebles altos y críticos; mayor IP primero. Empates: más críticos, luego más personas. La tabla muestra IP, medida principal, cobertura, regla y meta.
 
-**Meta de reducción.** Críticos que bajan de nivel y personas que habitan esos inmuebles, tras aplicar el plan; más menores de 5, adultos mayores y personas con discapacidad en crítico antes/después.
+**Meta de reducción.** Se presenta como «N críticos: A se mitigan y B se reubican» (A + B = N; en el sample, 89 = 54 + 35). Luego, críticos que bajan de nivel y personas que habitan esos inmuebles, tras aplicar el plan; más menores de 5, adultos mayores y personas con discapacidad en crítico antes/después.

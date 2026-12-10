@@ -7,8 +7,7 @@ import { calibrate, rank } from "../../src/risk/risk-engine.js";
 import { riskProfile } from "../../src/risk/risk-profile.js";
 import { sampleInputs } from "../risk/sample.js";
 
-describe("plan on the rebalanced official sample", () => {
-  it("assigns every critical property a physical measure using the persisted scoring scale", () => {
+function sampleEditionPlan() {
     const inputs = sampleInputs();
     const byId = new Map(inputs.map(input => [input.id_inmueble, input]));
     const calibration = calibrate(inputs, "sample");
@@ -43,8 +42,14 @@ describe("plan on the rebalanced official sample", () => {
         };
       }),
     };
+  return { edition, plan: buildPlan(edition) };
+}
+
+describe("plan on the rebalanced official sample", () => {
+  it("assigns every critical property a physical measure using the persisted scoring scale", () => {
+    const { edition, plan: builtPlan } = sampleEditionPlan();
     expect(checkConsistency(edition)).toEqual([]);
-    const plan = buildPlan(edition);
+    const plan = builtPlan;
     const critical = plan.zones.flatMap(zone => zone.details).filter(property => property.levelBefore === "critical");
     expect(critical.filter(property => property.mainMeasure === "mitigate")).toHaveLength(54);
     expect(critical.filter(property => property.mainMeasure === "relocate")).toHaveLength(35);
@@ -53,5 +58,25 @@ describe("plan on the rebalanced official sample", () => {
     const reduced = critical.filter(property => property.levelDrops);
     expect(plan.summary.target.criticalLowered).toBe(reduced.length);
     expect(plan.summary.target).toMatchObject({ criticalLowered: 89, criticalPeopleLowered: 539 });
+  });
+
+  it("splits the critical properties into mitigated and relocated, and the split holds under ±20 % works performance", () => {
+    const { plan } = sampleEditionPlan();
+    const target = plan.summary.target;
+    expect(target.criticalBefore).toBe(89);
+    expect(target.criticalMitigated).toBe(54);
+    expect(target.criticalRelocated).toBe(35);
+    expect(target.criticalMitigated + target.criticalRelocated).toBe(target.criticalBefore);
+    for (const zone of plan.zones) {
+      expect(zone.target.criticalMitigated + zone.target.criticalRelocated).toBe(zone.target.criticalBefore);
+    }
+    const [optimistic, base, conservative] = plan.summary.sensitivity;
+    expect([optimistic.label, base.label, conservative.label]).toEqual(["optimistic", "base", "conservative"]);
+    expect(base.criticalRelocated).toBe(target.criticalRelocated);
+    expect(conservative.criticalRelocated).toBeGreaterThanOrEqual(base.criticalRelocated);
+    expect(optimistic.criticalRelocated).toBeLessThanOrEqual(base.criticalRelocated);
+    for (const scenario of plan.summary.sensitivity) {
+      expect(scenario.criticalMitigated + scenario.criticalRelocated).toBe(89);
+    }
   });
 });

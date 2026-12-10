@@ -123,6 +123,44 @@ test('family: registers a mobile number with a one-time code', async ({ page }) 
   expect(await seriousViolations(page)).toEqual([]);
 });
 
+test('family: opts in to browser alerts on this phone, sends a test and turns them off', async ({ page }) => {
+  test.skip(LIVE, 'Needs the server in simulation mode (no VAPID keys) so no real push service is contacted');
+  // Counts permission prompts (headless browsers start with the permission already "denied", so the state is no signal).
+  await page.addInitScript(
+    'window.__permissionAsks = 0; if (window.Notification) { const ask = Notification.requestPermission.bind(Notification); Notification.requestPermission = (...args) => { window.__permissionAsks++; return ask(...args); }; }',
+  );
+  await login(page, 'family');
+  const toggle = page.getByRole('switch', { name: /Avisos en este celular/ });
+  await expect(toggle).not.toBeChecked();
+  // The page never asks the browser for notification permission on its own.
+  expect(await page.evaluate('window.__permissionAsks')).toBe(0);
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText(/Le avisaremos en este celular/)).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar aviso de prueba' }).click();
+  await expect(page.getByLabel('Vista del aviso de prueba')).toContainText('PrevIA · Aviso de prueba');
+  expect(await seriousViolations(page)).toEqual([]);
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText(/Ya no le enviaremos avisos/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar aviso de prueba' })).toHaveCount(0);
+});
+
+test('family page is installable: manifest, icons and service worker are served', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/login');
+  const manifest = await request.get('/manifest.webmanifest');
+  expect(manifest.ok()).toBe(true);
+  const json = (await manifest.json()) as { start_url: string; display: string; icons: { src: string }[] };
+  expect(json).toMatchObject({ start_url: '/family', display: 'standalone' });
+  for (const icon of json.icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  const worker = await request.get('/sw.js');
+  expect(worker.ok()).toBe(true);
+  expect(await worker.text()).toContain("addEventListener('push'");
+});
+
 test('role restrictions: field sees neither administration nor family', async ({ page }) => {
   await login(page, 'field');
   await expect(page).toHaveURL(/\/field/);

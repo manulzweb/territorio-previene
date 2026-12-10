@@ -1,7 +1,6 @@
 import { AimOutlined, CaretRightOutlined, CompassOutlined, PauseOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { Button, Segmented, Tooltip } from 'antd';
-import { setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapGL, {
@@ -19,12 +18,11 @@ import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
 import { HAZARD_HEX, RISK_HEX } from '@/lib/tokens';
 import { useBasemap } from '@/map/basemap';
 import { BasemapNotice } from '@/map/BasemapNotice';
+import '@/map/workerUrl';
 import { boundsOf, type Bounds } from '@/map/geo';
 import { prefersReducedMotion } from './capability';
 import { RiskColumnsLayer, type ColumnInput } from './RiskColumnsLayer';
 import styles from './Territory3D.module.css';
-
-setWorkerUrl(`${import.meta.env.BASE_URL}maplibre/maplibre-gl-worker.mjs`);
 
 const COLUMNS_LAYER_ID = 'risk-columns';
 const TILT = 55;

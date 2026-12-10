@@ -93,7 +93,7 @@ export class PushService {
     const payload: PushPayload = {
       title: "PrevIA · Aviso de prueba",
       body: "Así le llegarán los avisos de lluvia a este celular. No tiene que hacer nada.",
-      url: "/familia", tag: "prevenia-test", test: true,
+      url: "/family", tag: "prevenia-test", test: true,
     };
     try {
       const outcome = await this.deliver(household.householdId, payload);

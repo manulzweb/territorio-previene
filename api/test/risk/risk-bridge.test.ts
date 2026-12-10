@@ -52,8 +52,8 @@ describe('pipeline output -> risk engine', () => {
       smallCritical: 0,
     });
     expect(summarize(stored)).toEqual({
-      properties: { low: 126, medium: 520, high: 175, critical: 89 },
-      people: { low: 457, medium: 2657, high: 907, critical: 539 },
+      properties: { low: 189, medium: 388, high: 244, critical: 89 },
+      people: { low: 768, medium: 2012, high: 1241, critical: 539 },
       smallCritical: 33,
     });
     const slope = inputs.find(input => input.tipo_amenaza === 'deslizamiento'

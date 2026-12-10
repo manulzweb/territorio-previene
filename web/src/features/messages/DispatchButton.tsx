@@ -7,6 +7,7 @@ import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { RiskLevel } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
+import { NoticeDraft } from '@/features/plan/AiAssistant';
 import { CHANNEL_LABEL, type Dispatch, type MessageChannel } from './types';
 
 const CHANNELS: MessageChannel[] = ['email', 'sms', 'whatsapp', 'push'];
@@ -89,6 +90,7 @@ export function DispatchButton({ label = 'Nuevo envío' }: { label?: string }) {
             onChange={setMinLevel}
             options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
           />
+          {!result && <NoticeDraft zoneId={zoneId} />}
           {result && (
             <Alert
               type="success"

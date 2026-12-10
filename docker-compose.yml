@@ -68,13 +68,41 @@ services:
       TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:-}
       TWILIO_WEBHOOK_BASE_URL: ${TWILIO_WEBHOOK_BASE_URL:-}
       TWILIO_ALLOWED_RECIPIENTS: ${TWILIO_ALLOWED_RECIPIENTS:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-brevo}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SMS_SENDER: ${BREVO_SMS_SENDER:-}
+      BREVO_ALLOWED_RECIPIENTS: ${BREVO_ALLOWED_RECIPIENTS:-}
+      WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-meta}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_BUSINESS_ACCOUNT_ID: ${WHATSAPP_BUSINESS_ACCOUNT_ID:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v21.0}
+      WHATSAPP_TEMPLATE_NAME: ${WHATSAPP_TEMPLATE_NAME:-}
+      WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-es}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_ALLOWED_RECIPIENTS: ${WHATSAPP_ALLOWED_RECIPIENTS:-}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN:-}
+      MAILTRAP_FROM: ${MAILTRAP_FROM:-}
       SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
       EMAIL_ALLOWED_RECIPIENTS: ${EMAIL_ALLOWED_RECIPIENTS:-}
       PHONE_ENCRYPTION_KEY: ${PHONE_ENCRYPTION_KEY:-}
+      # Primer administrador (opcional, idempotente): se crea al arrancar si el correo no existe. Retire ADMIN_PASSWORD después.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      # Web Push (vacío = notificaciones push simuladas). Generar con: npx web-push generate-vapid-keys
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.test}
+      # Inferencia local QVAC (reto Tether). Vacío = el asistente responde 503. Nunca una API de nube.
+      QVAC_BASE_URL: ${QVAC_BASE_URL:-}
+      QVAC_API_KEY: ${QVAC_API_KEY:-}
+      QVAC_MODEL: ${QVAC_MODEL:-}
     # Sin puertos al host (audit B-02): solo se llega por nginx, que fija la IP real del cliente.
     # Para depurar en local: docker-compose.override.yml con ports: ["127.0.0.1:3020:3000"].
     expose:

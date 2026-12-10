@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 import { PG_POOL } from "../db/db.module.js";
+import { MessagesService } from "../messaging/messages.service.js";
+import { PushService } from "../push/push.service.js";
 import { type Channel, type NotificationProvider, SimulationProvider, TwilioProvider } from "./notification-provider.js";
 
 export interface NewNotification {
@@ -59,7 +61,13 @@ export class NotificationsService {
   private readonly provider: NotificationProvider = process.env.APP_MODE === "production"
     && process.env.NOTIFICATION_PROVIDER === "twilio" ? new TwilioProvider(process.env) : new SimulationProvider();
 
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(@Inject(PG_POOL) private readonly pool: Pool, private readonly messages: MessagesService,
+    private readonly push: PushService) {}
+
+  /** Push alerts are simulated until VAPID keys exist; SMS and WhatsApp follow the notification provider. */
+  private simulatedFor(channel: Channel) {
+    return channel === "push" ? !this.push.live : this.provider.simulated;
+  }
 
   async list() {
     const { rows } = await this.pool.query<Row>("SELECT * FROM notification WHERE deleted_at IS NULL ORDER BY created_at DESC, id");
@@ -70,13 +78,14 @@ export class NotificationsService {
     const { rows: [audience] } = await this.pool.query<Audience>(audienceSql, [input.zoneId, input.channel]);
     if (!audience) throw new NotFoundException("Zona de notificación no disponible");
     const category = input.type === "zone_alert" ? "Alerta preventiva" : "Mensaje preventivo";
-    const label = this.provider.simulated ? "PRUEBA · SIMULADO" : "PRUEBA";
+    const simulated = this.simulatedFor(input.channel);
+    const label = simulated ? "PRUEBA · SIMULADO" : "PRUEBA";
     const message = `${label}. ${category} para ${audience.zone_name}. Sigue las indicaciones oficiales de prevención.`;
     const { rows: [row] } = await this.pool.query<Row>(`INSERT INTO notification
       (id, ingestion_id, zone_id, zone_name, channel, type, message, households_total, households_eligible, provenance)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
     [randomUUID(), audience.ingestion_id, input.zoneId, audience.zone_name, input.channel, input.type,
-      message, audience.households_total, audience.households_eligible, this.provider.simulated ? "notification_simulation" : "calculated"]);
+      message, audience.households_total, audience.households_eligible, simulated ? "notification_simulation" : "calculated"]);
     return serialize(row);
   }
 
@@ -92,7 +101,7 @@ export class NotificationsService {
       const { rows: [audience] } = await client.query<Audience>(audienceSql, [draft.zone_id, draft.channel]);
       if (!audience || audience.ingestion_id !== draft.ingestion_id || audience.households_total !== draft.households_total
         || audience.households_eligible !== draft.households_eligible
-        || this.provider.simulated !== (draft.provenance === "notification_simulation")) {
+        || this.simulatedFor(draft.channel) !== (draft.provenance === "notification_simulation")) {
         throw new ConflictException("La audiencia o el modo cambió. Genera una nueva vista previa");
       }
       if (!audience.households_eligible) throw new ConflictException("No hay hogares elegibles para este canal");
@@ -100,7 +109,7 @@ export class NotificationsService {
         "UPDATE notification SET status='approved', approved_at=now() WHERE id=$1 RETURNING *", [id]);
       approved = row;
       await this.audit(client, actor, "notification_approved", approved, {});
-      await this.audit(client, actor, "notification_attempt", approved, { simulated: this.provider.simulated });
+      await this.audit(client, actor, "notification_attempt", approved, { simulated: this.simulatedFor(approved.channel) });
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
@@ -111,17 +120,24 @@ export class NotificationsService {
 
     let result = { accepted: 0, failed: 1 };
     try {
-      result = await this.provider.send(approved.channel, approved.message, approved.households_eligible);
+      if (approved.channel === "push") {
+        // Real queue: priority by risk level, retries, expired-device cleanup and delivery status in the dashboard.
+        const queued = await this.messages.dispatch({ notificationId: id, channels: ["push"] }, actor);
+        result = { accepted: queued.messagesQueued, failed: 0 };
+      } else {
+        result = await this.provider.send(approved.channel, approved.message, approved.households_eligible);
+      }
     } catch {
       // The receipt keeps only counts. Provider errors and phone numbers are never logged.
     }
-    const status = result.failed ? "failed" : this.provider.simulated ? "sent_simulated" : "approved";
+    const simulated = this.simulatedFor(approved.channel);
+    const status = result.failed ? "failed" : simulated ? "sent_simulated" : "approved";
     const { rows: [sent] } = await this.pool.query<Row>(`WITH completed AS (
       UPDATE notification SET status=$2 WHERE id=$1 AND deleted_at IS NULL RETURNING *
     ), auditEntry AS (
       INSERT INTO audit_log (actor_id, action, ingestion_id, details)
       SELECT $3, 'notification_result', ingestion_id, $4::jsonb FROM completed
-    ) SELECT * FROM completed`, [id, status, actor, { id, ...result, simulated: this.provider.simulated }]);
+    ) SELECT * FROM completed`, [id, status, actor, { id, ...result, simulated }]);
     return serialize(sent ?? approved);
   }
 

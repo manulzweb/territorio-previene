@@ -5,7 +5,8 @@ import { InMemoryMessageQueue } from "../../src/messaging/memory.queue.js";
 import { MessagesService } from "../../src/messaging/messages.service.js";
 import { LiveProvider, providerFromEnv, SimulatedProvider } from "../../src/messaging/providers.js";
 import { ResendEmailSender } from "../../src/messaging/email-resend.js";
-import { emailSenderFromEnv, SendGridEmailSender } from "../../src/messaging/email-sender.js";
+import { emailSenderFromEnv, MailtrapEmailSender, SendGridEmailSender } from "../../src/messaging/email-sender.js";
+import { MetaWhatsAppClient } from "../../src/messaging/meta-whatsapp.js";
 import { describeProviderError, TwilioClient, twilioSignature, validateTwilioSignature } from "../../src/messaging/twilio.js";
 import { TwilioWebhookController } from "../../src/messaging/twilio-webhook.controller.js";
 import { MemoryMessageStore } from "./memory-store.js";
@@ -195,9 +196,17 @@ describe("email providers", () => {
     const both = { SENDGRID_API_KEY: "SG.x", RESEND_API_KEY: "re_x", EMAIL_FROM: "a@x.co" };
     expect(emailSenderFromEnv(both)).toBeInstanceOf(SendGridEmailSender);
     expect(emailSenderFromEnv({ ...both, EMAIL_PROVIDER: "resend" })).toBeInstanceOf(ResendEmailSender);
+    expect(emailSenderFromEnv({ EMAIL_PROVIDER: "mailtrap", MAILTRAP_API_TOKEN: "mt_x", EMAIL_FROM: "a@x.co" })).toBeInstanceOf(MailtrapEmailSender);
     expect(emailSenderFromEnv({ RESEND_API_KEY: "re_x", EMAIL_FROM: "a@x.co" })).toBeInstanceOf(ResendEmailSender);
     expect(emailSenderFromEnv({ ...both, EMAIL_PROVIDER: "mailgun" })).toBeNull();
     expect(emailSenderFromEnv({ EMAIL_FROM: "a@x.co" })).toBeNull();
+  });
+
+  it("builds the Meta WhatsApp Cloud API client from environment settings", () => {
+    const client = new MetaWhatsAppClient({
+      accessToken: "meta_x", phoneNumberId: "123", apiVersion: "v21.0", templateName: "risk_alert", templateLanguage: "es",
+    });
+    expect(client.canSend).toBe(true);
   });
 });
 

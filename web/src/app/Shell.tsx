@@ -21,6 +21,9 @@ export function Brand({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
           Prev<span>IA</span>
         </strong>
         <span>Territorio Previene</span>
+        <span className={styles.powered}>
+          powered by <b>QVAC</b>
+        </span>
       </span>
     </Link>
   );

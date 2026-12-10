@@ -119,6 +119,10 @@ export interface VulnerablePeople {
 export interface ReductionTarget {
   criticalBefore: number;
   criticalAfter: number;
+  /** Critical properties whose main measure is works on site (R2). */
+  criticalMitigated: number;
+  /** Critical properties whose main measure is relocation (R1). */
+  criticalRelocated: number;
   /** Critical properties that leave the critical level. */
   criticalLowered: number;
   /** Residents of properties that leave the critical level. */
@@ -140,6 +144,8 @@ export interface SensitivityScenario {
   label: "optimistic" | "base" | "conservative";
   factors: RiskFactors;
   criticalAfter: number;
+  criticalMitigated: number;
+  criticalRelocated: number;
   propertiesLowered: number;
   peopleLowered: number;
 }

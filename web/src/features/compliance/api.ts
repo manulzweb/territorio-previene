@@ -170,7 +170,8 @@ export function useRecordConsent() {
   });
 }
 
-export const zoneReportUrl = (zoneId: string) => apiUrl(`/reports/zones/${encodeURIComponent(zoneId)}.pdf`);
+export const zoneReportUrl = (zoneId: string, withAi = false) =>
+  apiUrl(`/reports/zones/${encodeURIComponent(zoneId)}.pdf${withAi ? '?ai=1' : ''}`);
 export const allZonesReportUrl = () => apiUrl('/reports/zones.pdf');
 export const visitPhotoUrl = (visitId: string, photoId: string) =>
   apiUrl(`/visits/${visitId}/photos/${photoId}`);

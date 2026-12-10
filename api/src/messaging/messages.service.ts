@@ -119,8 +119,10 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
     const simulated = this.provider.simulatedFor(message.channel);
     try {
       // Real delivery only reaches a number or address the family verified; the full contact lives in memory just for this call.
-      const recipient = simulated ? null : await this.store.resolveRecipient(message);
-      if (!simulated && !recipient) throw new ProviderError("no_verified_recipient", false);
+      // Push has no address: the push provider reaches the household's registered devices.
+      const needsRecipient = !simulated && message.channel !== "push";
+      const recipient = needsRecipient ? await this.store.resolveRecipient(message) : null;
+      if (needsRecipient && !recipient) throw new ProviderError("no_verified_recipient", false);
       const result = await this.provider.send({
         id: message.id, channel: message.channel, recipientMasked: message.recipientMasked, recipient,
         subject: message.subject, text: message.bodyText, html: rendered.html,
@@ -187,8 +189,8 @@ export class MessagesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** Provider delivery callback (Twilio status): updates the message and the dashboard. */
-  async deliveryStatus(providerMessageId: string, status: string, errorCode: string | null) {
-    return this.store.applyDeliveryStatus(providerMessageId, status, errorCode);
+  async deliveryStatus(providerMessageId: string, status: string, errorCode: string | null, source = "twilio") {
+    return this.store.applyDeliveryStatus(providerMessageId, status, errorCode, source);
   }
 
   private rerender(message: MessageRecord): RenderedMessage {

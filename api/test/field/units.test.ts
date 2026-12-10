@@ -155,6 +155,7 @@ describe("Ley 1581 consent decision", () => {
     expect(decide(undefined, "H", "sms", "v1", false)).toMatchObject({ allowed: false, basis: "household_not_found" });
   });
   it("validates requests", () => {
+    expect(() => parseRecord({ householdId: "H-1", channel: "push", accepted: true, policyVersion: "v1" })).toThrow("celular");
     expect(() => parseRecord({ householdId: "H-1", channel: "fax", accepted: true, policyVersion: "v1" })).toThrow();
     expect(() => parseRecord({ householdId: "H-1", channel: "sms", accepted: "yes", policyVersion: "v1" })).toThrow();
     expect(parseRecord({ householdId: "H-1", channel: "sms", accepted: false, policyVersion: "v1" }).accepted).toBe(false);
@@ -191,5 +192,12 @@ describe("zone PDF report", () => {
     expect(pdf.toString("latin1")).toMatch(/\/URI \(http[^)]*\/public\?zone=ZA\)/); // QR links to the public zone page
     const all = await renderAllZonesReport([model], { compress: false });
     expect(all.length).toBeGreaterThan(pdf.length);
+  });
+
+  it("adds the QVAC summary section only when it is given", async () => {
+    const plain = await renderZoneReport(model, { compress: false });
+    const withAi = await renderZoneReport(model, { compress: false, aiSummary: { text: "Zona prioritaria por crítico.", model: "qwen4-mtp" } });
+    expect(withAi.length).toBeGreaterThan(plain.length);
+    expect(withAi.subarray(0, 5).toString()).toBe("%PDF-");
   });
 });

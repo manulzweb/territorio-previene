@@ -28,6 +28,8 @@ Las rutas de autenticación quedan en `/api/auth/*` (Better Auth) y las del nego
 | `003_bonos.sql` | Familia y notificaciones (codex-api-bonus). |
 | `004_roles_english.sql` | Migra `user.role`: `planificador`→`planner`, `campo`→`field`, `familia`→`family`. |
 | `008_message_queue.sql` | Cola de mensajes: `message_dispatch`, `outbound_message` (sin teléfonos ni correos completos) y canal `email` en `family_consent`. |
+| `012_web_push.sql` | Canal `push` en consentimiento y mensajes, y la tabla `push_subscription` (un celular o navegador por fila, borrado lógico). |
+| `013_notification_push.sql` | Las alertas (borradores de notificación) también pueden usar el canal `push`. |
 | `005_legacy_views.sql` | **Temporal:** vistas con los nombres viejos (`ingesta`, `inmueble`, `hogar`, `zona_elemento`, `auditoria`) para el código aún no migrado. Borrar cuando codex-api-bonus migre. |
 
 Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nombre, checksum). Un cambio en un archivo ya aplicado no se re-ejecuta: se agrega un archivo nuevo.
@@ -35,12 +37,12 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 ## Cola de mensajes y plantillas (`src/messaging/`)
 - **Cola:** BullMQ sobre Redis (`REDIS_URL`, el mismo de las sesiones). Un trabajo por hogar y canal, con prioridad por nivel de riesgo (crítico = 1), reintentos con backoff exponencial (`MESSAGE_MAX_ATTEMPTS`, `MESSAGE_BACKOFF_MS`) y límite de envíos por minuto (`MESSAGE_RATE_PER_MINUTE`). Sin `REDIS_URL` usa una cola en memoria con la misma semántica (solo desarrollo; en `APP_MODE=production` falla al arrancar).
 - **Ley 1581:** quién recibe cada canal lo decide `ConsentService` (registro `consent_record`, el mismo de `POST /api/consent/check`): consentimiento explícito, el del censo para SMS/WhatsApp salvo `CONSENT_STRICT=true`, y la revocación siempre gana. El email exige registro explícito. Se vuelve a revisar justo antes de enviar: si se retiró, el mensaje queda `cancelled`.
-- **Proveedores:** sin credenciales todo es simulado (`sent_simulated`, marcado PRUEBA) y nada sale a personas reales; `MESSAGE_SIMULATED_FAILURE_RATE` provoca fallos para mostrar los reintentos. Con `APP_MODE=production` y credenciales, cada canal pasa a envío real por separado (SMS/WhatsApp con Twilio, correo con Resend); un canal sin credenciales sigue simulado y así se ve en el tablero (`channelModes`). Ver «Mensajes reales».
+- **Proveedores:** sin credenciales todo es simulado (`sent_simulated`, marcado PRUEBA) y nada sale a personas reales; `MESSAGE_SIMULATED_FAILURE_RATE` provoca fallos para mostrar los reintentos. Con `APP_MODE=production` y credenciales, cada canal pasa a envío real por separado (SMS/WhatsApp con Twilio, correo con Mailtrap); un canal sin credenciales sigue simulado y así se ve en el tablero (`channelModes`).
 - **Plantillas:** email responsive en MJML (`templates/email-layout.ts`) con una variante por nivel, compilado a HTML con `npm run templates:build` (MJML es solo dependencia de desarrollo; una prueba verifica que el HTML versionado esté al día). SMS de un solo segmento GSM-7 con enlace a `/familia`.
 - **Endpoints:** `POST /api/messages/dispatch`, `GET /api/messages/dashboard`, `GET /api/messages`, `GET /api/messages/:id`, `POST /api/messages/:id/retry`, `GET /api/messages/templates`, `GET /api/messages/templates/:channel/:level/preview` (ver `docs/contracts/openapi.yaml`).
 - **Pruebas con Redis y Postgres reales:** `MESSAGE_PG_URL=<base migrada y vacía> MESSAGE_REDIS_URL=redis://... npx vitest run test/messaging`.
 
-## Mensajes reales: Twilio (SMS y WhatsApp) y Twilio Email/SendGrid o Resend (correo)
+## Mensajes reales: Twilio (SMS y WhatsApp) y Mailtrap, SendGrid o Resend (correo)
 
 **Cómo funciona**
 - La familia registra su celular en «Su vivienda» (`/family`): número colombiano (+57 3XX…), código de 6 números por mensaje de texto o WhatsApp (vence a los 10 minutos, 5 intentos, 1 código por minuto y 5 por hora por hogar y por número). El código lo envía Twilio Verify si hay `TWILIO_VERIFY_SERVICE_SID`; si no, la API genera el suyo (guardado solo como hash) y lo envía por Twilio.
@@ -52,9 +54,12 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 **Configurar en Dokploy** (aplicación de la API; las mismas variables están en `docker-compose.yml`)
 1. `APP_MODE=production`, `BETTER_AUTH_SECRET`, `PHONE_ENCRYPTION_KEY`, `BETTER_AUTH_URL` y `TWILIO_WEBHOOK_BASE_URL` con el dominio público HTTPS (Twilio debe poder llegar a `/api/webhooks/twilio/status`).
 2. Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, y `TWILIO_MESSAGING_SERVICE_SID` (o `TWILIO_SMS_FROM`). Opcional `TWILIO_VERIFY_SERVICE_SID`.
+   Para SMS con Brevo, usa `SMS_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_SMS_SENDER` y opcionalmente `BREVO_ALLOWED_RECIPIENTS`.
 3. WhatsApp: `TWILIO_WHATSAPP_FROM` (+ `TWILIO_WHATSAPP_CONTENT_SID` con la plantilla aprobada).
-4. Correo: `EMAIL_PROVIDER=sendgrid` + `SENDGRID_API_KEY` + `EMAIL_FROM` (Twilio Email), o `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`.
+4. Correo: `EMAIL_PROVIDER=mailtrap` + `MAILTRAP_API_TOKEN` + `MAILTRAP_FROM`, o `EMAIL_PROVIDER=sendgrid` + `SENDGRID_API_KEY` + `EMAIL_FROM`, o `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`.
 5. Redesplegar y abrir el tablero de mensajes: cada canal debe decir «real». Un canal sin credenciales sigue en «simulación».
+
+Para usar WhatsApp Business Cloud API directamente, define `WHATSAPP_PROVIDER=meta`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME` y `WHATSAPP_TEMPLATE_LANGUAGE`. El nombre de plantilla debe estar aprobado en Meta y sus variables deben corresponder con zona, nivel y enlace. El adaptador Meta se usa para avisos salientes; la verificación del celular de la familia continúa usando el proveedor de verificación configurado.
 
 **WhatsApp**
 - *Sandbox (demostración):* en Twilio Console > Messaging > Try it out > WhatsApp, cada celular de prueba envía «join <palabra>» a +1 415 523 8886 y queda activo 72 horas. `TWILIO_WHATSAPP_FROM=+14155238886` y sin `TWILIO_WHATSAPP_CONTENT_SID`; el texto sale libre. Solo llega a celulares que se unieron.
@@ -82,3 +87,14 @@ Qué funciona y qué no con los «free units»:
 - **Límites:** `INVITATION_ISSUE_PER_MINUTE` (por usuario, 300) y `INVITATION_PUBLIC_PER_MINUTE` (por IP, 30) → 429 `RATE_LIMITED`. Detrás de nginx se usa `TRUST_PROXY` (por defecto loopback y redes privadas).
 - **PDF:** cada reporte de zona lleva un QR vectorial a `/public?zone=<id>` (`PUBLIC_APP_URL` o el primer origen de confianza).
 - **Pruebas:** `INVITATIONS_TEST_DISPOSABLE_DB=1 node --test test/family/invitations.e2e.cjs` (base desechable migrada con `npm run auth:migrate`).
+
+## Avisos push del navegador (`src/push/`)
+Canal gratuito (Web Push con VAPID, sin SMS ni número de teléfono) además de SMS, WhatsApp y correo. La familia lo activa en «Su vivienda» con el interruptor **Avisarme en este celular**; el navegador solo pide permiso después de ese clic.
+
+- **Llaves:** `npm run push:keys` imprime `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`; se copian al `.env` del API (nunca a git). Sin llaves el canal queda **simulado**: se registra un celular de demostración, no sale nada a ningún servicio push y los mensajes terminan `sent_simulated`. Cambiar las llaves invalida los celulares registrados (la familia debe activar los avisos otra vez).
+- **Consentimiento (Ley 1581):** activar escribe `family_consent` (canal `push`, espejo al registro `consent_record`); apagar el último celular retira el consentimiento. `push` exige consentimiento explícito de la familia, así que el equipo de campo no lo registra. Al anonimizar un hogar se borran sus suscripciones.
+- **Cola:** `PushRoutingProvider` agrega `push` al proveedor existente. Un hogar es elegible si consintió **y** tiene al menos un celular registrado; el destinatario se muestra enmascarado («2 celulares»). Prioridad por nivel de riesgo (crítico = 1, urgencia `high` y la notificación queda en pantalla hasta que la persona reaccione), reintentos con backoff si el servicio push falla (5xx, 429, red) y, si responde 404/410, el celular se elimina y el mensaje falla sin reintentos (`subscription_expired`). El estado de entrega aparece en el tablero de mensajes como cualquier otro canal.
+- **Seguridad:** el endpoint de cada suscripción es una URL secreta: solo se aceptan https de los servicios push de Google, Mozilla, Apple y Microsoft (`PUSH_ENDPOINT_HOSTS` agrega otros), no se devuelve ni se escribe en logs, y hay un máximo de 5 celulares por hogar. El service worker solo abre rutas del mismo sitio.
+- **Endpoints (rol `family`):** `GET /api/family/push/status`, `POST /api/family/push/subscribe`, `POST /api/family/push/unsubscribe`, `POST /api/family/push/test` (botón «Enviar aviso de prueba», con texto de prueba). En el panel: canal `push` en «Nuevo envío», en el tablero de mensajes y al preparar una alerta (la aprobación encola por la misma cola).
+- **iPhone:** Apple solo permite Web Push cuando PrevIA está instalada en la pantalla de inicio (iOS 16.4 o más reciente); la pantalla lo explica paso a paso. La instalación usa `manifest.webmanifest` e íconos de `web/public/icons/` (`node scripts/gen-pwa-icons.mjs` los regenera).
+- **Pruebas:** `test/push/` (web-push simulado, cola, 404/410, simulación) en el API y `e2e/flows.spec.ts` en la web.
