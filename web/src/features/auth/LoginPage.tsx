@@ -40,8 +40,8 @@ export default function LoginPage() {
   return (
     <AccessLayout title="Iniciar sesión">
       <p className={styles.description}>
-        Entre con el correo y la contraseña de su cuenta para ver la información de su vivienda o su trabajo en la
-        prevención de desastres.
+        Entre con el correo y la contraseña de su cuenta para ver la información de su vivienda o su trabajo
+        en la prevención de desastres.
       </p>
       <form onSubmit={(e) => void onSubmit(e)} className={styles.form} aria-label="Iniciar sesión">
         <div className={styles.field}>

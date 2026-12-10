@@ -381,8 +381,8 @@ export default function PublicPage() {
                 )}
                 <p className={styles.source}>
                   Los niveles son una estimación con los datos disponibles y pueden cambiar. Si recibió una
-                  invitación para ver la información de su vivienda, ábrala con el enlace o el código QR que le
-                  entregaron.
+                  invitación para ver la información de su vivienda, ábrala con el enlace o el código QR que
+                  le entregaron.
                 </p>
               </>
             )}
