@@ -1,11 +1,19 @@
 import type { RiskLevel } from "../plan/types.js";
 import { randomUUID } from "node:crypto";
-import { ConflictException, ForbiddenException, GoneException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, GoneException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 import { PG_POOL } from "../db/db.module.js";
 import QRCode from "qrcode";
 import { auth } from "../auth/auth.js";
 import { createInvitationToken, hashInvitation } from "./invitation.js";
+
+export type InvitationStatus = "active" | "used" | "expired" | "revoked";
+interface Issued { id: string; token: string; householdId: string; propertyId: string; neighborhood: string | null;
+  approxAddress: string | null; expiresAt: Date }
+export const MAX_BATCH = 100;
+/** used wins over revoked (a consumed link stays "used" if the household was later anonymized). */
+const STATUS_SQL = `(CASE WHEN x.remaining_uses=0 THEN 'used' WHEN x.revoked_at IS NOT NULL OR x.deleted_at IS NOT NULL THEN 'revoked'
+  WHEN x.expires_at<=now() THEN 'expired' ELSE 'active' END)`;
 
 type Channel = "sms" | "whatsapp" | "email";
 type HazardType = "flood" | "landslide" | "wildfire";
@@ -42,18 +50,121 @@ export function whatToDoFor(hazard: HazardType, level: string): string[] {
 export class FamilyService {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
+  /** Issues a new invitation for one household. Any invitation still active for it is revoked (regenerate). */
   async issueInvitation(householdId: string, actor: string) {
+    const issued = await this.inTransaction((client) => this.issueIn(client, householdId, actor));
+    if (!issued) throw new NotFoundException("Hogar no disponible");
+    return this.toCard(issued);
+  }
+
+  /** Issues invitations for several households of one zone (printable batch). At most `MAX_BATCH` per call. */
+  async issueZoneBatch(zoneId: string, householdIds: string[], actor: string) {
+    const unique = [...new Set(householdIds)];
+    if (unique.length === 0 || unique.length > MAX_BATCH) {
+      throw new BadRequestException({ code: "VALIDATION_ERROR", message: `Indica entre 1 y ${MAX_BATCH} hogares` });
+    }
+    const issued = await this.inTransaction(async (client) => {
+      const { rows } = await client.query<{ household_id: string }>(`SELECT h.household_id FROM household h
+        JOIN ingestion e ON e.id=h.ingestion_id AND e.status='published' AND e.deleted_at IS NULL
+        JOIN property p ON p.ingestion_id=h.ingestion_id AND p.property_id=h.property_id AND p.deleted_at IS NULL
+        WHERE p.zone_id=$1 AND h.deleted_at IS NULL AND h.household_id = ANY($2::text[])`, [zoneId, unique]);
+      if (rows.length !== unique.length) {
+        throw new BadRequestException({ code: "VALIDATION_ERROR", message: "Algún hogar no pertenece a la zona indicada" });
+      }
+      const cards: Issued[] = [];
+      for (const id of unique) {
+        const one = await this.issueIn(client, id, actor);
+        if (one) cards.push(one);
+      }
+      return cards;
+    });
+    return { zoneId, cards: await Promise.all(issued.map((i) => this.toCard(i))) };
+  }
+
+  /** Households of a zone with the state of their latest invitation. Never returns names or contacts. */
+  async zoneInvitations(zoneId: string) {
+    const { rows } = await this.pool.query<{
+      household_id: string; property_id: string; neighborhood: string | null; approx_address: string | null;
+      invitation_id: string | null; status: InvitationStatus | null; expires_at: Date | null; used_at: Date | null; created_at: Date | null;
+    }>(`SELECT h.household_id, h.property_id, p.neighborhood, p.data->>'direccion_aprox' AS approx_address,
+          i.id AS invitation_id, i.status, i.expires_at, i.used_at, i.created_at
+        FROM household h
+        JOIN ingestion e ON e.id=h.ingestion_id AND e.status='published' AND e.deleted_at IS NULL
+        JOIN property p ON p.ingestion_id=h.ingestion_id AND p.property_id=h.property_id AND p.deleted_at IS NULL
+        LEFT JOIN LATERAL (SELECT x.id, x.expires_at, x.used_at, x.created_at, ${STATUS_SQL} AS status
+          FROM family_invitation x WHERE x.ingestion_id=h.ingestion_id AND x.household_id=h.household_id
+          ORDER BY x.created_at DESC LIMIT 1) i ON true
+        WHERE p.zone_id=$1 AND h.deleted_at IS NULL ORDER BY h.household_id LIMIT 2000`, [zoneId]);
+    const items = rows.map((r) => ({
+      householdId: r.household_id, propertyId: r.property_id, neighborhood: r.neighborhood, approxAddress: r.approx_address,
+      invitation: r.invitation_id ? {
+        id: r.invitation_id, status: r.status as InvitationStatus, createdAt: r.created_at!.toISOString(),
+        expiresAt: r.expires_at!.toISOString(), usedAt: r.used_at?.toISOString() ?? null,
+      } : null,
+    }));
+    const summary = { none: 0, active: 0, used: 0, expired: 0, revoked: 0 } as Record<InvitationStatus | "none", number>;
+    for (const item of items) summary[item.invitation?.status ?? "none"] += 1;
+    return { zoneId, summary, items };
+  }
+
+  /** Invitation history of one household (newest first). The token is never stored, so it is never listed. */
+  async householdInvitations(householdId: string) {
+    const { rows } = await this.pool.query<{ id: string; status: InvitationStatus; created_at: Date; expires_at: Date;
+      used_at: Date | null; revoked_at: Date | null; created_by: string }>(
+    `SELECT x.id, ${STATUS_SQL} AS status, x.created_at, x.expires_at, x.used_at, x.revoked_at, x.created_by
+       FROM family_invitation x JOIN ingestion e ON e.id=x.ingestion_id AND e.status='published' AND e.deleted_at IS NULL
+      WHERE x.household_id=$1 ORDER BY x.created_at DESC LIMIT 50`, [householdId]);
+    return rows.map((r) => ({
+      id: r.id, status: r.status, createdAt: r.created_at.toISOString(), expiresAt: r.expires_at.toISOString(),
+      usedAt: r.used_at?.toISOString() ?? null, revokedAt: r.revoked_at?.toISOString() ?? null, createdBy: r.created_by,
+    }));
+  }
+
+  async revokeInvitation(invitationId: string, actor: string) {
+    const { rows: [row] } = await this.pool.query<{ household_id: string }>(`UPDATE family_invitation
+      SET deleted_at=now(), revoked_at=now(), deactivated_by=$2
+      WHERE id=$1 AND deleted_at IS NULL AND remaining_uses>0 AND expires_at>now() RETURNING household_id`, [invitationId, actor]);
+    if (!row) throw new NotFoundException({ code: "NOT_FOUND", message: "La invitación no está vigente" });
+    return { id: invitationId, status: "revoked" as const };
+  }
+
+  /** Anonymous pre-check for the QR landing: whether the link still works, with no personal data. */
+  async tokenStatus(token: string) {
+    const hash = hashInvitation(token);
+    if (!hash) return { valid: false as const };
+    const { rows: [row] } = await this.pool.query<{ neighborhood: string | null; expires_at: Date }>(
+      `SELECT p.neighborhood, i.expires_at FROM family_invitation i
+         JOIN household h ON h.ingestion_id=i.ingestion_id AND h.household_id=i.household_id AND h.deleted_at IS NULL
+         JOIN ingestion e ON e.id=i.ingestion_id AND e.status='published' AND e.deleted_at IS NULL
+         LEFT JOIN property p ON p.ingestion_id=h.ingestion_id AND p.property_id=h.property_id AND p.deleted_at IS NULL
+        WHERE i.token_hash=$1 AND i.deleted_at IS NULL AND i.expires_at>now() AND i.remaining_uses>0`, [hash]);
+    return row ? { valid: true as const, neighborhood: row.neighborhood, expiresAt: row.expires_at.toISOString() } : { valid: false as const };
+  }
+
+  private async issueIn(client: PoolClient, householdId: string, actor: string): Promise<Issued | null> {
+    const { rows: [household] } = await client.query<{ ingestion_id: string; neighborhood: string | null; property_id: string;
+      approx_address: string | null }>(`SELECT h.ingestion_id, h.property_id, p.neighborhood, p.data->>'direccion_aprox' AS approx_address
+        FROM household h JOIN ingestion e ON e.id=h.ingestion_id AND e.status='published' AND e.deleted_at IS NULL
+        LEFT JOIN property p ON p.ingestion_id=h.ingestion_id AND p.property_id=h.property_id AND p.deleted_at IS NULL
+        WHERE h.household_id=$1 AND h.deleted_at IS NULL FOR UPDATE OF h`, [householdId]);
+    if (!household) return null;
+    await client.query(`UPDATE family_invitation SET deleted_at=now(), revoked_at=now(), deactivated_by=$3
+      WHERE ingestion_id=$1 AND household_id=$2 AND deleted_at IS NULL AND remaining_uses>0`, [household.ingestion_id, householdId, actor]);
     const token = createInvitationToken();
+    const { rows: [record] } = await client.query<{ id: string; expires_at: Date }>(`INSERT INTO family_invitation
+      (token_hash, ingestion_id, household_id, created_by) VALUES ($1,$2,$3,$4) RETURNING id, expires_at`,
+    [hashInvitation(token), household.ingestion_id, householdId, actor]);
+    return { id: record.id, token, householdId, propertyId: household.property_id, neighborhood: household.neighborhood,
+      approxAddress: household.approx_address, expiresAt: record.expires_at };
+  }
+
+  /** The QR only carries the URL with the one-time token in the fragment (never sent to servers or logs). */
+  private async toCard(i: Issued) {
     const frontendOrigin = (process.env.TRUSTED_ORIGINS ?? "http://localhost:5173").split(",")[0].trim();
-    const url = new URL(`/family/invitation#invitation=${token}`, frontendOrigin).toString();
-    const qrSvg = await QRCode.toString(url, { type: "svg" });
-    const { rows: [record] } = await this.pool.query<{ expires_at: Date }>(`INSERT INTO family_invitation
-      (token_hash, ingestion_id, household_id, created_by)
-      SELECT $1,h.ingestion_id,h.household_id,$3 FROM household h JOIN ingestion e ON e.id=h.ingestion_id
-      WHERE h.household_id=$2 AND h.deleted_at IS NULL AND e.status='published' AND e.deleted_at IS NULL
-      RETURNING expires_at`, [hashInvitation(token), householdId, actor]);
-    if (!record) throw new NotFoundException("Hogar no disponible");
-    return { url, qrSvg, expiresAt: record.expires_at.toISOString() };
+    const url = new URL(`/family/invitation#invitation=${i.token}`, frontendOrigin).toString();
+    const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+    return { id: i.id, householdId: i.householdId, propertyId: i.propertyId, neighborhood: i.neighborhood,
+      approxAddress: i.approxAddress, url, qrSvg, expiresAt: i.expiresAt.toISOString() };
   }
 
   async signup(token: string, email: string, password: string, name: string) {
@@ -176,7 +287,7 @@ export class FamilyService {
 
   private async consumeInvitation(client: PoolClient, hash: string): Promise<HouseholdKey> {
     const { rows: [invitation] } = await client.query<HouseholdKey>(`UPDATE family_invitation i
-      SET remaining_uses=i.remaining_uses-1 FROM household h, ingestion e
+      SET remaining_uses=i.remaining_uses-1, used_at=now() FROM household h, ingestion e
       WHERE i.token_hash=$1 AND i.deleted_at IS NULL AND i.expires_at>now() AND i.remaining_uses>0
         AND h.ingestion_id=i.ingestion_id AND h.household_id=i.household_id AND h.deleted_at IS NULL
         AND e.id=i.ingestion_id AND e.status='published' AND e.deleted_at IS NULL

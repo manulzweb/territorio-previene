@@ -70,6 +70,13 @@ export const NAV: NavItem[] = [
     roles: ['planner', 'admin'],
   },
   {
+    to: '/planner/invitations',
+    label: 'Códigos QR',
+    hint: 'Invitar familias y marcar viviendas',
+    group: 'act',
+    roles: ['planner', 'admin'],
+  },
+  {
     to: '/planner/field-team',
     label: 'Equipo de campo',
     hint: 'Quién visita cada zona',
@@ -84,6 +91,13 @@ export const NAV: NavItem[] = [
     roles: ['planner', 'admin'],
   },
   { to: '/field', label: 'Mis visitas', hint: 'Viviendas por visitar', group: 'field', roles: ['field'] },
+  {
+    to: '/field/scan',
+    label: 'Escanear vivienda',
+    hint: 'Abrir la visita con el código QR',
+    group: 'field',
+    roles: ['field'],
+  },
   {
     to: '/field/map',
     label: 'Mapa de mi zona',

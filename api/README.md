@@ -39,3 +39,10 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 - **Plantillas:** email responsive en MJML (`templates/email-layout.ts`) con una variante por nivel, compilado a HTML con `npm run templates:build` (MJML es solo dependencia de desarrollo; una prueba verifica que el HTML versionado esté al día). SMS de un solo segmento GSM-7 con enlace a `/familia`.
 - **Endpoints:** `POST /api/messages/dispatch`, `GET /api/messages/dashboard`, `GET /api/messages`, `GET /api/messages/:id`, `POST /api/messages/:id/retry`, `GET /api/messages/templates`, `GET /api/messages/templates/:channel/:level/preview` (ver `docs/contracts/openapi.yaml`).
 - **Pruebas con Redis y Postgres reales:** `MESSAGE_PG_URL=<base migrada y vacía> MESSAGE_REDIS_URL=redis://... npx vitest run test/messaging`.
+
+## Invitaciones familiares y códigos QR (`src/family/`)
+- **Seguridad:** el QR solo codifica una URL con un token UUID v7 de un solo uso en el fragmento (`#invitation=`), sin datos personales; la base guarda únicamente su hash SHA-256. Vence a las 168 h. Generar una nueva invitación revoca la vigente del hogar (regenerar). Los tokens nunca se escriben en la auditoría (`invitation.issue`, `invitation.issue_batch`, `invitation.revoke` solo guardan parámetros de ruta).
+- **Rutas:** `POST /api/households/:id/invitation`, `GET /api/households/:id/invitations`, `GET|POST /api/zones/:id/invitations` (resumen por estado y lote de hasta 100 tarjetas), `POST /api/invitations/:id/revoke`, `GET /api/invitations/:token/status` (anónima, sin datos personales). Estados: `active`, `used`, `expired`, `revoked`. Generar: planeación; consultar y revocar: planeación y admin.
+- **Límites:** `INVITATION_ISSUE_PER_MINUTE` (por usuario, 300) y `INVITATION_PUBLIC_PER_MINUTE` (por IP, 30) → 429 `RATE_LIMITED`. Detrás de nginx se usa `TRUST_PROXY` (por defecto loopback y redes privadas).
+- **PDF:** cada reporte de zona lleva un QR vectorial a `/public?zone=<id>` (`PUBLIC_APP_URL` o el primer origen de confianza).
+- **Pruebas:** `INVITATIONS_TEST_DISPOSABLE_DB=1 node --test test/family/invitations.e2e.cjs` (base desechable migrada con `npm run auth:migrate`).

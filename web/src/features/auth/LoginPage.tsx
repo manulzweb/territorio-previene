@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { Alert, Button, Input } from 'antd';
 import { useState, type FormEvent } from 'react';
 import { HOME_BY_ROLE } from '@/lib/auth/roles';
@@ -10,6 +10,7 @@ import styles from './AccessLayout.module.css';
 export default function LoginPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -25,6 +26,13 @@ export default function LoginPage() {
       };
       await signIn({ email: field('email'), password: field('password') });
       const session = await qc.fetchQuery({ ...sessionQuery, staleTime: 0 });
+      const next = sessionStorage.getItem('prevenia:next');
+      sessionStorage.removeItem('prevenia:next');
+      // Only same-origin paths of the field area (the scanned QR); anything else goes to the role home.
+      if (session?.role === 'field' && next && /^\/field(?:[/?#]|$)/.test(next)) {
+        router.history.push(next);
+        return;
+      }
       await navigate({ to: session ? HOME_BY_ROLE[session.role] : '/public' });
     } catch (err) {
       setError(
