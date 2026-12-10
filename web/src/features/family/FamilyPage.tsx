@@ -84,9 +84,16 @@ export default function FamilyPage() {
       if (Notification.permission === 'default') await Notification.requestPermission();
       if (Notification.permission === 'denied') return;
       const subscription = await registration.pushManager.getSubscription();
-      await fetch('/api/family/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify(subscription ? { subscription: subscription.toJSON() } : { simulated: true }) });
+      await fetch('/api/family/push/subscribe', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(subscription ? { subscription: subscription.toJSON() } : { simulated: true }),
+      });
       setPushEnabled(true);
-    } finally { setPushBusy(false); }
+    } finally {
+      setPushBusy(false);
+    }
   };
   const qc = useQueryClient();
   const q = useQuery(queries.familyProfile());
@@ -192,8 +199,17 @@ export default function FamilyPage() {
       </section>
       <section aria-labelledby="push-notices" className={`${styles.card} no-print`}>
         <h2 id="push-notices">Avisarme en este celular</h2>
-        <p className={styles.muted}>Reciba avisos preventivos en este navegador y puede apagarlos cuando quiera.</p>
-        <Switch aria-label="Avisarme en este celular" checked={pushEnabled} loading={pushBusy} onChange={(value) => { if (value) void enablePush(); }} />
+        <p className={styles.muted}>
+          Reciba avisos preventivos en este navegador y puede apagarlos cuando quiera.
+        </p>
+        <Switch
+          aria-label="Avisarme en este celular"
+          checked={pushEnabled}
+          loading={pushBusy}
+          onChange={(value) => {
+            if (value) void enablePush();
+          }}
+        />
       </section>
 
       <PhoneSection />
