@@ -148,3 +148,91 @@ test('family: level and what to do, printable, no technical data', async ({ page
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByRole('button', { name: 'Imprimir esta página' })).toBeHidden();
 });
+
+const INVITATION_LINK = '/family/invitation#invitation=0198a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
+
+test.describe('QR codes and invitations', () => {
+  test.skip(
+    LIVE,
+    'invitation flow is checked against the replayed API and the disposable-database API tests',
+  );
+
+  test('planner: generate a family QR, print the card, batch and revoke', async ({ page }) => {
+    // The print dialog is not scriptable: record the call and finish the job.
+    await page.addInitScript(
+      "window.printed = 0; window.print = () => { window.printed += 1; window.dispatchEvent(new Event('afterprint')); };",
+    );
+    await login(page, 'planner');
+    await page.goto('/planner/invitations');
+    await expect(page.getByRole('heading', { name: 'Códigos QR e invitaciones' })).toBeVisible();
+    const summary = page.getByRole('list', { name: 'Resumen de invitaciones' });
+    await expect(summary).toContainText('Usada');
+    await page.getByRole('button', { name: 'Generar QR del hogar HOG-00001' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Invitación familiar generada' });
+    await expect(dialog.getByText(/se muestra una sola vez/)).toBeVisible();
+    await expect(
+      dialog.getByRole('img', { name: /Código QR de la invitación del hogar HOG-00001/ }),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Imprimir tarjeta' }).click();
+    await expect.poll(() => page.evaluate('window.printed')).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('row', { name: /HOG-00001/ })).toContainText('Vigente');
+    await page.getByRole('button', { name: 'Revocar invitación del hogar HOG-00001' }).click();
+    await page.getByRole('button', { name: 'Revocar', exact: true }).last().click();
+    await expect(page.getByRole('row', { name: /HOG-00001/ })).toContainText('Revocada');
+    // Batch of the pending households.
+    await page.getByRole('button', { name: 'Marcar los pendientes' }).click();
+    await page.getByRole('button', { name: 'Generar e imprimir tarjetas' }).click();
+    await expect(page.getByRole('region', { name: 'Tarjetas generadas' })).toBeVisible();
+    await expect(page.getByRole('article', { name: /Tarjeta de invitación HOG-00003/ })).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test('admin sees invitation states but cannot issue codes', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/planner/invitations');
+    await expect(page.getByText(/Planeación genera los códigos/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Generar QR del hogar/ })).toHaveCount(0);
+  });
+
+  test('family: scanning the QR validates the link, strips the token and requires consent', async ({
+    page,
+  }) => {
+    await page.goto(INVITATION_LINK);
+    await expect(page.getByText(/Invitación válida para el barrio Villa Paraíso/)).toBeVisible();
+    expect(page.url()).not.toContain('invitation=');
+    await page.getByLabel('Su nombre (opcional)').fill('Familia Prueba');
+    await page.getByLabel('Correo electrónico').fill('family@demo.test');
+    await page.getByLabel(/Contraseña/).fill(PASSWORD);
+    const submit = page.getByRole('button', { name: 'Crear cuenta' });
+    await expect(submit).toBeDisabled();
+    await page.getByRole('checkbox', { name: /Ley\s+1581/ }).check();
+    expect(await seriousViolations(page)).toEqual([]);
+    await submit.click();
+    await expect(page.getByRole('heading', { name: 'Su vivienda', exact: true })).toBeVisible();
+  });
+
+  test('family: an expired or unknown QR explains what to do', async ({ page }) => {
+    await page.goto('/family/invitation#invitation=0198a1b2-c3d4-7e5f-8a6b-000000000000');
+    await expect(page.getByText('Este código ya no funciona')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Crear cuenta' })).toHaveCount(0);
+  });
+
+  test('field: manual code fallback opens the property visit', async ({ page }) => {
+    await login(page, 'field');
+    await page.goto('/field/scan');
+    await expect(page.getByRole('heading', { name: 'Escanear inmueble' })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Código del inmueble' }).fill('https://example.com/otra-cosa');
+    await page.getByRole('button', { name: 'Abrir visita' }).click();
+    await expect(page.getByRole('alert')).toContainText('no corresponde a un inmueble');
+    await page.getByRole('textbox', { name: 'Código del inmueble' }).fill('inm-00473');
+    await page.getByRole('button', { name: 'Abrir visita' }).click();
+    await expect(page).toHaveURL(/\/field\?property=INM-00473/);
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test('public: the QR of a zone report opens that zone', async ({ page }) => {
+    await page.goto('/public?zone=ZD-01');
+    await expect(page.getByText('Recomendaciones generales').first()).toBeVisible();
+  });
+});

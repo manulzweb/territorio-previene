@@ -40,6 +40,7 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 - **Endpoints:** `POST /api/messages/dispatch`, `GET /api/messages/dashboard`, `GET /api/messages`, `GET /api/messages/:id`, `POST /api/messages/:id/retry`, `GET /api/messages/templates`, `GET /api/messages/templates/:channel/:level/preview` (ver `docs/contracts/openapi.yaml`).
 - **Pruebas con Redis y Postgres reales:** `MESSAGE_PG_URL=<base migrada y vacía> MESSAGE_REDIS_URL=redis://... npx vitest run test/messaging`.
 
+<<<<<<< HEAD
 ## Mensajes reales: Twilio (SMS y WhatsApp) y Twilio Email/SendGrid o Resend (correo)
 
 **Cómo funciona**
@@ -75,3 +76,11 @@ Qué funciona y qué no con los «free units»:
 - **WhatsApp sandbox:** cada celular debe enviar «join <palabra>» al +1 415 523 8886 y vale 72 horas (error 63015 si no). Sin plantilla; `TWILIO_WHATSAPP_FROM=+14155238886`.
 - **Correo:** Twilio Email (SendGrid) da 3.000 correos y 100 por día; con *Single Sender* se puede enviar a cualquier dirección.
 - **Sin pasar a cuenta de pago no hay envíos a cualquier familia**: la demo debe usar los celulares verificados de las personas presentes. `TWILIO_ALLOWED_RECIPIENTS` puede contener esos mismos números para evitar errores de dedo.
+=======
+## Invitaciones familiares y códigos QR (`src/family/`)
+- **Seguridad:** el QR solo codifica una URL con un token UUID v7 de un solo uso en el fragmento (`#invitation=`), sin datos personales; la base guarda únicamente su hash SHA-256. Vence a las 168 h. Generar una nueva invitación revoca la vigente del hogar (regenerar). Los tokens nunca se escriben en la auditoría (`invitation.issue`, `invitation.issue_batch`, `invitation.revoke` solo guardan parámetros de ruta).
+- **Rutas:** `POST /api/households/:id/invitation`, `GET /api/households/:id/invitations`, `GET|POST /api/zones/:id/invitations` (resumen por estado y lote de hasta 100 tarjetas), `POST /api/invitations/:id/revoke`, `GET /api/invitations/:token/status` (anónima, sin datos personales). Estados: `active`, `used`, `expired`, `revoked`. Generar: planeación; consultar y revocar: planeación y admin.
+- **Límites:** `INVITATION_ISSUE_PER_MINUTE` (por usuario, 300) y `INVITATION_PUBLIC_PER_MINUTE` (por IP, 30) → 429 `RATE_LIMITED`. Detrás de nginx se usa `TRUST_PROXY` (por defecto loopback y redes privadas).
+- **PDF:** cada reporte de zona lleva un QR vectorial a `/public?zone=<id>` (`PUBLIC_APP_URL` o el primer origen de confianza).
+- **Pruebas:** `INVITATIONS_TEST_DISPOSABLE_DB=1 node --test test/family/invitations.e2e.cjs` (base desechable migrada con `npm run auth:migrate`).
+>>>>>>> origin/develop

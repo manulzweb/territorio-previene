@@ -188,6 +188,7 @@ describe("zone PDF report", () => {
     const pdf = await renderZoneReport(model, { compress: false });
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     expect(pdf.toString("latin1")).toMatch(/LiberationSans-Bold/); // embedded font: arrows and accents render
+    expect(pdf.toString("latin1")).toMatch(/\/URI \(http[^)]*\/public\?zone=ZA\)/); // QR links to the public zone page
     const all = await renderAllZonesReport([model], { compress: false });
     expect(all.length).toBeGreaterThan(pdf.length);
   });

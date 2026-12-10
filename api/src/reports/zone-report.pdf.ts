@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import PDFDocument from "pdfkit";
+import QRCode from "qrcode";
 import { RISK_LEVELS } from "../plan/types.js";
 import {
   bogotaDate, cop, HAZARD_LABEL, LEVEL_COLOR, LEVEL_LABEL, MEASURE_LABEL, pct, type ZoneReportModel,
@@ -63,7 +64,32 @@ function sectionTitle(doc: Doc, text: string) {
   doc.moveDown(0.5);
 }
 
-/** Ink banner with the arroyo wave and the gold sun, shared by the zone page and the all-zones cover. */
+/** Base URL of the web app (PUBLIC_APP_URL, else the first trusted origin). */
+export function publicBaseUrl(): string {
+  return (process.env.PUBLIC_APP_URL || (process.env.TRUSTED_ORIGINS ?? "http://localhost:5173").split(",")[0]).trim().replace(/\/$/, "");
+}
+
+/** Public consultation page of a zone, or of the whole city when `zoneId` is omitted. No personal data in the URL. */
+export function publicConsultationUrl(zoneId?: string): string {
+  return zoneId ? `${publicBaseUrl()}/public?zone=${encodeURIComponent(zoneId)}` : `${publicBaseUrl()}/public`;
+}
+
+/** Draws a QR as vector squares on a white card (scans from a printout and stays sharp at any zoom) and links it. */
+function drawQr(doc: Doc, url: string, x: number, y: number, size: number, caption: string) {
+  const qr = QRCode.create(url, { errorCorrectionLevel: "M" });
+  const n = qr.modules.size;
+  const quiet = 2;
+  const cell = size / (n + quiet * 2);
+  doc.roundedRect(x, y, size, size, 4).fill("#FFFFFF");
+  doc.fillColor(BRAND);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (qr.modules.get(r, c)) doc.rect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell + 0.2, cell + 0.2).fill();
+  }
+  doc.link(x, y, size, size, url);
+  doc.font(FONT).fontSize(6.5).fillColor("#A9BDC0").text(caption, x - 6, y + size + 3, { width: size + 12, align: "center" });
+}
+
+/** Ink banner with the arroyo wave, shared by the zone page and the all-zones cover. */
 function banner(doc: Doc) {
   const w = doc.page.width;
   doc.rect(0, 0, w, 92).fill(BRAND);
@@ -79,7 +105,6 @@ function banner(doc: Doc) {
   doc.moveTo(0, 88).lineWidth(2).strokeColor(GLOW);
   for (let x = 0; x < w; x += 60) doc.bezierCurveTo(x + 15, 80, x + 45, 96, x + 60, 88);
   doc.stroke();
-  doc.circle(w - MARGIN - 6, 34, 9).fill(GOLD);
   doc.rect(0, 0, 6, 92).fill(GOLD);
 }
 
@@ -87,9 +112,10 @@ function header(doc: Doc, m: ZoneReportModel) {
   banner(doc);
   doc.font(BOLD).fontSize(10).fillColor(GLOW).text("PrevIA · Territorio Previene", MARGIN, 22);
   doc.font(BOLD).fontSize(20).fillColor("#FFFFFF")
-    .text(`${m.zone.zoneName ?? m.zone.zoneId}`, MARGIN, 38, { width: width(doc), ellipsis: true, lineBreak: false });
+    .text(`${m.zone.zoneName ?? m.zone.zoneId}`, MARGIN, 38, { width: width(doc) - 90, ellipsis: true, lineBreak: false });
   doc.font(FONT).fontSize(10).fillColor("#A9BDC0")
-    .text(`Zona ${m.zone.zoneId} · Amenaza: ${m.hazardLabel} · Prioridad ${m.zone.priority} de ${m.zoneCount}`, MARGIN, 66);
+    .text(`Zona ${m.zone.zoneId} · Amenaza: ${m.hazardLabel} · Prioridad ${m.zone.priority} de ${m.zoneCount}`, MARGIN, 66, { width: width(doc) - 90 });
+  drawQr(doc, publicConsultationUrl(m.zone.zoneId), doc.page.width - MARGIN - 56, 10, 56, "Consulta pública");
   doc.y = 110;
   doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(
     `Generado el ${bogotaDate(m.generatedAt)} (hora de Bogotá) · Edición ${m.ingestionId} · Perfil de riesgo ${m.methodId} · Plan ${m.planId}`,
@@ -297,7 +323,8 @@ export async function renderAllZonesReport(models: ZoneReportModel[], opts: Rend
   const first = models[0];
   banner(doc);
   doc.font(BOLD).fontSize(10).fillColor(GLOW).text("PrevIA · Territorio Previene", MARGIN, 22);
-  doc.font(BOLD).fontSize(20).fillColor("#FFFFFF").text("Riesgo y plan de prevención por zona", MARGIN, 38);
+  doc.font(BOLD).fontSize(20).fillColor("#FFFFFF").text("Riesgo y plan de prevención por zona", MARGIN, 38, { width: width(doc) - 90 });
+  drawQr(doc, publicConsultationUrl(), doc.page.width - MARGIN - 56, 10, 56, "Consulta pública");
   doc.y = 110;
   if (first) {
     doc.font(FONT).fontSize(8.5).fillColor(MUTED).text(

@@ -17,6 +17,8 @@ async function bootstrap() {
       crossOriginResourcePolicy: { policy: "same-site" },
     }),
   );
+  // req.ip must be the real client behind the nginx proxy (rate limits on public invitation routes).
+  app.getHttpAdapter().getInstance().set("trust proxy", process.env.TRUST_PROXY ?? "loopback,uniquelocal");
   app.use(originGuard(trustedOrigins));
   app.enableCors({ origin: trustedOrigins, credentials: true });
   await app.listen(process.env.PORT ?? 3000);

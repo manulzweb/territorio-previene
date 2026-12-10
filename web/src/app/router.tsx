@@ -36,6 +36,8 @@ function Message({ code, title, text }: { code: string; title: string; text: str
   );
 }
 
+export const NEXT_KEY = 'prevenia:next';
+
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: () => (
     <ErrorBoundary scope="root">
@@ -47,9 +49,13 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 });
 
 /** Complementary guard: real authorization is the backend's (401/403). */
-async function requireRole(qc: QueryClient, allowed: readonly Role[]): Promise<Session> {
+async function requireRole(qc: QueryClient, allowed: readonly Role[], next?: string): Promise<Session> {
   const s = await ensureSession(qc);
-  if (!s) throw redirect({ to: '/login' });
+  if (!s) {
+    // A scanned QR (e.g. /field?property=INM-1) must survive the sign-in: LoginPage reads this once.
+    if (next) sessionStorage.setItem(NEXT_KEY, next);
+    throw redirect({ to: '/login' });
+  }
   if (!allowed.includes(s.role)) throw redirect({ to: '/403' });
   return s;
 }
@@ -148,6 +154,11 @@ const reportsRoute = createRoute({
   path: '/reports',
   component: lazyRouteComponent(() => import('@/features/compliance/ReportsPage')),
 });
+const invitationsRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/invitations',
+  component: lazyRouteComponent(() => import('@/features/qr/InvitationsPage')),
+});
 const fieldTeamRoute = createRoute({
   getParentRoute: () => plannerRoute,
   path: '/field-team',
@@ -226,7 +237,9 @@ const accountSessions = createRoute({
 const fieldRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/field',
-  beforeLoad: async ({ context }) => ({ session: await requireRole(context.queryClient, ROUTE_ROLES.field) }),
+  beforeLoad: async ({ context, location }) => ({
+    session: await requireRole(context.queryClient, ROUTE_ROLES.field, location.href),
+  }),
   component: function Field() {
     const { session } = fieldRoute.useRouteContext();
     return <Shell session={session} />;
@@ -235,7 +248,14 @@ const fieldRoute = createRoute({
 const fieldIndex = createRoute({
   getParentRoute: () => fieldRoute,
   path: '/',
+  // `property`: opened by scanning the QR label of a property (`/field?property=INM-00473`).
+  validateSearch: z.object({ property: z.string().max(40).optional().catch(undefined) }),
   component: lazyRouteComponent(() => import('@/features/compliance/FieldVisitsPage')),
+});
+const fieldScan = createRoute({
+  getParentRoute: () => fieldRoute,
+  path: '/scan',
+  component: lazyRouteComponent(() => import('@/features/qr/ScanPage')),
 });
 const fieldMap = createRoute({
   getParentRoute: () => fieldRoute,
@@ -324,11 +344,12 @@ const routeTree = rootRoute.addChildren([
     indicatorsRoute,
     communicationsRoute,
     reportsRoute,
+    invitationsRoute,
     fieldTeamRoute,
   ]),
   adminRoute.addChildren([adminIndex, adminIngestions, adminSessions, adminUsers, adminMessages, adminAudit]),
   accountRoute.addChildren([accountSessions]),
-  fieldRoute.addChildren([fieldIndex, fieldMap]),
+  fieldRoute.addChildren([fieldIndex, fieldScan, fieldMap]),
   familyRoute.addChildren([familyIndex, familyDevices]),
   familyInvitation,
   legacyFamily,

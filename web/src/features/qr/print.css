@@ -1,0 +1,16 @@
+/* Printing of QR cards: only the portal root is shown; the app and any open dialog are hidden. */
+.qr-print-root {
+  display: none;
+}
+@media print {
+  body.qr-printing > *:not(.qr-print-root) {
+    display: none !important;
+  }
+  body.qr-printing > .qr-print-root {
+    display: block !important;
+  }
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+}
