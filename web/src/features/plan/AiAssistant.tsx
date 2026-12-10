@@ -62,20 +62,30 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo 
 export function ZoneAiBrief({ zoneId }: { zoneId: string }) {
   const status = useAiStatus();
   const brief = useMutation({
-    mutationFn: (kind: 'explain' | 'notice') => aiFetch<AiAnswer>(`/zones/${encodeURIComponent(zoneId)}/brief`, { kind }),
+    mutationFn: (kind: 'explain' | 'notice') =>
+      aiFetch<AiAnswer>(`/zones/${encodeURIComponent(zoneId)}/brief`, { kind }),
   });
   if (status.data && !status.data.configured) return null;
   return (
     <PlanningSection title="PrevIA powered by QVAC · asistente de IA local">
       <div className={styles.stack}>
         <p className={styles.muted}>
-          El modelo corre en infraestructura propia y solo recibe cifras agregadas de la zona, sin datos personales.
+          El modelo corre en infraestructura propia y solo recibe cifras agregadas de la zona, sin datos
+          personales.
         </p>
         <div className={styles.line}>
-          <Button loading={brief.isPending && brief.variables === 'explain'} disabled={brief.isPending} onClick={() => brief.mutate('explain')}>
+          <Button
+            loading={brief.isPending && brief.variables === 'explain'}
+            disabled={brief.isPending}
+            onClick={() => brief.mutate('explain')}
+          >
             Explicar la prioridad
           </Button>
-          <Button loading={brief.isPending && brief.variables === 'notice'} disabled={brief.isPending} onClick={() => brief.mutate('notice')}>
+          <Button
+            loading={brief.isPending && brief.variables === 'notice'}
+            disabled={brief.isPending}
+            onClick={() => brief.mutate('notice')}
+          >
             Borrador de aviso a familias
           </Button>
         </div>
@@ -117,7 +127,8 @@ export function PlanAiAsk() {
 export function NoticeDraft({ zoneId }: { zoneId: string | undefined }) {
   const status = useAiStatus();
   const brief = useMutation({
-    mutationFn: (id: string) => aiFetch<AiAnswer>(`/zones/${encodeURIComponent(id)}/brief`, { kind: 'notice' }),
+    mutationFn: (id: string) =>
+      aiFetch<AiAnswer>(`/zones/${encodeURIComponent(id)}/brief`, { kind: 'notice' }),
   });
   if (!status.data?.configured) return null;
   return (

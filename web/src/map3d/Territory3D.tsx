@@ -24,7 +24,6 @@ import { prefersReducedMotion } from './capability';
 import { RiskColumnsLayer, type ColumnInput } from './RiskColumnsLayer';
 import styles from './Territory3D.module.css';
 
-
 const COLUMNS_LAYER_ID = 'risk-columns';
 const TILT = 55;
 const FRAME_PADDING = { top: 70, bottom: 90, left: 50, right: 50 };
