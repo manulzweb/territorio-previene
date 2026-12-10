@@ -1,5 +1,6 @@
 @import '@fontsource-variable/inter';
 @import './theme/civic.css';
+@import './theme/fluid.css';
 
 @layer base {
   *,

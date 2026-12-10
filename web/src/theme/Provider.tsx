@@ -36,6 +36,8 @@ const baseTheme: ThemeConfig = {
     motionDurationMid: civic.motion.normal,
     motionDurationSlow: civic.motion.overlay,
     motionEaseOut: civic.motion.easing,
+    motionEaseOutCirc: civic.motion.easing,
+    motionEaseInOut: civic.motion.easingInOut,
   },
   components: {
     Button: { primaryShadow: 'none', dangerShadow: 'none', fontWeight: 600 },
@@ -50,7 +52,7 @@ const reducedTheme: ThemeConfig = { ...baseTheme, token: { ...baseTheme.token, m
 export function CivicThemeProvider({ children }: { children: ReactNode }) {
   const reduced = useSyncExternalStore(subscribeToMotionPreference, shouldReduceMotion, () => false);
   return (
-    <ConfigProvider locale={esES} theme={reduced ? reducedTheme : baseTheme}>
+    <ConfigProvider locale={esES} theme={reduced ? reducedTheme : baseTheme} wave={{ disabled: true }}>
       <style href="previa-civic-tokens" precedence="default">
         {civicCss}
       </style>

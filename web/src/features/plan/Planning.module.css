@@ -189,9 +189,11 @@
   text-align: start;
   cursor: pointer;
 }
-.sortLabel:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .sortLabel:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .detailTable th {
   position: sticky;

@@ -15,7 +15,19 @@ export const civic = {
   font: "'Inter Variable', Inter, system-ui, sans-serif",
   radius: { small: 4, medium: 6, large: 8 },
   spacing: [4, 8, 12, 16, 24, 32, 40, 48],
-  motion: { fast: '120ms', normal: '180ms', overlay: '240ms', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  // Motion follows Apple's fluid-interface guidance (via Emil Kowalski's skills):
+  // strong ease-out for anything entering or responding to a press, a strong
+  // ease-in-out for elements moving on screen, and the iOS sheet curve for drawers.
+  motion: {
+    press: '140ms',
+    fast: '120ms',
+    normal: '180ms',
+    overlay: '240ms',
+    drawer: '320ms',
+    easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    easingInOut: 'cubic-bezier(0.77, 0, 0.175, 1)',
+    easingDrawer: 'cubic-bezier(0.32, 0.72, 0, 1)',
+  },
 } as const;
 
 // These fills also appear on the map and in charts. Medium and high use
@@ -87,7 +99,11 @@ const cssTokens: Record<string, string> = {
   'motion-fast': civic.motion.fast,
   'motion-normal': civic.motion.normal,
   'motion-overlay': civic.motion.overlay,
+  'motion-press': civic.motion.press,
+  'motion-drawer': civic.motion.drawer,
   'motion-easing': civic.motion.easing,
+  'motion-easing-in-out': civic.motion.easingInOut,
+  'motion-easing-drawer': civic.motion.easingDrawer,
 };
 
 export const civicCss = `:root {${Object.entries(cssTokens)
