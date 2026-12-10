@@ -52,6 +52,7 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 **Configurar en Dokploy** (aplicación de la API; las mismas variables están en `docker-compose.yml`)
 1. `APP_MODE=production`, `BETTER_AUTH_SECRET`, `PHONE_ENCRYPTION_KEY`, `BETTER_AUTH_URL` y `TWILIO_WEBHOOK_BASE_URL` con el dominio público HTTPS (Twilio debe poder llegar a `/api/webhooks/twilio/status`).
 2. Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, y `TWILIO_MESSAGING_SERVICE_SID` (o `TWILIO_SMS_FROM`). Opcional `TWILIO_VERIFY_SERVICE_SID`.
+   Para SMS con Brevo, usa `SMS_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_SMS_SENDER` y opcionalmente `BREVO_ALLOWED_RECIPIENTS`.
 3. WhatsApp: `TWILIO_WHATSAPP_FROM` (+ `TWILIO_WHATSAPP_CONTENT_SID` con la plantilla aprobada).
 4. Correo: `EMAIL_PROVIDER=sendgrid` + `SENDGRID_API_KEY` + `EMAIL_FROM` (Twilio Email), o `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`.
 5. Redesplegar y abrir el tablero de mensajes: cada canal debe decir «real». Un canal sin credenciales sigue en «simulación».
