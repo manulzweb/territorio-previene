@@ -1,6 +1,6 @@
 # Handoff: Web Push (notificaciones push del navegador)
 
-Branch: `claude/project-thread-1hfhph` (base: `develop`). PR: draft, number below once opened.
+Branch: `claude/project-thread-1hfhph` (base: `develop`). PR: #28 (draft).
 Started: 2026-12-10 11:17 AM Bogotá. Estimated finish: 2:00 PM Bogotá.
 
 ## Goal
