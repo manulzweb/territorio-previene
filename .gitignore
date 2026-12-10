@@ -17,3 +17,7 @@ frontend/.env
 # Material privado del reto (no subir)
 hackaton/
 nosubir.txt
+
+# Local agent/tool settings
+.claude/settings.local.json
+.impeccable/config.local.json
