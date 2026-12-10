@@ -121,7 +121,7 @@ test('admin: data quality report of the published edition', async ({ page }) => 
 
 test('family: level and what to do, printable, no technical data', async ({ page }) => {
   await login(page, 'family');
-  await expect(page.getByRole('heading', { name: 'Ficha para la familia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Su vivienda', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Qué hacer' })).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/puntaje/i);
   expect(await seriousViolations(page)).toEqual([]);

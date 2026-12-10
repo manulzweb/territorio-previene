@@ -80,7 +80,7 @@ describe('P-02 rain alerts and simulated notifications', () => {
 describe('P-03 family sheet', () => {
   it('shows level, what to do and consent; printable; no technical score', async () => {
     renderApp('/family', 'family');
-    const sheet = await screen.findByRole('article', { name: 'Ficha para la familia' }, T);
+    const sheet = await screen.findByRole('article', { name: 'Su vivienda' }, T);
     for (const t of family.whatToDo) expect(within(sheet).getByText(t)).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Imprimir ficha' })).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent(/puntaje/i);

@@ -82,16 +82,16 @@ export default function FamilyPage() {
         const urgent = profile.level === 'high' || profile.level === 'critical';
         const updatedAt = (profile as { updatedAt?: string }).updatedAt;
         return (
-          <article aria-label="Ficha para la familia" className={styles.profile}>
+          <article aria-label="Su vivienda" className={styles.profile}>
             <header className={styles.intro}>
-              <h1>Ficha para la familia</h1>
+              <h1>Su vivienda</h1>
               <p>
                 <EnvironmentOutlined aria-hidden /> Barrio {profile.neighborhood}
               </p>
             </header>
 
             <section aria-labelledby="family-risk" className={styles.status} data-level={profile.level}>
-              <p className={styles.statusEyebrow}>Su vivienda tiene</p>
+              <p className={styles.statusEyebrow}>Nivel de riesgo</p>
               <h2 id="family-risk" className={styles.statusTitle}>
                 {message.title}
               </h2>
