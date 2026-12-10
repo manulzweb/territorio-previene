@@ -121,6 +121,13 @@ export const NAV: NavItem[] = [
     roles: ['admin'],
   },
   {
+    to: '/admin/users',
+    label: 'Usuarios',
+    hint: 'Crear, desactivar y restaurar cuentas',
+    group: 'control',
+    roles: ['admin'],
+  },
+  {
     to: '/admin/sessions',
     label: 'Quién está conectado',
     hint: 'Sesiones abiertas',

@@ -1,7 +1,7 @@
 import { ConfigProvider, type ThemeConfig } from 'antd';
 import esES from 'antd/locale/es_ES';
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { civic, civicCss } from './tokens';
+import { brandPalette, civic, civicCss } from './tokens';
 
 const motionQuery = '(prefers-reduced-motion: reduce)';
 
@@ -38,7 +38,13 @@ const baseTheme: ThemeConfig = {
     fontFamily: civic.font,
     fontSize: 14,
     borderRadius: civic.radius.medium,
-    controlHeight: 36,
+    borderRadiusLG: civic.radius.large,
+    borderRadiusSM: civic.radius.small,
+    colorLink: civic.action,
+    colorBgElevated: civic.surface,
+    colorFillAlter: '#efe7d7',
+    fontFamilyCode: "ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    controlHeight: 38,
     motionDurationFast: civic.motion.fast,
     motionDurationMid: civic.motion.normal,
     motionDurationSlow: civic.motion.overlay,
@@ -47,10 +53,19 @@ const baseTheme: ThemeConfig = {
     motionEaseInOut: civic.motion.easingInOut,
   },
   components: {
-    Button: { primaryShadow: 'none', dangerShadow: 'none', fontWeight: 600 },
-    Table: { headerBg: civic.background, cellPaddingBlock: 10 },
-    Modal: { borderRadiusLG: civic.radius.large },
+    Button: { primaryShadow: 'none', dangerShadow: 'none', fontWeight: 650, defaultShadow: 'none' },
+    Table: {
+      headerBg: '#efe7d7',
+      headerColor: brandPalette.ink,
+      cellPaddingBlock: 10,
+      borderColor: civic.border,
+    },
+    Modal: { borderRadiusLG: civic.radius.large, headerBg: civic.surface },
     Drawer: { paddingLG: 24 },
+    Segmented: { itemSelectedBg: brandPalette.ink, itemSelectedColor: '#ffffff', trackBg: '#efe7d7' },
+    Tag: { defaultBg: '#efe7d7', defaultColor: civic.text },
+    Steps: { colorPrimary: brandPalette.ink },
+    Progress: { defaultColor: brandPalette.arroyo },
   },
 };
 

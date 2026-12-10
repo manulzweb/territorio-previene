@@ -14,10 +14,10 @@
  */
 
 :root {
-  --material-chrome-bg: rgb(255 255 255 / 0.78);
+  --material-chrome-bg: rgb(255 253 248 / 0.8);
   --material-chrome-border: rgb(255 255 255 / 0.6);
   --material-chrome-filter: blur(16px) saturate(180%);
-  --material-chrome-shadow: 0 0.25rem 1rem rgb(23 43 58 / 0.12);
+  --material-chrome-shadow: 0 0.25rem 1rem rgb(11 46 58 / 0.14);
 }
 
 /* Typography: size-specific tracking and leading. */

@@ -6,7 +6,7 @@ export function AccessLayout({ title, children }: { title: string; children: Rea
   return (
     <main className={styles.layout}>
       <div className={styles.identity}>
-        <Brand />
+        <Brand tone="dark" />
       </div>
       <section className={styles.surface} aria-labelledby="access-title">
         <h1 id="access-title">{title}</h1>
