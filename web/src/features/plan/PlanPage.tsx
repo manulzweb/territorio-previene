@@ -297,7 +297,7 @@ export default function PlanPage() {
     <PageContainer>
       <PageHeader
         title="Plan de prevención por zona"
-        description="Medidas y orden de intervención basados en el riesgo calculado con OFICIAL-1."
+        description="Qué hacer en cada zona y en qué orden, según el nivel de riesgo de sus viviendas."
         actions={
           <Button
             icon={<DownloadOutlined />}
