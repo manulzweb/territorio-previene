@@ -4,6 +4,7 @@ import type { MessageChannel } from "./templates/renderer.js";
 import { type EmailSender, emailSenderFromEnv } from "./email-sender.js";
 import { ProviderError } from "./provider-error.js";
 import { TwilioClient, twilioConfigFromEnv } from "./twilio.js";
+import { MetaWhatsAppClient, metaWhatsAppConfigFromEnv } from "./meta-whatsapp.js";
 
 export { ProviderError };
 
@@ -70,6 +71,7 @@ export class LiveProvider implements MessageProvider {
     private readonly twilio: TwilioClient | null,
     private readonly email: EmailSender | null,
     private readonly fallback: SimulatedProvider = new SimulatedProvider(),
+    private readonly metaWhatsApp: MetaWhatsAppClient | null = null,
   ) {}
 
   get simulated() {
@@ -79,7 +81,7 @@ export class LiveProvider implements MessageProvider {
   simulatedFor(channel: MessageChannel) {
     if (channel === "push") return true;
     if (channel === "email") return !this.email;
-    return channel === "sms" ? !this.twilio?.canSendSms : !this.twilio?.canSendWhatsapp;
+    return channel === "sms" ? !this.twilio?.canSendSms : !(this.twilio?.canSendWhatsapp || this.metaWhatsApp?.canSend);
   }
 
   async send(message: OutgoingMessage): Promise<SendResult> {
@@ -91,6 +93,9 @@ export class LiveProvider implements MessageProvider {
       return { providerMessageId: id };
     }
     const channel = message.channel === "sms" || message.channel === "whatsapp" ? message.channel : "sms";
+    if (channel === "whatsapp" && this.metaWhatsApp?.canSend) {
+      return { providerMessageId: await this.metaWhatsApp.sendMessage(message.recipient, message.text, message.whatsappTemplate) };
+    }
     const sid = await this.twilio!.sendMessage({ channel, to: message.recipient, body: message.text,
       whatsappTemplate: message.whatsappTemplate });
     return { providerMessageId: sid };
@@ -103,10 +108,12 @@ export function providerFromEnv(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch 
   // Real delivery needs APP_MODE=production and credentials. Without them everything is simulated and marked "PRUEBA".
   if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated") return simulated;
   const twilioConfig = twilioConfigFromEnv(env);
+  const metaWhatsApp = env.WHATSAPP_PROVIDER === "meta" ? metaWhatsAppConfigFromEnv(env) : null;
   const email = emailSenderFromEnv(env, fetchImpl);
-  if (!twilioConfig && !email) {
+  if (!twilioConfig && !metaWhatsApp && !email) {
     new Logger("MessageProvider").warn("APP_MODE=production but no Twilio/email credentials: messages are SIMULATED");
     return simulated;
   }
-  return new LiveProvider(twilioConfig ? new TwilioClient(twilioConfig, fetchImpl) : null, email, simulated);
+  return new LiveProvider(twilioConfig ? new TwilioClient(twilioConfig, fetchImpl) : null, email, simulated,
+    metaWhatsApp ? new MetaWhatsAppClient(metaWhatsApp, fetchImpl) : null);
 }
