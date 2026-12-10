@@ -14,7 +14,7 @@ import styles from './Shell.module.css';
 
 export function Brand({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   return (
-    <Link to="/" className={styles.brand} data-tone={tone} aria-label="PrevIA, inicio">
+    <Link to="/" className={styles.brand} data-tone={tone}>
       <LogoMark size={36} />
       <span className={styles.brandText}>
         <strong>
