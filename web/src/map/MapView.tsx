@@ -11,7 +11,8 @@ import MapGL, {
   type MapRef,
 } from 'react-map-gl/maplibre';
 import styles from './Map.module.css';
-import { resolveMapStyle } from './baseStyle';
+import { useBasemap } from './basemap';
+import { BasemapNotice } from './BasemapNotice';
 import type { Bounds } from './geo';
 
 setWorkerUrl(`${import.meta.env.BASE_URL}maplibre/maplibre-gl-worker.mjs`);
@@ -63,7 +64,7 @@ export default function MapView({
   pitch = 0,
 }: MapViewProps) {
   const ref = useRef<MapRef>(null);
-  const style = useMemo(resolveMapStyle, []);
+  const basemap = useBasemap();
   const camera = useMemo(() => ({ pitch, bearing: pitch ? -17 : 0 }), [pitch]);
   useEffect(() => {
     if (!fitBounds || !ref.current) return;
@@ -93,7 +94,9 @@ export default function MapView({
         ref={ref}
         initialViewState={{ ...INITIAL, ...camera }}
         maxPitch={70}
-        mapStyle={style}
+        mapStyle={basemap.style}
+        onError={basemap.onError}
+        onSourceData={basemap.onSourceData}
         style={{ width: '100%', height: '100%' }}
         onLoad={() =>
           fitBounds &&
@@ -119,6 +122,7 @@ export default function MapView({
         {children}
         <DeckOverlay layers={deckLayers} onClick={onPick} getTooltip={tooltip} />
       </MapGL>
+      <BasemapNotice basemap={basemap} />
     </div>
   );
 }
