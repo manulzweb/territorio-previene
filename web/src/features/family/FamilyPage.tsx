@@ -14,7 +14,7 @@ import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import { RISK_LEVELS, type FamilyProfile, type HazardType, type RiskLevel } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
-import { QueryBoundary } from '@/ui/states';
+import { CitizenError, CitizenLoading } from './CitizenState';
 import styles from './FamilyPage.module.css';
 
 /** What the hazard means for a household, in everyday words. */
@@ -54,6 +54,10 @@ const CHANNELS: { id: ConsentChannel; label: string; name: string }[] = [
   { id: 'email', label: 'Correo electrónico', name: 'correo electrónico' },
 ];
 
+/** The source data writes "Sin dato" when the neighborhood is unknown. */
+const hasNeighborhood = (name: string | null | undefined): name is string =>
+  Boolean(name && name.trim() && name.trim().toLowerCase() !== 'sin dato');
+
 function LevelScale({ level }: { level: RiskLevel }) {
   return (
     <ol className={styles.scale} aria-label="Escala de riesgo, de bajo a crítico">
@@ -75,105 +79,125 @@ export default function FamilyPage() {
       unwrap(await api.POST('/family/consent', { body: b })),
     onSuccess: (data) => qc.setQueryData(queries.familyProfile().queryKey, data),
   });
+  if (q.isPending) return <CitizenLoading label="Cargando la ficha de su vivienda…" />;
+  if (q.error || !q.data)
+    return (
+      <CitizenError
+        error={q.error}
+        onRetry={() => void q.refetch()}
+        notFound={{
+          title: 'Su ficha todavía no está lista',
+          text: 'Estamos actualizando la información de su barrio. Vuelva a entrar más tarde.',
+        }}
+      />
+    );
+  const profile = q.data;
+  const message = LEVEL_MESSAGE[profile.level];
+  const urgent = profile.level === 'high' || profile.level === 'critical';
+  const updatedAt = (profile as { updatedAt?: string }).updatedAt;
   return (
-    <QueryBoundary query={q}>
-      {(profile) => {
-        const message = LEVEL_MESSAGE[profile.level];
-        const urgent = profile.level === 'high' || profile.level === 'critical';
-        const updatedAt = (profile as { updatedAt?: string }).updatedAt;
-        return (
-          <article aria-label="Su vivienda" className={styles.profile}>
-            <header className={styles.intro}>
-              <h1>Su vivienda</h1>
-              <p>
-                <EnvironmentOutlined aria-hidden /> Barrio {profile.neighborhood}
-              </p>
-            </header>
+    <article aria-label="Su vivienda" className={styles.profile}>
+      <header className={styles.intro}>
+        <h1>Su vivienda</h1>
+        <p>
+          <EnvironmentOutlined aria-hidden />{' '}
+          {hasNeighborhood(profile.neighborhood) ? `Barrio ${profile.neighborhood}` : profile.zoneName}
+        </p>
+      </header>
 
-            <section aria-labelledby="family-risk" className={styles.status} data-level={profile.level}>
-              <p className={styles.statusEyebrow}>Nivel de riesgo</p>
-              <h2 id="family-risk" className={styles.statusTitle}>
-                {message.title}
-              </h2>
-              <p className={styles.statusText}>
-                Está en una zona que {HAZARD_PLAIN[profile.hazardType]}. {message.text}
-              </p>
-              <LevelScale level={profile.level} />
-            </section>
+      <section aria-labelledby="family-risk" className={styles.status} data-level={profile.level}>
+        <p className={styles.statusEyebrow}>Nivel de riesgo</p>
+        <h2 id="family-risk" className={styles.statusTitle}>
+          {message.title}
+        </h2>
+        <p className={styles.statusText}>
+          Está en una zona que {HAZARD_PLAIN[profile.hazardType]}. {message.text}
+        </p>
+        <LevelScale level={profile.level} />
+      </section>
 
-            {urgent && (
-              <a href="tel:123" className={`${styles.call} no-print`}>
-                <PhoneOutlined aria-hidden /> Llamar a emergencias · 123
-              </a>
-            )}
+      {urgent && (
+        <a href="tel:123" className={`${styles.call} no-print`}>
+          <PhoneOutlined aria-hidden /> Llamar a emergencias · 123
+        </a>
+      )}
 
-            <section aria-labelledby="what-to-do" className={styles.card}>
-              <h2 id="what-to-do">Qué hacer ahora</h2>
-              <ol className={styles.steps}>
-                {profile.whatToDo.map((item) => (
-                  <li key={item}>
-                    <span className={styles.stepIcon} aria-hidden>
-                      {stepIcon(item)}
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
+      <section aria-labelledby="what-to-do" className={styles.card}>
+        <h2 id="what-to-do">Qué hacer ahora</h2>
+        <ol className={styles.steps}>
+          {profile.whatToDo.map((item) => (
+            <li key={item}>
+              <span className={styles.stepIcon} aria-hidden>
+                {stepIcon(item)}
+              </span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-            <section aria-labelledby="notices" className={`${styles.card} no-print`}>
-              <h2 id="notices">¿Le avisamos cuando llueva fuerte?</h2>
-              <p className={styles.muted}>
-                Elija por dónde. Solo le escribimos si usted lo activa, y puede apagarlo cuando quiera.
-              </p>
-              <ul className={styles.channels}>
-                {CHANNELS.map((channel) => {
-                  const accepted =
-                    profile.consents.find(({ channel: id }) => id === channel.id)?.accepted ?? false;
-                  return (
-                    <li key={channel.id}>
-                      <span>{channel.label}</span>
-                      <Switch
-                        aria-label={`Aceptar mensajes de aviso por ${channel.name}`}
-                        checked={accepted}
-                        loading={consent.isPending && consent.variables.channel === channel.id}
-                        disabled={consent.isPending}
-                        onChange={(value) => consent.mutate({ channel: channel.id, accepted: value })}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-              {consent.error && <Alert type="error" title={consent.error.message} showIcon />}
-            </section>
+      <section aria-labelledby="notices" className={`${styles.card} no-print`}>
+        <h2 id="notices">¿Le avisamos cuando llueva fuerte?</h2>
+        <p className={styles.muted}>
+          Elija por dónde. Solo le escribimos si usted lo activa, y puede apagarlo cuando quiera.
+        </p>
+        <ul className={styles.channels}>
+          {CHANNELS.map((channel) => {
+            const accepted = profile.consents.find(({ channel: id }) => id === channel.id)?.accepted ?? false;
+            return (
+              <li key={channel.id}>
+                <span>{channel.label}</span>
+                <Switch
+                  aria-label={`Aceptar mensajes de aviso por ${channel.name}`}
+                  checked={accepted}
+                  loading={consent.isPending && consent.variables.channel === channel.id}
+                  disabled={consent.isPending}
+                  onChange={(value) => consent.mutate({ channel: channel.id, accepted: value })}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        <p role="status" className={styles.muted}>
+          {consent.isSuccess && !consent.isPending
+            ? consent.variables.accepted
+              ? `Listo. Le avisaremos por ${CHANNELS.find((c) => c.id === consent.variables.channel)?.name ?? 'ese medio'}.`
+              : `Listo. Ya no le escribiremos por ${CHANNELS.find((c) => c.id === consent.variables.channel)?.name ?? 'ese medio'}.`
+            : ''}
+        </p>
+        {consent.error && (
+          <Alert
+            type="error"
+            title="No pudimos guardar el cambio. Revise su conexión e intente de nuevo."
+            showIcon
+          />
+        )}
+      </section>
 
-            <section aria-labelledby="contacts" className={styles.card}>
-              <h2 id="contacts">Teléfonos útiles</h2>
-              <ul className={styles.contacts}>
-                <li>
-                  <span>Emergencias</span>
-                  <a href="tel:123">123</a>
-                </li>
-                <li>
-                  <span>Bomberos</span>
-                  <a href="tel:119">119</a>
-                </li>
-                <li>
-                  <span>Cruz Roja</span>
-                  <a href="tel:132">132</a>
-                </li>
-              </ul>
-            </section>
+      <section aria-labelledby="contacts" className={styles.card}>
+        <h2 id="contacts">Teléfonos útiles</h2>
+        <ul className={styles.contacts}>
+          <li>
+            <span>Emergencias</span>
+            <a href="tel:123">123</a>
+          </li>
+          <li>
+            <span>Bomberos</span>
+            <a href="tel:119">119</a>
+          </li>
+          <li>
+            <span>Cruz Roja</span>
+            <a href="tel:132">132</a>
+          </li>
+        </ul>
+      </section>
 
-            <div className={styles.actions}>
-              <button type="button" className={`${styles.print} no-print`} onClick={() => window.print()}>
-                <PrinterOutlined aria-hidden /> Imprimir ficha
-              </button>
-              {updatedAt && <p className={styles.muted}>Actualizada el {formatDateTime(updatedAt)}</p>}
-            </div>
-          </article>
-        );
-      }}
-    </QueryBoundary>
+      <div className={styles.actions}>
+        <button type="button" className={`${styles.print} no-print`} onClick={() => window.print()}>
+          <PrinterOutlined aria-hidden /> Imprimir ficha
+        </button>
+        {updatedAt && <p className={styles.muted}>Actualizada el {formatDateTime(updatedAt)}</p>}
+      </div>
+    </article>
   );
 }

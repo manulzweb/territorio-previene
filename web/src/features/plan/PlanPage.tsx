@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { Button, Empty, Table, type TableColumnsType } from 'antd';
 import { PageContainer } from '@/app/Shell';
-import { formatInt, formatPct, formatScore } from '@/config/format';
+import { formatCop, formatInt, formatPct, formatScore } from '@/config/format';
 import { downloadFile } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { PlanZone } from '@/lib/api/types';
@@ -19,6 +19,72 @@ import { ReductionTargetView } from './ReductionTarget';
 import styles from './Planning.module.css';
 
 const route = getRouteApi('/planner/plan');
+
+function InterventionComparison({
+  comparison,
+}: {
+  comparison: NonNullable<PlanZone['interventionComparison']>;
+}) {
+  const { criticalProperties, mitigate, relocate } = comparison;
+  const costLabel = ({ cost, propertiesTreated }: typeof mitigate) => {
+    if (propertiesTreated === 0) return 'No aplica';
+    if (!cost) return 'Sin estimación';
+    if (cost.complete) return formatCop(cost.knownTotalCop);
+    return cost.knownTotalCop > 0
+      ? `${formatCop(cost.knownTotalCop)} (parcial)`
+      : 'Faltan cantidades o tarifas';
+  };
+
+  return (
+    <PlanningSection title="Mitigar o reubicar" actions={<ProvenanceTag provenance="projected_scenario" />}>
+      {criticalProperties === 0 ? (
+        <p className={styles.muted}>Esta zona no tiene inmuebles en nivel crítico.</p>
+      ) : (
+        <div className={styles.stack}>
+          <p className={styles.muted}>
+            Ambas alternativas parten de los mismos {formatInt(criticalProperties)} inmuebles críticos. La
+            mitigación solo se proyecta donde la regla del plan admite obras en el sitio.
+          </p>
+          <table className={styles.table} aria-label="Comparación de mitigar y reubicar">
+            <thead>
+              <tr>
+                <th scope="col">Indicador</th>
+                <th scope="col">Mitigar</th>
+                <th scope="col">Reubicar</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Inmuebles intervenidos</th>
+                <td>{formatInt(mitigate.propertiesTreated)}</td>
+                <td>{formatInt(relocate.propertiesTreated)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Inmuebles que salen de crítico</th>
+                <td>{formatInt(mitigate.criticalLowered)}</td>
+                <td>{formatInt(relocate.criticalLowered)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Personas que salen de crítico</th>
+                <td>{formatInt(mitigate.peopleProtected)}</td>
+                <td>{formatInt(relocate.peopleProtected)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Costo de referencia</th>
+                <td>{costLabel(mitigate)}</td>
+                <td>{costLabel(relocate)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className={styles.metadata}>
+            La reubicación reduce la exposición de las personas. El riesgo físico persiste en el sitio
+            original.
+          </p>
+        </div>
+      )}
+    </PlanningSection>
+  );
+}
 
 function ZoneDetail({ zoneId }: { zoneId: string }) {
   const q = useQuery(queries.planZone(zoneId));
@@ -66,6 +132,9 @@ function ZoneDetail({ zoneId }: { zoneId: string }) {
                 </ul>
               )}
             </section>
+            {zone.interventionComparison && (
+              <InterventionComparison comparison={zone.interventionComparison} />
+            )}
             {zone.target && (
               <ReductionTargetView target={zone.target} title={`Meta de reducción en ${zone.zoneId}`} />
             )}

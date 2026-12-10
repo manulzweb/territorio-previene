@@ -72,7 +72,6 @@ export interface RelocationThresholds {
   maxWatercourseDistanceM: number;
   minSlopePct: number;
   maxVegetationDistanceM: number;
-  minPreviousEvents: number;
 }
 
 export interface PlanConfig {
@@ -169,6 +168,19 @@ export interface ZoneCost {
   note: string;
 }
 
+export interface InterventionScenario {
+  propertiesTreated: number;
+  peopleProtected: number;
+  criticalLowered: number;
+  cost: ZoneCost | null;
+}
+
+export interface InterventionComparison {
+  criticalProperties: number;
+  mitigate: InterventionScenario;
+  relocate: InterventionScenario;
+}
+
 export interface PlanProperty {
   propertyId: string;
   order: number;
@@ -202,6 +214,7 @@ export interface PlanZone {
   cost: ZoneCost | null;
   reachableHouseholds: number;
   technicalVisits: number;
+  interventionComparison: InterventionComparison;
 }
 
 export interface PlanZoneDetail extends PlanZone {
