@@ -1,0 +1,38 @@
+.message {
+  display: grid;
+  align-items: center;
+  min-height: 100dvh;
+  padding: var(--civic-space-24);
+}
+.content {
+  display: grid;
+  justify-items: start;
+  gap: var(--civic-space-8);
+  width: min(100%, 36rem);
+  margin: auto;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 1px solid var(--civic-border);
+  border-inline-start: 4px solid var(--civic-brand);
+  border-radius: var(--civic-radius-lg);
+  background: var(--civic-surface);
+}
+.code {
+  color: var(--civic-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.content h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.content p {
+  color: var(--civic-muted);
+}
+.content a {
+  margin-top: var(--civic-space-8);
+  color: var(--civic-action);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

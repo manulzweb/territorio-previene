@@ -1,13 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Ingestion } from '@/lib/api/types';
 
-export const STATUS: Record<Ingestion['status'], { label: string; tone: string }> = {
-  draft: { label: 'Borrador', tone: 'border-ink-500 text-ink-200' },
-  in_review: { label: 'En revisión', tone: 'border-amber-400/50 text-amber-200' },
-  published: { label: 'Publicada', tone: 'border-emerald-400/50 text-emerald-200' },
-  replaced: { label: 'Reemplazada', tone: 'border-ink-500 text-ink-400' },
-  rejected: { label: 'Rechazada', tone: 'border-rose-400/50 text-rose-200' },
-  failed: { label: 'Fallida', tone: 'border-rose-400/50 text-rose-200' },
+export const STATUS: Record<Ingestion['status'], { label: string; color?: string }> = {
+  draft: { label: 'Borrador' },
+  in_review: { label: 'En revisión', color: 'warning' },
+  published: { label: 'Publicada', color: 'success' },
+  replaced: { label: 'Reemplazada' },
+  rejected: { label: 'Rechazada', color: 'error' },
+  failed: { label: 'Fallida', color: 'error' },
 };
 
 /** Spanish labels of the `IngestionErrors.problem` codes. */

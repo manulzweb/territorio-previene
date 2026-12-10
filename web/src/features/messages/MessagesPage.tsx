@@ -1,43 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Alert, Button, Modal, Select, Space, Table, Tag } from 'antd';
+import styles from '@/features/admin/Operations.module.css';
+import { OperationsSection } from '@/features/admin/OperationsSection';
 import { PageContainer } from '@/app/Shell';
 import { formatDateTime, formatInt } from '@/config/format';
 import { api } from '@/lib/api/client';
 import { RISK_LEVELS, type RiskLevel } from '@/lib/api/types';
 import { LEVEL_LABEL } from '@/lib/labels';
-import { Button } from '@/ui/Button';
-import { cx } from '@/ui/cx';
-import { Dialog } from '@/ui/Dialog';
 import { PageHeader } from '@/ui/PageHeader';
-import { Panel } from '@/ui/Panel';
 import { RiskBadge } from '@/ui/RiskBadge';
 import { Segmented } from '@/ui/Segmented';
 import { Stat } from '@/ui/Stat';
 import { EmptyState, QueryBoundary } from '@/ui/states';
-import { table } from '@/ui/table';
 import { messageQueries } from './queries';
 import { CHANNEL_LABEL, STATUS_LABEL, type MessageChannel, type MessageStatus } from './types';
 
 const CHANNELS: MessageChannel[] = ['email', 'sms', 'whatsapp'];
-const STATUS_TONE: Record<MessageStatus, string> = {
-  queued: 'text-sky-200',
-  sending: 'text-accent-300',
-  sent: 'text-emerald-300',
-  sent_simulated: 'text-emerald-300',
-  failed: 'text-rose-300',
-  cancelled: 'text-ink-400',
+const STATUS_COLOR: Partial<Record<MessageStatus, string>> = {
+  queued: 'processing',
+  sending: 'processing',
+  sent: 'success',
+  sent_simulated: 'success',
+  failed: 'error',
 };
+
+function Status({ status }: { status: MessageStatus }) {
+  return <Tag color={STATUS_COLOR[status]}>{STATUS_LABEL[status]}</Tag>;
+}
 
 /** Email rendered in a sandboxed iframe: no scripts, no same-origin access. */
 function EmailFrame({ html, title }: { html: string; title: string }) {
-  return (
-    <iframe
-      title={title}
-      sandbox=""
-      srcDoc={html}
-      className="h-96 w-full rounded-lg border border-ink-700 bg-white"
-    />
-  );
+  return <iframe title={title} sandbox="" srcDoc={html} className={styles.previewFrame} />;
 }
 
 function MessageDetail({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -50,70 +44,64 @@ function MessageDetail({ id, onClose }: { id: string | null; onClose: () => void
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['messages'] }),
   });
   return (
-    <Dialog
+    <Modal
       open={id !== null}
-      onClose={onClose}
+      onCancel={onClose}
       title="Detalle del mensaje"
       footer={
         <>
           {q.data?.status === 'failed' && id && (
-            <Button variant="primary" loading={retry.isPending} onClick={() => retry.mutate(id)}>
+            <Button type="primary" loading={retry.isPending} onClick={() => retry.mutate(id)}>
               Reintentar envío
             </Button>
           )}
-          <Button variant="ghost" onClick={onClose}>
-            Cerrar
-          </Button>
+          <Button onClick={onClose}>Cerrar</Button>
         </>
       }
     >
       <QueryBoundary query={q}>
         {(m) => (
-          <div className="space-y-3">
-            <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs">
-              <dt className="text-ink-400">Estado</dt>
-              <dd className={STATUS_TONE[m.status]}>
-                {STATUS_LABEL[m.status]} · {m.attempts} intento(s)
+          <div className={styles.stack}>
+            <dl className={styles.details}>
+              <dt className={styles.muted}>Estado</dt>
+              <dd>
+                <Status status={m.status} /> {m.attempts} intento(s)
               </dd>
-              <dt className="text-ink-400">Canal</dt>
+              <dt className={styles.muted}>Canal</dt>
               <dd>
                 {CHANNEL_LABEL[m.channel]} → {m.recipientMasked ?? 'sin destinatario'}
               </dd>
-              <dt className="text-ink-400">Zona</dt>
+              <dt className={styles.muted}>Zona</dt>
               <dd>
-                {m.zoneName} <span className="font-mono text-ink-400">({m.zoneId})</span>
+                {m.zoneName} <span className={styles.code}>({m.zoneId})</span>
               </dd>
-              <dt className="text-ink-400">Nivel</dt>
+              <dt className={styles.muted}>Nivel</dt>
               <dd>
-                <RiskBadge level={m.riskLevel} /> <span className="text-ink-400">prioridad {m.priority}</span>
+                <RiskBadge level={m.riskLevel} /> <span className={styles.muted}>prioridad {m.priority}</span>
               </dd>
-              <dt className="text-ink-400">Plantilla</dt>
-              <dd className="font-mono">
+              <dt className={styles.muted}>Plantilla</dt>
+              <dd className={styles.code}>
                 {m.templateId} · v{m.templateVersion}
               </dd>
               {m.lastError && (
                 <>
-                  <dt className="text-ink-400">Último error</dt>
-                  <dd className="text-rose-300">{m.lastError}</dd>
+                  <dt className={styles.muted}>Último error</dt>
+                  <dd>{m.lastError}</dd>
                 </>
               )}
             </dl>
-            {m.subject && <p className="text-sm font-medium text-ink-100">{m.subject}</p>}
+            {m.subject && <p className={styles.block}>{m.subject}</p>}
             {m.html ? (
               <EmailFrame html={m.html} title="Vista del correo" />
             ) : (
-              <pre className="rounded-lg border border-ink-700 bg-ink-950 p-3 font-mono text-xs whitespace-pre-wrap">
-                {m.bodyText}
-              </pre>
+              <pre className={styles.preview}>{m.bodyText}</pre>
             )}
-            {retry.error && <p className="text-xs text-rose-300">{retry.error.message}</p>}
-            {retry.isSuccess && (
-              <p className="text-xs text-emerald-300">Mensaje enviado de nuevo a la cola.</p>
-            )}
+            {retry.error && <Alert type="error" showIcon title={retry.error.message} />}
+            {retry.isSuccess && <Alert type="success" showIcon title="Mensaje enviado de nuevo a la cola." />}
           </div>
         )}
       </QueryBoundary>
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -122,40 +110,40 @@ function TemplatePreviewPanel() {
   const [level, setLevel] = useState<RiskLevel>('critical');
   const q = useQuery(messageQueries.preview(channel, level));
   return (
-    <Panel title="Vista previa de plantillas">
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Segmented
-          label="Canal"
-          value={channel}
-          onChange={setChannel}
-          options={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABEL[c] }))}
-        />
-        <Segmented
-          label="Nivel"
-          value={level}
-          onChange={setLevel}
-          options={RISK_LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
-        />
+    <OperationsSection title="Vista previa de plantillas">
+      <div className={styles.body}>
+        <div className={styles.controlRow}>
+          <Segmented
+            label="Canal"
+            value={channel}
+            onChange={setChannel}
+            options={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABEL[c] }))}
+          />
+          <Segmented
+            label="Nivel"
+            value={level}
+            onChange={setLevel}
+            options={RISK_LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
+          />
+        </div>
+        <QueryBoundary query={q}>
+          {(p) => (
+            <div className={styles.stack}>
+              <p className={styles.code}>
+                {p.templateId} · v{p.version}
+                {p.segments != null && ` · ${p.segments} segmento(s) SMS`}
+              </p>
+              {p.subject && <strong>{p.subject}</strong>}
+              {p.html ? (
+                <EmailFrame html={p.html} title="Vista previa del correo" />
+              ) : (
+                <pre className={styles.preview}>{p.text}</pre>
+              )}
+            </div>
+          )}
+        </QueryBoundary>
       </div>
-      <QueryBoundary query={q}>
-        {(p) => (
-          <div className="space-y-2">
-            <p className="font-mono text-[11px] text-ink-400">
-              {p.templateId} · v{p.version}
-              {p.segments != null && ` · ${p.segments} segmento(s) SMS`}
-            </p>
-            {p.subject && <p className="text-sm font-medium">{p.subject}</p>}
-            {p.html ? (
-              <EmailFrame html={p.html} title="Vista previa del correo" />
-            ) : (
-              <pre className="rounded-lg border border-ink-700 bg-ink-950 p-3 font-mono text-xs whitespace-pre-wrap text-ink-100">
-                {p.text}
-              </pre>
-            )}
-          </div>
-        )}
-      </QueryBoundary>
-    </Panel>
+    </OperationsSection>
   );
 }
 
@@ -178,7 +166,7 @@ export default function MessagesPage() {
       <QueryBoundary query={dashboard}>
         {(d) => (
           <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={styles.metrics}>
               <Stat
                 label="Pendientes"
                 value={formatInt(d.totals.pending)}
@@ -205,51 +193,49 @@ export default function MessagesPage() {
                 }
               />
             </div>
-            <div className="grid gap-5 lg:grid-cols-2">
-              <Panel title="Por canal" bodyClassName="p-0">
-                <table className={table.root}>
-                  <thead>
-                    <tr>
-                      <th className={table.th}>Canal</th>
-                      <th className={`${table.th} text-right`}>Pendientes</th>
-                      <th className={`${table.th} text-right`}>Enviados</th>
-                      <th className={`${table.th} text-right`}>Fallidos</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {CHANNELS.map((c) => {
-                      const s = d.byChannel[c];
-                      return (
-                        <tr key={c} className={table.tr}>
-                          <td className={table.td}>{CHANNEL_LABEL[c]}</td>
-                          <td className={`${table.td} num text-right`}>
-                            {formatInt((s?.queued ?? 0) + (s?.sending ?? 0))}
-                          </td>
-                          <td className={`${table.td} num text-right`}>
-                            {formatInt((s?.sent ?? 0) + (s?.sent_simulated ?? 0))}
-                          </td>
-                          <td className={`${table.td} num text-right`}>{formatInt(s?.failed ?? 0)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </Panel>
-              <Panel title="Envíos recientes" bodyClassName="p-0">
+            <div className={styles.split}>
+              <OperationsSection title="Por canal">
+                <Table
+                  size="small"
+                  rowKey="channel"
+                  pagination={false}
+                  scroll={{ x: 420 }}
+                  dataSource={CHANNELS.map((channel) => {
+                    const counts = d.byChannel[channel];
+                    return {
+                      channel,
+                      pending: (counts?.queued ?? 0) + (counts?.sending ?? 0),
+                      sent: (counts?.sent ?? 0) + (counts?.sent_simulated ?? 0),
+                      failed: counts?.failed ?? 0,
+                    };
+                  })}
+                  columns={[
+                    {
+                      title: 'Canal',
+                      dataIndex: 'channel',
+                      render: (channel: MessageChannel) => CHANNEL_LABEL[channel],
+                    },
+                    { title: 'Pendientes', dataIndex: 'pending', align: 'right', render: formatInt },
+                    { title: 'Enviados', dataIndex: 'sent', align: 'right', render: formatInt },
+                    { title: 'Fallidos', dataIndex: 'failed', align: 'right', render: formatInt },
+                  ]}
+                />
+              </OperationsSection>
+              <OperationsSection title="Envíos recientes">
                 {d.recentDispatches.length ? (
-                  <ul className="divide-y divide-ink-800">
+                  <ul className={styles.rows}>
                     {d.recentDispatches.map((x) => (
-                      <li key={x.id} className="flex items-center gap-3 px-4 py-2 text-xs">
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm text-ink-100">{x.zoneName}</span>
-                          <span className="text-ink-400">
+                      <li key={x.id} className={styles.rowHeader}>
+                        <span className={styles.block}>
+                          <span className={styles.block}>{x.zoneName}</span>
+                          <span className={styles.muted}>
                             {formatDateTime(x.createdAt)} ·{' '}
                             {x.channels.map((c) => CHANNEL_LABEL[c]).join(', ')}
                           </span>
                         </span>
-                        <span className="num text-right">
+                        <span className={styles.count}>
                           {formatInt(x.messagesQueued)} mensajes
-                          <span className="block text-ink-400">
+                          <span className={styles.muted}>
                             {formatInt(x.skippedWithoutConsent)} sin consentimiento
                           </span>
                         </span>
@@ -259,48 +245,43 @@ export default function MessagesPage() {
                 ) : (
                   <EmptyState title="Aún no hay envíos" />
                 )}
-              </Panel>
+              </OperationsSection>
             </div>
           </>
         )}
       </QueryBoundary>
-      <Panel
+      <OperationsSection
         title="Bandeja de salida"
-        bodyClassName="p-0"
+
         actions={
-          <div className="flex gap-2">
-            <select
+          <div className={styles.controlRow}>
+            <Select<MessageStatus | ''>
               aria-label="Filtrar por estado"
-              className="field py-1 text-xs"
               value={status ?? ''}
-              onChange={(e) => {
-                setStatus((e.target.value || undefined) as MessageStatus | undefined);
+              onChange={(value) => {
+                setStatus(value || undefined);
                 setOffset(0);
               }}
-            >
-              <option value="">Todos los estados</option>
-              {(Object.keys(STATUS_LABEL) as MessageStatus[]).map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: '', label: 'Todos los estados' },
+                ...Object.entries(STATUS_LABEL).map(([value, label]) => ({
+                  value: value as MessageStatus,
+                  label,
+                })),
+              ]}
+            />
+            <Select<MessageChannel | ''>
               aria-label="Filtrar por canal"
-              className="field py-1 text-xs"
               value={channel ?? ''}
-              onChange={(e) => {
-                setChannel((e.target.value || undefined) as MessageChannel | undefined);
+              onChange={(value) => {
+                setChannel(value || undefined);
                 setOffset(0);
               }}
-            >
-              <option value="">Todos los canales</option>
-              {CHANNELS.map((c) => (
-                <option key={c} value={c}>
-                  {CHANNEL_LABEL[c]}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'Todos los canales' },
+                ...CHANNELS.map((value) => ({ value, label: CHANNEL_LABEL[value] })),
+              ]}
+            />
           </div>
         }
       >
@@ -308,75 +289,75 @@ export default function MessagesPage() {
           {(page) =>
             page.items.length ? (
               <>
-                <div className="overflow-x-auto">
-                  <table className={table.root}>
-                    <thead>
-                      <tr>
-                        <th className={table.th}>Prioridad</th>
-                        <th className={table.th}>Zona · inmueble</th>
-                        <th className={table.th}>Canal</th>
-                        <th className={table.th}>Nivel</th>
-                        <th className={table.th}>Estado</th>
-                        <th className={table.th}>Actualizado</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {page.items.map((m) => (
-                        <tr
-                          key={m.id}
-                          className={cx(table.tr, 'cursor-pointer')}
-                          onClick={() => setOpenId(m.id)}
-                        >
-                          <td className={`${table.td} num font-mono`}>{m.priority}</td>
-                          <td className={table.td}>
-                            <button
-                              type="button"
-                              className="text-left"
-                              onClick={() => setOpenId(m.id)}
-                              aria-label={`Ver mensaje para ${m.propertyId}`}
-                            >
-                              <span className="block text-ink-100">{m.zoneName}</span>
-                              <span className="font-mono text-[11px] text-ink-400">{m.propertyId}</span>
-                            </button>
-                          </td>
-                          <td className={table.td}>
-                            {CHANNEL_LABEL[m.channel]}
-                            <span className="block font-mono text-[11px] text-ink-400">
-                              {m.recipientMasked}
-                            </span>
-                          </td>
-                          <td className={table.td}>
-                            <RiskBadge level={m.riskLevel} />
-                          </td>
-                          <td className={cx(table.td, STATUS_TONE[m.status])}>{STATUS_LABEL[m.status]}</td>
-                          <td className={`${table.td} text-xs`}>{formatDateTime(m.updatedAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="flex items-center justify-between border-t border-ink-700 px-4 py-2 text-xs text-ink-300">
+                <Table
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  scroll={{ x: 800 }}
+                  dataSource={page.items}
+                  columns={[
+                    { title: 'Prioridad', dataIndex: 'priority', align: 'right' },
+                    {
+                      title: 'Zona · inmueble',
+                      key: 'property',
+                      render: (_, message) => (
+                        <>
+                          <Button
+                            type="link"
+                            onClick={() => setOpenId(message.id)}
+                            aria-label={`Ver mensaje para ${message.propertyId}`}
+                          >
+                            {message.zoneName}
+                          </Button>
+                          <span className={`${styles.code} ${styles.block}`}>{message.propertyId}</span>
+                        </>
+                      ),
+                    },
+                    {
+                      title: 'Canal',
+                      key: 'channel',
+                      render: (_, message) => (
+                        <>
+                          {CHANNEL_LABEL[message.channel]}
+                          <span className={`${styles.code} ${styles.block}`}>{message.recipientMasked}</span>
+                        </>
+                      ),
+                    },
+                    {
+                      title: 'Nivel',
+                      key: 'level',
+                      render: (_, message) => <RiskBadge level={message.riskLevel} />,
+                    },
+                    {
+                      title: 'Estado',
+                      key: 'status',
+                      render: (_, message) => <Status status={message.status} />,
+                    },
+                    { title: 'Actualizado', dataIndex: 'updatedAt', render: formatDateTime },
+                  ]}
+                />
+                <div className={styles.pagination}>
                   <span>
                     {page.offset + 1}–{page.offset + page.items.length} de {formatInt(page.total)}
                   </span>
-                  <span className="flex gap-2">
+                  <Space>
                     <Button
-                      size="sm"
-                      variant="ghost"
+                      size="small"
+                      type="text"
                       disabled={page.offset === 0}
                       onClick={() => setOffset(Math.max(0, page.offset - page.limit))}
                     >
                       Anterior
                     </Button>
                     <Button
-                      size="sm"
-                      variant="ghost"
+                      size="small"
+                      type="text"
                       disabled={page.offset + page.limit >= page.total}
                       onClick={() => setOffset(page.offset + page.limit)}
                     >
                       Siguiente
                     </Button>
-                  </span>
+                  </Space>
                 </div>
               </>
             ) : (
@@ -384,7 +365,7 @@ export default function MessagesPage() {
             )
           }
         </QueryBoundary>
-      </Panel>
+      </OperationsSection>
       <TemplatePreviewPanel />
       <MessageDetail id={openId} onClose={() => setOpenId(null)} />
     </PageContainer>

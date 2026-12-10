@@ -10,7 +10,7 @@ import MapGL, {
   type MapLayerMouseEvent,
   type MapRef,
 } from 'react-map-gl/maplibre';
-import { cx } from '@/ui/cx';
+import styles from './Map.module.css';
 import { resolveMapStyle } from './baseStyle';
 import type { Bounds } from './geo';
 
@@ -38,7 +38,7 @@ export interface MapViewProps {
   /** Fits the map to these bounds whenever `fitKey` changes. */
   fitBounds?: Bounds | null;
   fitKey?: string;
-  interactiveLayerIds?: string[];
+  interactiveLayerIds?: string[] | undefined;
   onFeatureClick?: (properties: Record<string, unknown>) => void;
   children?: ReactNode;
   className?: string;
@@ -61,18 +61,15 @@ export default function MapView({
 }: MapViewProps) {
   const ref = useRef<MapRef>(null);
   const style = useMemo(resolveMapStyle, []);
-  const reduce =
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   useEffect(() => {
     if (!fitBounds || !ref.current) return;
-    ref.current.fitBounds(fitBounds, { padding: 48, duration: reduce ? 0 : 500, maxZoom: 16.5 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refit only when fitKey changes
-  }, [fitKey]);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ref.current.fitBounds(fitBounds, { padding: 48, duration: reduce ? 0 : 280, maxZoom: 16.5 });
+  }, [fitBounds, fitKey]);
 
   return (
     <div
-      className={cx('relative h-full w-full overflow-hidden', className)}
+      className={[styles.canvas, className].filter(Boolean).join(' ')}
       role="region"
       aria-label={ariaLabel}
     >
@@ -90,6 +87,11 @@ export default function MapView({
           if (f && onFeatureClick) onFeatureClick(f.properties);
         }}
         attributionControl={{ compact: true }}
+        locale={{
+          'NavigationControl.ZoomIn': 'Acercar el mapa',
+          'NavigationControl.ZoomOut': 'Alejar el mapa',
+          'AttributionControl.ToggleAttribution': 'Créditos cartográficos',
+        }}
         dragRotate={false}
         touchPitch={false}
       >

@@ -1,17 +1,18 @@
+import { DownOutlined, SearchOutlined, WarningOutlined } from '@ant-design/icons';
+import { Alert, Empty, Input, Segmented } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Layer, Source } from 'react-map-gl/maplibre';
 import { formatInt } from '@/config/format';
 import { queries } from '@/lib/api/queries';
 import type { PublicUnit } from '@/lib/api/types';
-import { RISK_HEX } from '@/lib/tokens';
+import { MAP_HEX, RISK_HEX } from '@/lib/tokens';
 import { boundsOf } from '@/map/geo';
 import { Legend } from '@/map/Legend';
-import { cx } from '@/ui/cx';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { RiskBadge } from '@/ui/RiskBadge';
-import { Segmented } from '@/ui/Segmented';
 import { QueryBoundary, LoadingState } from '@/ui/states';
+import styles from './PublicPage.module.css';
 
 const MapView = lazy(() => import('@/map/MapView'));
 
@@ -31,10 +32,12 @@ function UnitsMap({
   units,
   selected,
   onSelect,
+  level,
 }: {
   units: PublicUnit[];
   selected?: string | undefined;
   onSelect: (code: string) => void;
+  level: 'zone' | 'neighborhood';
 }) {
   const fc = useMemo(
     () =>
@@ -57,9 +60,11 @@ function UnitsMap({
   return (
     <Suspense fallback={<LoadingState label="Cargando mapa…" />}>
       <MapView
-        ariaLabel="Mapa de riesgo agregado por zona"
+        ariaLabel={
+          level === 'zone' ? 'Mapa de riesgo agregado por zona' : 'Mapa de riesgo agregado por barrio'
+        }
         fitBounds={fit}
-        fitKey={String(units.length)}
+        fitKey={`${level}:${units.length}`}
         interactiveLayerIds={['units-fill']}
         onFeatureClick={(p) => onSelect(String(p.code))}
       >
@@ -70,7 +75,7 @@ function UnitsMap({
             id="units-selected"
             type="line"
             filter={['==', ['get', 'code'], selected ?? '']}
-            paint={{ 'line-color': '#ffffff', 'line-width': 2.5 }}
+            paint={{ 'line-color': MAP_HEX.selection, 'line-width': 2.5 }}
           />
         </Source>
       </MapView>
@@ -78,26 +83,79 @@ function UnitsMap({
   );
 }
 
-/** Public view: aggregates only (no property ids or household data; small cells grouped by the API). */
+const RISK_ORDER = ['critical', 'high', 'medium', 'low'];
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+function UnitResult({ unit, open, onToggle }: { unit: PublicUnit; open: boolean; onToggle: () => void }) {
+  return (
+    <li className={styles.result} data-open={open}>
+      <button type="button" aria-expanded={open} onClick={onToggle} className={styles.resultButton}>
+        <span className={styles.resultName}>
+          <strong>{unit.name}</strong>
+          <span>≈ {formatInt(unit.propertyCount)} viviendas</span>
+          {unit.activeAlert && (
+            <span className={styles.alertLabel}>
+              <WarningOutlined aria-hidden /> Alerta por lluvia
+            </span>
+          )}
+        </span>
+        <RiskBadge level={unit.level} />
+        <DownOutlined className={styles.chevron} aria-hidden />
+      </button>
+      {open && (
+        <div className={styles.recommendations}>
+          {unit.activeAlert && (
+            <Alert type="warning" title="Alerta por lluvia activa en esta zona." showIcon />
+          )}
+          <p>Recomendaciones generales</p>
+          <ul>
+            {(unit.recommendations ?? []).map((recommendation) => (
+              <li key={recommendation}>{recommendation}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Public view: the API aggregates and suppresses small cells before returning any areas. */
 export default function PublicPage() {
   const [level, setLevel] = useState<'zone' | 'neighborhood'>('zone');
   const [selected, setSelected] = useState<string | undefined>();
+  const [search, setSearch] = useState('');
   const q = useQuery(queries.publicAggregates(level));
+  const searchLabel = level === 'zone' ? 'Buscar por zona' : 'Buscar por barrio';
+  const units = useMemo(() => {
+    const term = normalize(search.trim());
+    return (q.data?.units ?? [])
+      .filter((unit) => normalize(unit.name).includes(term))
+      .sort(
+        (a, b) =>
+          RISK_ORDER.indexOf(a.level) - RISK_ORDER.indexOf(b.level) || b.propertyCount - a.propertyCount,
+      );
+  }, [q.data, search]);
+
   return (
-    <div className="flex h-full min-h-[640px] flex-col lg:flex-row">
-      <aside className="flex shrink-0 flex-col border-ink-700/80 bg-ink-950/70 lg:w-[24rem] lg:border-r">
-        <div className="space-y-3 border-b border-ink-700/70 p-4">
-          <p className="eyebrow">Consulta pública</p>
-          <h1 className="text-lg font-semibold tracking-tight">Riesgo por zona</h1>
-          <p className="text-sm text-ink-300">
-            Nivel predominante y recomendaciones generales. No muestra viviendas ni datos de hogares.
-          </p>
-          <Segmented
-            label="Nivel territorial"
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1>Riesgo {level === 'zone' ? 'por zona' : 'por barrio'}</h1>
+          <p>Nivel predominante y recomendaciones generales. No muestra viviendas ni datos de hogares.</p>
+        </div>
+        <div className={styles.options}>
+          <Segmented<'zone' | 'neighborhood'>
+            name="public-area-level"
+            aria-label="Nivel territorial"
             value={level}
-            onChange={(v) => {
-              setLevel(v);
+            onChange={(value) => {
+              setLevel(value);
               setSelected(undefined);
+              setSearch('');
             }}
             options={[
               { value: 'zone', label: 'Zonas de amenaza' },
@@ -105,79 +163,65 @@ export default function PublicPage() {
             ]}
           />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <QueryBoundary query={q}>
-            {(d) => (
-              <>
-                <ul aria-label="Unidades territoriales" className="divide-y divide-ink-800">
-                  {[...d.units]
-                    .sort(
-                      (a, b) =>
-                        ['critical', 'high', 'medium', 'low'].indexOf(a.level) -
-                          ['critical', 'high', 'medium', 'low'].indexOf(b.level) ||
-                        b.propertyCount - a.propertyCount,
-                    )
-                    .map((u) => {
-                      const open = selected === u.code;
-                      return (
-                        <li key={u.code}>
-                          <button
-                            type="button"
-                            aria-expanded={open}
-                            onClick={() => setSelected(open ? undefined : u.code)}
-                            className={cx(
-                              'flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ink-850',
-                              open && 'bg-ink-850',
-                            )}
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-center gap-2 text-sm text-ink-100">
-                                {u.activeAlert && (
-                                  <span
-                                    className="size-1.5 animate-pulse rounded-full bg-risk-critical"
-                                    title="Alerta por lluvia activa"
-                                  />
-                                )}
-                                {u.name}
-                              </span>
-                              <span className="text-xs text-ink-400">
-                                ≈ {formatInt(u.propertyCount)} viviendas
-                              </span>
-                            </span>
-                            <RiskBadge level={u.level} />
-                          </button>
-                          {open && (
-                            <div className="space-y-2 bg-ink-900/60 px-4 pt-1 pb-4">
-                              {u.activeAlert && (
-                                <p className="rounded border border-risk-critical/40 bg-risk-critical/10 px-2 py-1 text-xs text-rose-200">
-                                  Alerta por lluvia activa en esta zona.
-                                </p>
-                              )}
-                              <p className="eyebrow">Recomendaciones generales</p>
-                              <ul className="list-disc space-y-1 pl-4 text-sm text-ink-200">
-                                {(u.recommendations ?? []).map((r) => (
-                                  <li key={r}>{r}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                </ul>
-                <div className="p-4">
-                  <ProvenanceTag provenance={d.provenance} />
-                </div>
-              </>
-            )}
-          </QueryBoundary>
+      </header>
+      <div className={styles.workspace}>
+        <div className={styles.map} data-available={Boolean(q.data)}>
+          {q.data ? (
+            <>
+              <UnitsMap units={units} selected={selected} onSelect={setSelected} level={level} />
+              <div className={styles.legend}>
+                <Legend showHazards={false} />
+              </div>
+            </>
+          ) : (
+            <p className={styles.mapStatus}>
+              {q.isPending ? 'Cargando mapa…' : 'El mapa se mostrará cuando haya datos disponibles.'}
+            </p>
+          )}
         </div>
-      </aside>
-      <div className="relative min-h-[420px] flex-1">
-        {q.data && <UnitsMap units={q.data.units} selected={selected} onSelect={setSelected} />}
-        <div className="panel absolute bottom-8 left-3 w-48 p-3">
-          <Legend showHazards={false} />
-        </div>
+        <section className={styles.results} aria-labelledby="public-results">
+          <div className={styles.resultsHeader}>
+            <h2 id="public-results">{level === 'zone' ? 'Zonas de amenaza' : 'Barrios'}</h2>
+            <div className={styles.searchField}>
+              <label htmlFor="public-area-search">{searchLabel}</label>
+              <Input
+                id="public-area-search"
+                allowClear
+                prefix={<SearchOutlined aria-hidden />}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+          </div>
+          <div className={styles.resultList}>
+            <QueryBoundary query={q}>
+              {(data) => (
+                <>
+                  {units.length ? (
+                    <ul aria-label="Unidades territoriales">
+                      {units.map((unit) => (
+                        <UnitResult
+                          key={unit.code}
+                          unit={unit}
+                          open={selected === unit.code}
+                          onToggle={() => setSelected(selected === unit.code ? undefined : unit.code)}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description="No hay resultados para mostrar."
+                    />
+                  )}
+                  <div className={styles.source}>
+                    <ProvenanceTag provenance={data.provenance} />
+                  </div>
+                </>
+              )}
+            </QueryBoundary>
+          </div>
+        </section>
       </div>
     </div>
   );

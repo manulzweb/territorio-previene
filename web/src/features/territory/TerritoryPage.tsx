@@ -1,30 +1,37 @@
+import { DownloadOutlined, FilterOutlined, AppstoreOutlined } from '@ant-design/icons';
+import { Alert, Button, Popover, Select as AntSelect } from 'antd';
+import { Link } from '@tanstack/react-router';
 import type { PickingInfo } from '@deck.gl/core';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import type { TerritorySearch } from '@/app/router';
 import { downloadFile } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import { RISK_LEVELS, type LevelCounts, type PointFeature, type PropertyFeature } from '@/lib/api/types';
-import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
+import { HAZARD_LABEL, LEVEL_LABEL, MEASURE_LABEL } from '@/lib/labels';
 import { boundsOf } from '@/map/geo';
 import {
+  DensityLayer,
   HazardZoneLayer,
   LAYER_IDS,
+  PlanZoneLayer,
   WaterwayLayer,
   historicalEventLayer,
   newConstructionLayer,
   propertyRiskLayer,
   rainStationLayer,
+  type DensityMetric,
 } from '@/map/layers';
 import { LayerControl } from '@/map/LayerControl';
 import { Legend } from '@/map/Legend';
+import { DENSITY_COLORS } from '@/map/palette';
 import { useMapUi } from '@/map/store';
-import { Button } from '@/ui/Button';
 import { LevelDistribution } from '@/ui/LevelDistribution';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { ErrorState, LoadingState } from '@/ui/states';
 import { PriorityList } from './PriorityList';
 import { PropertyPanel } from './PropertyPanel';
+import styles from './Territory.module.css';
 
 const MapView = lazy(() => import('@/map/MapView'));
 
@@ -33,6 +40,20 @@ export interface TerritoryPageProps {
   onSearchChange: (s: TerritorySearch) => void;
   canSimulate: boolean;
 }
+
+const DENSITY_OPTIONS: { value: DensityMetric; label: string }[] = [
+  { value: 'risk', label: 'Concentración de puntajes de riesgo' },
+  { value: 'people', label: 'Concentración de personas expuestas' },
+  { value: 'critical', label: 'Concentración de inmuebles críticos' },
+];
+
+const DENSITY_NOTE: Record<DensityMetric, string> = {
+  risk: 'Puntaje por inmueble (0–100), OFICIAL-1. Mayor intensidad donde se concentran puntajes altos. Escala relativa al zoom y los filtros.',
+  people:
+    'Personas por inmueble, edición publicada. Mayor intensidad donde se concentra la población expuesta. Escala relativa al zoom y los filtros.',
+  critical:
+    'Inmuebles con nivel crítico, OFICIAL-1. Mayor intensidad donde se concentran más inmuebles críticos. Escala relativa al zoom y los filtros.',
+};
 
 function countLevels(features: PropertyFeature[]): LevelCounts {
   const c: LevelCounts = { low: 0, medium: 0, high: 0, critical: 0 };
@@ -51,36 +72,36 @@ function Select<T extends string>({
   options: { value: T; label: string }[];
   onChange: (v: T | undefined) => void;
 }) {
-  const id = `f-${label}`;
+  const id = useId();
   return (
-    <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="eyebrow mb-1 block">
-        {label}
-      </label>
-      <select
+    <div className={styles.filter}>
+      <label htmlFor={id}>{label}</label>
+      <AntSelect<T>
         id={id}
-        className="field py-1.5 text-xs"
-        value={value ?? ''}
-        onChange={(e) => onChange((e.target.value || undefined) as T | undefined)}
-      >
-        <option value="">Todos</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+        value={value}
+        options={options}
+        placeholder="Todos"
+        allowClear
+        virtual={false}
+        showSearch={{ optionFilterProp: 'label' }}
+        onChange={onChange}
+      />
     </div>
   );
 }
 
 /** Territory view: real properties from the engine on the map, ranked list and property sheet. */
 export function TerritoryPage({ search, onSearchChange, canSimulate }: TerritoryPageProps) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [density, setDensity] = useState<DensityMetric | undefined>();
+  const [planVisible, setPlanVisible] = useState(false);
   const all = useQuery(queries.properties());
   const zones = useQuery(queries.zones());
   const visibility = useMapUi((s) => s.visibility);
   const stations = useQuery({ ...queries.rainStations(), enabled: visibility.rainStations });
   const events = useQuery({ ...queries.historicalEvents(), enabled: visibility.historicalEvents });
+  const plan = useQuery({ ...queries.plan(), enabled: canSimulate && planVisible });
+  const selectedZonePlan = planVisible ? plan.data?.find((zone) => zone.zoneId === search.zoneId) : undefined;
 
   const filtered = useMemo(() => {
     const f = all.data?.features ?? [];
@@ -136,7 +157,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
 
   const layers = [
     propertyRiskLayer({ data: filtered, visible: visibility.propertyRisk, selectedId: search.sel }),
-    newConstructionLayer(all.data?.features ?? [], visibility.newConstruction),
+    newConstructionLayer(filtered, visibility.newConstruction),
     rainStationLayer(stations.data?.features ?? [], visibility.rainStations),
     historicalEventLayer(events.data?.features ?? [], visibility.historicalEvents),
   ];
@@ -163,20 +184,35 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   );
 
   return (
-    <div className="flex h-full min-h-[640px] flex-col lg:flex-row">
-      <aside
-        aria-label="Filtros y ranking"
-        className="flex shrink-0 flex-col border-ink-700/80 bg-ink-950/70 lg:w-[22rem] lg:border-r"
-      >
-        <div className="space-y-4 border-b border-ink-700/70 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="eyebrow">Territorio</p>
-              <h1 className="text-lg font-semibold tracking-tight">Riesgo por inmueble</h1>
-            </div>
+    <section aria-label="Inteligencia territorial" className={styles.workspace}>
+      <header className={styles.toolbar}>
+        <div className={styles.titleRow}>
+          <div className={styles.context}>
+            <h1>Riesgo por inmueble</h1>
             <ProvenanceTag provenance={all.data.provenance} methodId={all.data.methodId} />
           </div>
-          <div className="flex gap-2">
+          <div className={styles.actions}>
+            <Button
+              icon={<FilterOutlined aria-hidden />}
+              type={hasFilters ? 'primary' : 'default'}
+              aria-expanded={filtersOpen}
+              aria-controls="territory-filters"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              Filtros
+            </Button>
+            {canSimulate && (
+              <Button
+                icon={<DownloadOutlined aria-hidden />}
+                onClick={() => void downloadFile('/results.csv', 'resultados_riesgo.csv')}
+              >
+                Resultados CSV
+              </Button>
+            )}
+          </div>
+        </div>
+        <div id="territory-filters" hidden={!filtersOpen}>
+          <div className={styles.filters}>
             <Select
               label="Nivel"
               value={search.level}
@@ -192,8 +228,6 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
               }))}
               onChange={(hazardType) => onSearchChange({ ...search, hazardType, sel: undefined })}
             />
-          </div>
-          <div className="flex gap-2">
             <Select
               label="Localidad"
               value={search.locality}
@@ -208,88 +242,157 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
               options={placeOptions.neighborhoods}
               onChange={(neighborhood) => onSearchChange({ ...search, neighborhood, sel: undefined })}
             />
+            <Select
+              label="Zona"
+              value={search.zoneId}
+              options={zoneOptions}
+              onChange={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
+            />
+            {hasFilters && (
+              <Button type="link" onClick={() => onSearchChange({})}>
+                Limpiar filtros
+              </Button>
+            )}
           </div>
-          <Select
-            label="Zona"
-            value={search.zoneId}
-            options={zoneOptions}
-            onChange={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
-          />
-          <div>
-            <div className="mb-2 flex items-baseline justify-between">
-              <p className="text-xs text-ink-300">
-                <span className="num font-semibold text-ink-100">{filtered.length}</span> de{' '}
-                <span className="num">{all.data.total ?? all.data.features.length}</span> inmuebles
-              </p>
-              {hasFilters && (
-                <button
-                  type="button"
-                  className="text-xs text-accent-300 hover:underline"
-                  onClick={() => onSearchChange({})}
-                >
-                  Limpiar filtros
-                </button>
+        </div>
+      </header>
+
+      <div className={styles.layout}>
+        <div className={styles.mapStage}>
+          <Suspense fallback={<LoadingState label="Cargando mapa…" />}>
+            <MapView
+              ariaLabel="Mapa de riesgo por inmueble"
+              deckLayers={layers}
+              tooltip={tooltip}
+              onPick={(info) => {
+                if (info.layer?.id === LAYER_IDS.property && info.object)
+                  select((info.object as PropertyFeature).properties.propertyId);
+              }}
+              interactiveLayerIds={
+                canSimulate && planVisible && plan.data ? ['plan-zone-priority'] : undefined
+              }
+              onFeatureClick={(properties) => {
+                if (typeof properties.zoneId === 'string')
+                  onSearchChange({ ...search, zoneId: properties.zoneId, sel: undefined });
+              }}
+              fitBounds={fit}
+              fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
+            >
+              {density && <DensityLayer features={filtered} metric={density} />}
+              {zones.data && (
+                <>
+                  <HazardZoneLayer
+                    zones={zones.data}
+                    visible={visibility.hazardZones}
+                    highlightZoneId={search.zoneId}
+                  />
+                  <WaterwayLayer zones={zones.data} visible={visibility.waterways} />
+                  {canSimulate && planVisible && plan.data && (
+                    <PlanZoneLayer zones={zones.data} plan={plan.data} zoneId={search.zoneId} />
+                  )}
+                </>
+              )}
+            </MapView>
+          </Suspense>
+          <div className={styles.mapTools}>
+            <Popover
+              trigger="click"
+              placement="bottomLeft"
+              title="Capas del mapa"
+              content={
+                <div className={styles.layerPanel}>
+                  <LayerControl
+                    available={[
+                      'propertyRisk',
+                      'hazardZones',
+                      'waterways',
+                      'newConstruction',
+                      'rainStations',
+                      'historicalEvents',
+                    ]}
+                    planVisible={canSimulate ? planVisible : undefined}
+                    onPlanChange={setPlanVisible}
+                  />
+                  <Select
+                    label="Mapa de calor"
+                    value={density}
+                    options={DENSITY_OPTIONS}
+                    onChange={setDensity}
+                  />
+                </div>
+              }
+            >
+              <Button icon={<AppstoreOutlined aria-hidden />}>Capas</Button>
+            </Popover>
+            <Popover
+              trigger="click"
+              placement="bottomLeft"
+              title="Leyenda del mapa"
+              content={
+                <Legend
+                  showHazards={visibility.hazardZones}
+                  showRisk={visibility.propertyRisk}
+                  plan={canSimulate && planVisible}
+                />
+              }
+            >
+              <Button>Leyenda</Button>
+            </Popover>
+          </div>
+          {(density || selectedZonePlan || (planVisible && plan.isError)) && (
+            <div className={styles.mapSummary}>
+              {density && (
+                <>
+                  <p>{DENSITY_NOTE[density]}</p>
+                  <div className={styles.densityScale}>
+                    <span>Baja</span>
+                    <span className={styles.densitySwatches} aria-hidden>
+                      {DENSITY_COLORS.map((color) => (
+                        <span key={color} style={{ backgroundColor: color }} />
+                      ))}
+                    </span>
+                    <span>Alta</span>
+                  </div>
+                </>
+              )}
+              {planVisible && plan.isError && (
+                <Alert type="error" title="No se pudo cargar el plan territorial" />
+              )}
+              {selectedZonePlan && (
+                <p>
+                  Prioridad {selectedZonePlan.priority} · {MEASURE_LABEL[selectedZonePlan.measure]} ·{' '}
+                  <Link to="/planner/plan" search={{ zoneId: selectedZonePlan.zoneId }}>
+                    Ver plan de zona
+                  </Link>
+                </p>
               )}
             </div>
-            <LevelDistribution counts={counts} compact />
-          </div>
-          {canSimulate && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="w-full justify-start"
-              onClick={() => void downloadFile('/results.csv', 'resultados_riesgo.csv')}
-            >
-              ↓ Descargar resultados (CSV oficial)
-            </Button>
           )}
         </div>
-        <PriorityList items={ranked} selectedId={search.sel} onSelect={select} />
-      </aside>
 
-      <div className="relative min-h-[420px] flex-1">
-        <Suspense fallback={<LoadingState label="Cargando mapa…" />}>
-          <MapView
-            ariaLabel="Mapa de riesgo por inmueble"
-            deckLayers={layers}
-            tooltip={tooltip}
-            onPick={(info) => {
-              if (info.layer?.id === LAYER_IDS.property && info.object)
-                select((info.object as PropertyFeature).properties.propertyId);
-            }}
-            fitBounds={fit}
-            fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
-          >
-            {zones.data && (
-              <>
-                <HazardZoneLayer
-                  zones={zones.data}
-                  visible={visibility.hazardZones}
-                  highlightZoneId={search.zoneId}
-                />
-                <WaterwayLayer zones={zones.data} visible={visibility.waterways} />
-              </>
+        <aside aria-label="Ranking de riesgo" className={styles.ranking}>
+          <header className={styles.rankingHead}>
+            <h2>Ranking de riesgo</h2>
+            <p role="status">
+              <strong>{filtered.length}</strong> de {all.data.total ?? all.data.features.length} inmuebles
+            </p>
+            {hasFilters && !filtersOpen && (
+              <Button type="link" size="small" onClick={() => onSearchChange({})}>
+                Limpiar filtros
+              </Button>
             )}
-          </MapView>
-        </Suspense>
-        <div className="panel absolute bottom-8 left-3 w-56 space-y-4 p-3 shadow-xl">
-          <LayerControl
-            available={[
-              'propertyRisk',
-              'hazardZones',
-              'waterways',
-              'newConstruction',
-              'rainStations',
-              'historicalEvents',
-            ]}
-          />
-          <Legend />
-        </div>
+            <LevelDistribution counts={counts} compact />
+          </header>
+          <PriorityList items={ranked} selectedId={search.sel} onSelect={select} />
+        </aside>
       </div>
 
-      {search.sel && (
-        <PropertyPanel propertyId={search.sel} canSimulate={canSimulate} onClose={() => select(undefined)} />
-      )}
-    </div>
+      <PropertyPanel
+        propertyId={search.sel}
+        total={all.data.total ?? all.data.features.length}
+        canSimulate={canSimulate}
+        onClose={() => select(undefined)}
+      />
+    </section>
   );
 }

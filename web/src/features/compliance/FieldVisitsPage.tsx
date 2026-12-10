@@ -1,111 +1,153 @@
+import { EnvironmentOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Alert, Button, Empty, Input, Select, Tabs } from 'antd';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
+import { RiskBadge } from '@/ui/RiskBadge';
+import { LoadingState } from '@/ui/states';
 import { type StructuralState, type Visit, useMyAssignment, useRecordVisit, visitsQuery } from './api';
 import { ConsentCapture } from './ConsentCapture';
-import { Button, Card, ErrorNotice, Field, LevelBadge, Loading, Notice, PageHeader } from './ui';
-import { formatDateTime, inputClass } from './styles';
+import { formatDateTime } from './styles';
 import { useGeolocation } from './useGeolocation';
+import styles from './FieldVisitsPage.module.css';
 
 const MAX_PHOTOS = 3;
 const MAX_PHOTO_MB = 5;
-const STATES: Array<{ value: StructuralState; label: string }> = [
+const STATES = [
+  { value: '', label: 'Sin registrar' },
   { value: 'good', label: 'Bueno' },
   { value: 'fair', label: 'Regular' },
   { value: 'poor', label: 'Malo' },
   { value: 'unknown', label: 'No se pudo observar' },
-];
+] satisfies Array<{ value: StructuralState | ''; label: string }>;
 
-/** Field officer home (mobile first): pending visits of the assigned zone, recording with GPS, photos and consent. */
+function ErrorAlert({ error }: { error: unknown }) {
+  const message = error instanceof Error ? error.message : 'No se pudo completar la operación.';
+  return <Alert type="error" title={message} showIcon />;
+}
+
+function VisitList({
+  visits,
+  label,
+  onRecord,
+}: {
+  visits: Visit[];
+  label: string;
+  onRecord: (visit: Visit) => void;
+}) {
+  return (
+    <ol className={styles.visits} aria-label={label}>
+      {visits.map((visit) => (
+        <li key={visit.id}>
+          <div className={styles.visitIdentity}>
+            <div className={styles.visitName}>
+              <strong>{visit.propertyId}</strong>
+              {visit.level && <RiskBadge level={visit.level} />}
+            </div>
+            <p>{[visit.approxAddress, visit.neighborhood].filter(Boolean).join(' · ')}</p>
+            <p>
+              {visit.status === 'done' && visit.visitedAt
+                ? `Visitada ${formatDateTime(visit.visitedAt)}`
+                : visit.reason}
+            </p>
+            {visit.locationMismatch && <p className={styles.warning}>Ubicación lejos del inmueble</p>}
+          </div>
+          {visit.status === 'pending' && (
+            <Button
+              id={`record-${visit.id}`}
+              type="primary"
+              onClick={() => onRecord(visit)}
+              aria-label={`Registrar visita a ${visit.propertyId}`}
+            >
+              Registrar
+            </Button>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Field officer home: assigned zone and mobile visit recording. */
 export default function FieldVisitsPage() {
   const assignment = useMyAssignment();
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
   const visits = useQuery({ ...visitsQuery(tab), enabled: !!assignment.data?.zoneId });
   const [selected, setSelected] = useState<Visit | null>(null);
+  const returnTo = useRef<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  if (assignment.isPending) return <Loading />;
-  if (assignment.isError)
+  useEffect(() => {
+    if (selected || !returnTo.current) return;
+    const trigger = document.getElementById(returnTo.current);
+    (trigger ?? heading.current)?.focus();
+    returnTo.current = null;
+  }, [selected]);
+
+  if (selected) {
+    return <RecordVisit visit={selected} onClose={() => setSelected(null)} />;
+  }
+
+  function renderVisits(): ReactNode {
+    if (visits.isPending) return <LoadingState label="Cargando visitas…" />;
+    if (visits.isError) return <ErrorAlert error={visits.error} />;
+    if (visits.data.length === 0) {
+      return (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={
+            tab === 'pending' ? 'No tiene visitas pendientes en su zona.' : 'Aún no ha registrado visitas.'
+          }
+        />
+      );
+    }
     return (
-      <div className="p-4">
-        <ErrorNotice error={assignment.error} />
-      </div>
-    );
-  if (!assignment.data.zoneId) {
-    return (
-      <div className="mx-auto max-w-xl p-4">
-        <PageHeader title="Visitas de campo" />
-        <Notice tone="warning">Aún no tiene una zona asignada. Pida a planeación que le asigne una.</Notice>
-      </div>
+      <VisitList
+        visits={visits.data}
+        label={tab === 'pending' ? 'Visitas pendientes por prioridad' : 'Visitas realizadas'}
+        onRecord={(visit) => {
+          returnTo.current = `record-${visit.id}`;
+          setSelected(visit);
+        }}
+      />
     );
   }
-  if (selected) return <RecordVisit visit={selected} onClose={() => setSelected(null)} />;
 
   return (
-    <div className="mx-auto max-w-xl p-4">
-      <PageHeader
-        title="Visitas de campo"
-        subtitle={`Zona ${assignment.data.zoneId}. Ordenadas por prioridad de riesgo.`}
-      />
-      <div
-        role="tablist"
-        aria-label="Estado de las visitas"
-        className="mb-3 grid grid-cols-2 rounded-md border border-slate-300 p-1"
-      >
-        {(['pending', 'done'] as const).map((t) => (
-          <button
-            key={t}
-            role="tab"
-            type="button"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`min-h-10 rounded text-sm font-medium ${tab === t ? 'bg-[#123B5D] text-white' : 'text-slate-700'}`}
-          >
-            {t === 'pending' ? 'Pendientes' : 'Realizadas'}
-          </button>
-        ))}
-      </div>
-      {visits.isPending ? (
-        <Loading />
-      ) : visits.isError ? (
-        <ErrorNotice error={visits.error} />
-      ) : visits.data.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-500">
-          {tab === 'pending' ? 'No tiene visitas pendientes en su zona.' : 'Aún no ha registrado visitas.'}
-        </p>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1 ref={heading} tabIndex={-1}>
+            Visitas de campo
+          </h1>
+          {assignment.data?.zoneId && (
+            <p>Zona {assignment.data.zoneId}. Visitas ordenadas por prioridad de riesgo.</p>
+          )}
+        </div>
+        <a className={styles.mapLink} href="/field/map">
+          <EnvironmentOutlined aria-hidden /> Ver mapa de campo
+        </a>
+      </header>
+      {assignment.isPending ? (
+        <LoadingState label="Cargando la zona asignada…" />
+      ) : assignment.isError ? (
+        <ErrorAlert error={assignment.error} />
+      ) : !assignment.data.zoneId ? (
+        <Alert
+          type="warning"
+          title="Aún no tiene una zona asignada."
+          description="Pida a planeación que le asigne una."
+          showIcon
+        />
       ) : (
-        <ol
-          className="flex flex-col gap-2"
-          aria-label={tab === 'pending' ? 'Visitas pendientes por prioridad' : 'Visitas realizadas'}
-        >
-          {visits.data.map((v) => (
-            <li key={v.id}>
-              <Card className="flex items-center justify-between gap-3 p-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-semibold">{v.propertyId}</span>
-                    <LevelBadge level={v.level} />
-                  </div>
-                  <p className="truncate text-sm text-slate-700">
-                    {v.approxAddress} · {v.neighborhood}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {v.status === 'done' && v.visitedAt
-                      ? `Visitada ${formatDateTime(v.visitedAt)}`
-                      : v.reason}
-                  </p>
-                  {v.locationMismatch && (
-                    <p className="text-xs font-medium text-amber-700">Ubicación lejos del inmueble</p>
-                  )}
-                </div>
-                {v.status === 'pending' && (
-                  <Button onClick={() => setSelected(v)} aria-label={`Registrar visita a ${v.propertyId}`}>
-                    Registrar
-                  </Button>
-                )}
-              </Card>
-            </li>
-          ))}
-        </ol>
+        <Tabs
+          activeKey={tab}
+          onChange={(key) => setTab(key === 'done' ? 'done' : 'pending')}
+          items={[
+            { key: 'pending', label: 'Pendientes', children: tab === 'pending' && renderVisits() },
+            { key: 'done', label: 'Realizadas', children: tab === 'done' && renderVisits() },
+          ]}
+        />
       )}
     </div>
   );
@@ -119,51 +161,71 @@ function RecordVisit({ visit, onClose }: { visit: Visit; onClose: () => void }) 
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoError, setPhotoError] = useState<string>();
   const position = geo.state.status === 'ready' ? geo.state.position : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const saved = save.isSuccess;
 
-  const pickPhotos = (list: FileList | null) => {
+  useEffect(() => {
+    heading.current?.focus();
+  }, [saved]);
+
+  function pickPhotos(list: FileList | null) {
     const files = Array.from(list ?? []);
-    const tooBig = files.find((f) => f.size > MAX_PHOTO_MB * 1024 * 1024);
+    const tooBig = files.find((file) => file.size > MAX_PHOTO_MB * 1024 * 1024);
     if (tooBig) return setPhotoError(`${tooBig.name} supera ${MAX_PHOTO_MB} MB.`);
     if (files.length > MAX_PHOTOS) return setPhotoError(`Máximo ${MAX_PHOTOS} fotos por visita.`);
     setPhotoError(undefined);
     setPhotos(files);
-  };
+  }
 
   if (save.isSuccess) {
-    const v = save.data.visit;
+    const recorded = save.data.visit;
     return (
-      <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
-        <PageHeader title={`Visita registrada · ${v.propertyId}`} />
-        <Notice tone={v.locationMismatch ? 'warning' : 'success'}>
-          {v.locationMismatch
-            ? `La ubicación quedó a ${v.distanceToPropertyM} m del inmueble. Planeación la revisará.`
-            : `Ubicación verificada a ${v.distanceToPropertyM ?? '—'} m del inmueble.`}
-        </Notice>
+      <div className={styles.page}>
+        <header className={styles.header}>
+          <h1 ref={heading} tabIndex={-1}>
+            Visita registrada · {recorded.propertyId}
+          </h1>
+        </header>
+        <Alert
+          showIcon
+          type={recorded.locationMismatch ? 'warning' : 'success'}
+          title={
+            recorded.locationMismatch
+              ? `La ubicación quedó a ${recorded.distanceToPropertyM} m del inmueble. Planeación la revisará.`
+              : `Ubicación verificada a ${recorded.distanceToPropertyM ?? '—'} m del inmueble.`
+          }
+        />
         {save.data.failedPhotos.length > 0 && (
-          <Notice tone="warning">No se guardaron estas fotos: {save.data.failedPhotos.join('; ')}</Notice>
+          <Alert
+            type="warning"
+            title={`No se guardaron estas fotos: ${save.data.failedPhotos.join('; ')}`}
+            showIcon
+          />
         )}
-        <Card>
-          <h2 className="mb-2 text-lg font-semibold text-slate-900">Autorización de mensajes preventivos</h2>
-          <ConsentCapture propertyId={v.propertyId} visitId={v.id} />
-        </Card>
-        <Button variant="secondary" onClick={onClose}>
-          Volver a la agenda
-        </Button>
+        <section className={styles.section}>
+          <h2>Autorización de mensajes preventivos</h2>
+          <ConsentCapture propertyId={recorded.propertyId} visitId={recorded.id} />
+        </section>
+        <Button onClick={onClose}>Volver a la agenda</Button>
       </div>
     );
   }
 
   const blocked = save.error instanceof ApiError && save.error.status === 403;
   return (
-    <div className="mx-auto max-w-xl p-4">
-      <PageHeader
-        title={`Visita a ${visit.propertyId}`}
-        subtitle={`${visit.approxAddress ?? ''} · ${visit.neighborhood ?? ''} · ${visit.reason}`}
-      />
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1 ref={heading} tabIndex={-1}>
+            Visita a {visit.propertyId}
+          </h1>
+          <p>{[visit.approxAddress, visit.neighborhood, visit.reason].filter(Boolean).join(' · ')}</p>
+        </div>
+      </header>
       <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
+        className={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
           if (!position) return;
           save.mutate({
             visit: {
@@ -179,103 +241,82 @@ function RecordVisit({ visit, onClose }: { visit: Visit; onClose: () => void }) 
           });
         }}
       >
-        <Card>
-          <h2 className="mb-2 text-sm font-semibold text-slate-900">1. Ubicación</h2>
-          {geo.state.status === 'ready' ? (
-            <Notice tone="success">
-              Ubicación capturada (precisión ±{Math.round(geo.state.position.accuracyM)} m).
-            </Notice>
+        <section className={styles.section}>
+          <h2>1. Ubicación</h2>
+          {position ? (
+            <Alert
+              type="success"
+              title={`Ubicación capturada (precisión ±${Math.round(position.accuracyM)} m).`}
+              showIcon
+            />
           ) : geo.state.status === 'error' ? (
-            <Notice tone="error">{geo.state.message}</Notice>
+            <Alert type="error" title={geo.state.message} showIcon />
           ) : (
-            <p className="text-sm text-slate-600">Capture la ubicación frente al inmueble. Es obligatoria.</p>
+            <p>Capture la ubicación frente al inmueble. Es obligatoria.</p>
           )}
-          <Button
-            className="mt-2 w-full"
-            variant="secondary"
-            disabled={geo.state.status === 'locating'}
-            onClick={geo.locate}
-          >
+          <Button block loading={geo.state.status === 'locating'} onClick={geo.locate}>
             {geo.state.status === 'locating'
               ? 'Obteniendo ubicación…'
               : position
                 ? 'Capturar de nuevo'
                 : 'Capturar ubicación'}
           </Button>
-        </Card>
+        </section>
 
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-slate-900">2. Observación</h2>
-          <Field label="Estado estructural observado" htmlFor="visit-state">
-            <select
-              id="visit-state"
-              className={inputClass}
-              value={state}
-              onChange={(e) => setState(e.target.value as StructuralState | '')}
-            >
-              <option value="">Sin registrar</option>
-              {STATES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field
-            label="Notas"
-            htmlFor="visit-notes"
-            hint="Describa lo observado en la vivienda. No escriba nombres ni teléfonos."
-          >
-            <textarea
+        <section className={styles.section}>
+          <h2>2. Observación</h2>
+          <div className={styles.field}>
+            <label htmlFor="visit-state">Estado estructural observado</label>
+            <Select id="visit-state" value={state} options={STATES} onChange={setState} size="large" />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="visit-notes">Notas</label>
+            <Input.TextArea
               id="visit-notes"
-              className={`${inputClass} min-h-24`}
+              aria-describedby="visit-notes-hint"
+              rows={4}
               maxLength={2000}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(event) => setNotes(event.target.value)}
             />
-          </Field>
-        </Card>
+            <p id="visit-notes-hint">
+              Describa lo observado en la vivienda. No escriba nombres ni teléfonos.
+            </p>
+          </div>
+        </section>
 
-        <Card className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">3. Fotos (opcional)</h2>
-          <Field
-            label={`Hasta ${MAX_PHOTOS} fotos de la vivienda`}
-            htmlFor="visit-photos"
-            hint="Se eliminan los metadatos (EXIF) antes de guardarlas. Evite fotografiar a personas."
-          >
-            <input
+        <section className={styles.section}>
+          <h2>3. Fotos (opcional)</h2>
+          <div className={styles.field}>
+            <label htmlFor="visit-photos">Hasta {MAX_PHOTOS} fotos de la vivienda</label>
+            <Input
               id="visit-photos"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               capture="environment"
               multiple
-              className="text-sm"
-              onChange={(e) => pickPhotos(e.target.files)}
+              aria-describedby="visit-photos-hint"
+              onChange={(event) => pickPhotos(event.target.files)}
             />
-          </Field>
-          {photoError && <Notice tone="error">{photoError}</Notice>}
-          {photos.length > 0 && (
-            <p className="text-xs text-slate-600">{photos.length} foto(s) seleccionada(s).</p>
-          )}
-        </Card>
+            <p id="visit-photos-hint">
+              Se eliminan los metadatos (EXIF) antes de guardarlas. Evite fotografiar a personas.
+            </p>
+          </div>
+          {photoError && <Alert type="error" title={photoError} showIcon />}
+          {photos.length > 0 && <p>{photos.length} foto(s) seleccionada(s).</p>}
+        </section>
 
         {save.isError &&
           (blocked ? (
-            <Notice tone="error">El inmueble no pertenece a su zona asignada.</Notice>
+            <Alert type="error" title="El inmueble no pertenece a su zona asignada." showIcon />
           ) : (
-            <ErrorNotice error={save.error} />
+            <ErrorAlert error={save.error} />
           ))}
-        <div className="flex gap-2">
-          <Button variant="secondary" className="flex-1" onClick={onClose}>
-            Cancelar
+        <div className={styles.actions}>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button type="primary" htmlType="submit" disabled={!position} loading={save.isPending}>
+            Guardar visita
           </Button>
-          <button
-            type="submit"
-            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-md bg-[#123B5D] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            disabled={!position || save.isPending}
-          >
-            {save.isPending ? 'Guardando…' : 'Guardar visita'}
-          </button>
         </div>
       </form>
     </div>

@@ -1,3 +1,5 @@
+import { PrinterOutlined } from '@ant-design/icons';
+import { Alert, Button, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageContainer } from '@/app/Shell';
 import { formatDateTime } from '@/config/format';
@@ -5,23 +7,15 @@ import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import type { FamilyProfile, RiskLevel } from '@/lib/api/types';
 import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
-import { Button } from '@/ui/Button';
-import { cx } from '@/ui/cx';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { QueryBoundary } from '@/ui/states';
-import { Switch } from '@/ui/Switch';
+import styles from './FamilyPage.module.css';
 
 const LEVEL_TEXT: Record<RiskLevel, string> = {
   low: 'Su vivienda tiene un riesgo bajo. Manténgase informado.',
   medium: 'Su vivienda tiene un riesgo medio. Prepárese y conozca su ruta de evacuación.',
   high: 'Su vivienda tiene un riesgo alto. Siga las recomendaciones y esté atento a las alertas.',
   critical: 'Su vivienda tiene un riesgo crítico. Atienda las indicaciones de las autoridades.',
-};
-const LEVEL_RING: Record<RiskLevel, string> = {
-  low: 'border-risk-low/60 text-emerald-200',
-  medium: 'border-risk-medium/60 text-yellow-100',
-  high: 'border-risk-high/60 text-orange-200',
-  critical: 'border-risk-critical/70 text-rose-200',
 };
 type ConsentChannel = FamilyProfile['consents'][number]['channel'];
 const CHANNELS: { id: ConsentChannel; label: string }[] = [
@@ -41,89 +35,67 @@ export default function FamilyPage() {
   return (
     <PageContainer>
       <QueryBoundary query={q}>
-        {(f) => (
-          <article aria-label="Ficha para la familia" className="mx-auto max-w-2xl space-y-5">
-            <header className="flex flex-wrap items-start justify-between gap-3">
+        {(profile) => (
+          <article aria-label="Ficha para la familia" className={styles.profile}>
+            <header className={styles.header}>
               <div>
-                <p className="eyebrow">Mi vivienda</p>
-                <h1 className="text-xl font-semibold tracking-tight">Ficha para la familia</h1>
-                <p className="text-sm text-ink-300">
-                  {f.neighborhood} · {f.zoneName} · {HAZARD_LABEL[f.hazardType]}
+                <h1>Ficha para la familia</h1>
+                <p>
+                  {profile.neighborhood} · {profile.zoneName} · {HAZARD_LABEL[profile.hazardType]}
                 </p>
               </div>
-              <Button size="sm" className="no-print" onClick={() => window.print()}>
+              <Button
+                icon={<PrinterOutlined aria-hidden />}
+                className="no-print"
+                onClick={() => window.print()}
+              >
                 Imprimir ficha
               </Button>
             </header>
-            <section
-              aria-label="Nivel de riesgo"
-              className={cx('panel flex items-center gap-5 border-2 p-5', LEVEL_RING[f.level])}
-            >
-              <div
-                className={cx(
-                  'grid size-20 shrink-0 place-items-center rounded-full border-2',
-                  LEVEL_RING[f.level],
-                )}
-              >
-                <span className="text-lg font-semibold">{LEVEL_LABEL[f.level]}</span>
-              </div>
-              <div>
-                <p className="eyebrow">Nivel de riesgo</p>
-                <p className="text-base text-ink-100">{LEVEL_TEXT[f.level]}</p>
-              </div>
-            </section>
-            <section aria-labelledby="what-to-do" className="panel p-5">
-              <h2 id="what-to-do" className="mb-3 text-base font-semibold">
-                Qué hacer
+            <section aria-labelledby="family-risk" className={styles.risk} data-level={profile.level}>
+              <h2 id="family-risk">
+                Nivel de riesgo <strong>{LEVEL_LABEL[profile.level]}</strong>
               </h2>
-              <ol className="space-y-2">
-                {f.whatToDo.map((t, i) => (
-                  <li key={t} className="flex gap-3 text-sm text-ink-200">
-                    <span className="num grid size-6 shrink-0 place-items-center rounded-md border border-ink-600 font-mono text-xs text-ink-300">
-                      {i + 1}
-                    </span>
-                    {t}
-                  </li>
+              <p>{LEVEL_TEXT[profile.level]}</p>
+            </section>
+            <section aria-labelledby="what-to-do" className={styles.section}>
+              <h2 id="what-to-do">Qué hacer</h2>
+              <ol className={styles.checklist}>
+                {profile.whatToDo.map((item) => (
+                  <li key={item}>{item}</li>
                 ))}
               </ol>
             </section>
-            <section aria-labelledby="notices" className="panel no-print p-5">
-              <h2 id="notices" className="mb-1 text-base font-semibold">
-                Avisos preventivos
-              </h2>
-              <p className="mb-3 text-sm text-ink-300">
+            <section aria-labelledby="notices" className={`${styles.section} no-print`}>
+              <h2 id="notices">Avisos preventivos</h2>
+              <p>
                 Elija por dónde quiere recibir alertas por lluvia (SMS, WhatsApp o correo). Puede cambiarlo
                 cuando quiera; sin su autorización no le enviamos mensajes.
               </p>
-              <ul className="space-y-2">
-                {CHANNELS.map((c) => {
-                  const accepted = f.consents.find((x) => x.channel === c.id)?.accepted ?? false;
+              <ul className={styles.channels}>
+                {CHANNELS.map((channel) => {
+                  const accepted =
+                    profile.consents.find(({ channel: id }) => id === channel.id)?.accepted ?? false;
                   return (
-                    <li
-                      key={c.id}
-                      className="flex items-center justify-between rounded-lg border border-ink-700 px-3 py-2"
-                    >
-                      <span className="text-sm first-letter:uppercase">{c.label}</span>
+                    <li key={channel.id}>
+                      <span>{channel.label}</span>
                       <Switch
-                        label={`Aceptar mensajes de aviso por ${c.label}`}
+                        aria-label={`Aceptar mensajes de aviso por ${channel.label}`}
                         checked={accepted}
+                        loading={consent.isPending && consent.variables.channel === channel.id}
                         disabled={consent.isPending}
-                        onChange={(v) => consent.mutate({ channel: c.id, accepted: v })}
+                        onChange={(value) => consent.mutate({ channel: channel.id, accepted: value })}
                       />
                     </li>
                   );
                 })}
               </ul>
-              {consent.error && (
-                <p role="alert" className="mt-2 text-xs text-rose-300">
-                  {consent.error.message}
-                </p>
-              )}
+              {consent.error && <Alert type="error" title={consent.error.message} showIcon />}
             </section>
-            <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-400">
-              <ProvenanceTag provenance={f.provenance} />
-              {'updatedAt' in f && (
-                <span>Actualizado: {formatDateTime((f as { updatedAt?: string }).updatedAt)}</span>
+            <footer className={styles.footer}>
+              <ProvenanceTag provenance={profile.provenance} />
+              {'updatedAt' in profile && (
+                <span>Actualizado: {formatDateTime((profile as { updatedAt?: string }).updatedAt)}</span>
               )}
             </footer>
           </article>

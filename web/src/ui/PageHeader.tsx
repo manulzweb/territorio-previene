@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import styles from './shared.module.css';
 
 export function PageHeader({
   title,
@@ -12,13 +13,13 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="mt-1 text-xl font-semibold tracking-tight text-ink-100">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-sm text-ink-300">{description}</p>}
+    <header className={styles.pageHeader}>
+      <div className={styles.pageHeading}>
+        {eyebrow && <p className={styles.metadata}>{eyebrow}</p>}
+        <h1>{title}</h1>
+        {description && <div className={styles.pageDescription}>{description}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className={styles.pageActions}>{actions}</div>}
     </header>
   );
 }

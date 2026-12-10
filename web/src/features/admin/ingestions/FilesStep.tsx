@@ -1,3 +1,5 @@
+import { Alert, Tag } from 'antd';
+import styles from '../Operations.module.css';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type DragEvent } from 'react';
 import { formatInt } from '@/config/format';
@@ -59,39 +61,27 @@ function FileSlot({
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
       className={cx(
-        'flex flex-col rounded-xl border border-dashed p-4 transition-colors',
-        over ? 'border-accent-400 bg-accent-400/5' : 'border-ink-600 bg-ink-850/50',
-        check && !check.ok && 'border-solid border-rose-400/60',
-        check?.ok && 'border-solid border-emerald-400/40',
+        styles.uploadSlot,
+        over && styles.uploadActive,
+        check?.ok && styles.uploadValid,
+        check && !check.ok && styles.uploadInvalid,
       )}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className={styles.rowHeader}>
         <div>
-          <p className="text-sm font-medium text-ink-100">{title}</p>
-          <p className="font-mono text-[11px] text-ink-400">{expected}</p>
+          <p className={styles.subheading}>{title}</p>
+          <p className={styles.code}>{expected}</p>
         </div>
-        {check && (
-          <span
-            className={cx(
-              'rounded border px-1.5 py-0.5 text-[11px]',
-              check.ok ? 'border-emerald-400/50 text-emerald-200' : 'border-rose-400/50 text-rose-200',
-            )}
-          >
-            {check.ok ? 'Listo' : 'Con errores'}
-          </span>
-        )}
+        {check && <Tag color={check.ok ? 'success' : 'error'}>{check.ok ? 'Listo' : 'Con errores'}</Tag>}
       </div>
-      <label
-        htmlFor={inputId}
-        className="mt-3 cursor-pointer rounded-lg border border-ink-700 bg-ink-900/60 px-3 py-4 text-center text-xs text-ink-300 hover:border-ink-500"
-      >
+      <label htmlFor={inputId} className={styles.uploadPicker}>
         {slot && slot !== 'checking' ? (
-          <span className="font-mono text-ink-100">{slot.file.name}</span>
+          <span className={styles.numeric}>{slot.file.name}</span>
         ) : slot === 'checking' ? (
           'Revisando el archivo…'
         ) : (
           <>
-            Arrastre el archivo aquí o <span className="text-accent-300">selecciónelo</span>
+            Arrastre el archivo aquí o <span className={styles.code}>selecciónelo</span>
           </>
         )}
       </label>
@@ -100,7 +90,7 @@ function FileSlot({
         type="file"
         accept={accept}
         aria-label={`Archivo de ${title.toLowerCase()} (${expected})`}
-        className="sr-only"
+        className={styles.fileInput}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) onFile(f);
@@ -108,44 +98,41 @@ function FileSlot({
         }}
       />
       {check && (
-        <div className="mt-3 space-y-2 text-xs">
-          <p className="text-ink-300">
-            <span className="num font-mono text-ink-100">{formatInt(check.rows)}</span> {unit}
+        <div className={styles.stack}>
+          <p className={styles.muted}>
+            <span className={styles.numeric}>{formatInt(check.rows)}</span> {unit}
             {check.kind !== 'zones' && (
               <>
                 {' · '}
-                <span className="num font-mono text-ink-100">{formatInt(check.distinct)}</span>{' '}
-                identificadores únicos
+                <span className={styles.numeric}>{formatInt(check.distinct)}</span> identificadores únicos
               </>
             )}
             {check.kind === 'zones' && (
               <>
                 {' · '}
-                <span className="num font-mono text-ink-100">{formatInt(check.distinct)}</span> zonas
+                <span className={styles.numeric}>{formatInt(check.distinct)}</span> zonas
               </>
             )}
           </p>
           {errors.map((i) => (
-            <p key={i.message} role="alert" className="text-rose-300">
-              {i.message}
-            </p>
+            <Alert key={i.message} type="error" showIcon title={i.message} />
           ))}
           {warnings.length > 0 && (
-            <details className="text-amber-200">
-              <summary className="cursor-pointer">
+            <details className={styles.warning}>
+              <summary className={styles.summary}>
                 {warnings.length} {warnings.length === 1 ? 'advertencia' : 'advertencias'}
               </summary>
-              <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-ink-300">
+              <ul className={styles.warningList}>
                 {warnings.map((w, n) => (
                   <li key={n}>
-                    {w.row != null && <span className="font-mono text-ink-400">fila {w.row} · </span>}
-                    {w.recordId && <span className="font-mono">{w.recordId} · </span>}
+                    {w.row != null && <span className={styles.code}>fila {w.row} · </span>}
+                    {w.recordId && <span className={styles.numeric}>{w.recordId} · </span>}
                     {w.message}
                   </li>
                 ))}
               </ul>
               {check.duplicateIds.length > 0 && (
-                <p className="mt-1 font-mono text-[11px] text-ink-300">{check.duplicateIds.join(', ')}</p>
+                <p className={styles.code}>{check.duplicateIds.join(', ')}</p>
               )}
             </details>
           )}
@@ -179,8 +166,8 @@ export function FilesStep({ onUploaded }: { onUploaded: (ingestion: Ingestion) =
     upload.mutate({ properties: get('properties'), households: get('households'), zones: get('zones') });
   };
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-3">
+    <div className={styles.stack}>
+      <div className={styles.uploadGrid}>
         {SLOTS.map((s) => (
           <FileSlot
             key={s.kind}
@@ -193,8 +180,8 @@ export function FilesStep({ onUploaded }: { onUploaded: (ingestion: Ingestion) =
           />
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-xs text-ink-400">
+      <div className={styles.actionBar}>
+        <p className={styles.note}>
           Esta revisión rápida solo comprueba columnas, filas y duplicados en su navegador. La limpieza
           oficial la hace el Data Quality Pipeline en el servidor; nada se descarta ni se corrige en silencio.
         </p>
@@ -203,15 +190,11 @@ export function FilesStep({ onUploaded }: { onUploaded: (ingestion: Ingestion) =
         </Button>
       </div>
       {upload.isPending && (
-        <p role="status" className="text-xs text-ink-300">
+        <p role="status" className={styles.muted}>
           El pipeline de calidad está limpiando los datos. Puede tardar unos segundos…
         </p>
       )}
-      {upload.error && (
-        <p role="alert" className="text-sm text-rose-300">
-          {upload.error.message}
-        </p>
-      )}
+      {upload.error && <Alert type="error" showIcon title={upload.error.message} />}
     </div>
   );
 }

@@ -2,8 +2,8 @@ import type { StyleSpecification } from 'maplibre-gl';
 import { env } from '@/config/env';
 
 /**
- * Base map: configurable style URL; otherwise OSM raster tiles rendered dark (brightness range inverted,
- * desaturated) so the risk colours stay the only saturated hues. The nginx CSP only allows
+ * Base map: configurable style URL; otherwise a desaturated OSM reference layer
+ * with subdued detail so territorial overlays remain distinct. The nginx CSP only allows
  * tile.openstreetmap.org; review the OSM tile usage policy for production.
  */
 export function resolveMapStyle(): string | StyleSpecification {
@@ -20,18 +20,17 @@ export function resolveMapStyle(): string | StyleSpecification {
       },
     },
     layers: [
-      { id: 'background', type: 'background', paint: { 'background-color': '#070b12' } },
+      { id: 'background', type: 'background', paint: { 'background-color': '#e4eaf0' } },
       {
         id: 'base',
         type: 'raster',
         source: 'base',
         paint: {
-          // min > max inverts luminance: light OSM cartography becomes a dark basemap.
-          'raster-brightness-min': 0.92,
-          'raster-brightness-max': 0.06,
+          'raster-brightness-min': 0.18,
+          'raster-brightness-max': 0.95,
           'raster-saturation': -0.85,
-          'raster-contrast': 0.1,
-          'raster-opacity': 0.95,
+          'raster-contrast': -0.1,
+          'raster-opacity': 0.85,
         },
       },
     ],

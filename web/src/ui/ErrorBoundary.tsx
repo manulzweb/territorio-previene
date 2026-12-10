@@ -1,4 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Button } from './Button';
+import styles from './shared.module.css';
 
 export class ErrorBoundary extends Component<
   { children: ReactNode; scope: string },
@@ -14,19 +16,10 @@ export class ErrorBoundary extends Component<
   override render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div
-        role="alert"
-        className="flex h-full min-h-60 flex-col items-center justify-center gap-3 p-6 text-center"
-      >
-        <p className="text-sm font-medium text-ink-100">Algo falló al mostrar esta sección.</p>
-        <p className="max-w-md text-xs text-ink-400">{this.state.error.message}</p>
-        <button
-          type="button"
-          className="text-sm text-accent-300 underline"
-          onClick={() => window.location.reload()}
-        >
-          Recargar
-        </button>
+      <div role="alert" className={styles.state}>
+        <p className={styles.stateTitle}>Algo falló al mostrar esta sección.</p>
+        <p className={styles.stateDescription}>{this.state.error.message}</p>
+        <Button onClick={() => window.location.reload()}>Recargar</Button>
       </div>
     );
   }

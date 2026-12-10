@@ -1,13 +1,15 @@
+import { EnvironmentOutlined } from '@ant-design/icons';
+import { Alert } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { PageContainer } from '@/app/Shell';
 import { ApiError } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
-import { Button } from '@/ui/Button';
 import { PageHeader } from '@/ui/PageHeader';
 import { Panel } from '@/ui/Panel';
 import { RiskBadge } from '@/ui/RiskBadge';
 import { EmptyState, ErrorState, LoadingState } from '@/ui/states';
+import styles from '@/features/compliance/FieldVisitsPage.module.css';
 
 export default function VisitsPage() {
   const q = useQuery(queries.visits());
@@ -21,8 +23,8 @@ export default function VisitsPage() {
         title="Visitas pendientes"
         description="Construcciones nuevas de 2026 sin visita técnica en su zona, ordenadas por la prioridad que calcula el motor."
         actions={
-          <Link to="/field/map">
-            <Button size="sm">Ver mapa de campo</Button>
+          <Link to="/field/map" className={styles.mapLink}>
+            <EnvironmentOutlined aria-hidden /> Ver mapa de campo
           </Link>
         }
       />
@@ -31,7 +33,7 @@ export default function VisitsPage() {
           <LoadingState />
         ) : forbidden ? (
           <EmptyState title="Su cuenta aún no tiene una zona asignada">
-            <p className="max-w-md">
+            <p>
               {q.error?.message}. Un administrador debe asignarle una zona para ver la lista de visitas.
               Mientras tanto puede consultar el mapa de riesgo.
             </p>
@@ -41,26 +43,25 @@ export default function VisitsPage() {
         ) : q.data.length === 0 ? (
           <EmptyState title="No hay visitas pendientes en su zona" />
         ) : (
-          <ol className="divide-y divide-ink-800">
+          <ol className={styles.visits}>
             {q.data.map((v) => (
-              <li key={v.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="num w-8 font-mono text-xs text-ink-400">#{v.priority}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono text-sm text-ink-100">{v.propertyId}</p>
-                  <p className="text-xs text-ink-400">
+              <li key={v.id}>
+                <div className={styles.visitIdentity}>
+                  <div className={styles.visitName}>
+                    <span aria-label={`Prioridad ${v.priority}`}>#{v.priority}</span>
+                    <strong>{v.propertyId}</strong>
+                    {v.level && <RiskBadge level={v.level} />}
+                  </div>
+                  <p>
                     {v.approxAddress} · {v.neighborhood}
                   </p>
-                  <p className="text-xs text-ink-300">{v.reason}</p>
+                  <p>{v.reason}</p>
+                  <Alert
+                    type={v.status === 'done' ? 'success' : 'warning'}
+                    title={v.status === 'done' ? 'Visitada' : 'Pendiente'}
+                  />
                 </div>
-                {v.level && <RiskBadge level={v.level} />}
-                <span className={v.status === 'done' ? 'text-xs text-emerald-300' : 'text-xs text-amber-200'}>
-                  {v.status === 'done' ? 'Visitada' : 'Pendiente'}
-                </span>
-                <Link
-                  to="/field/map"
-                  search={{ sel: v.propertyId }}
-                  className="text-xs text-accent-300 hover:underline"
-                >
+                <Link to="/field/map" search={{ sel: v.propertyId }} className={styles.mapLink}>
                   Ver en el mapa
                 </Link>
               </li>

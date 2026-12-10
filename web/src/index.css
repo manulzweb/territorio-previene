@@ -1,108 +1,68 @@
-@import 'tailwindcss';
 @import '@fontsource-variable/inter';
-
-/*
- * Design tokens: dark, quiet "mission control" look. Thin borders, low-chroma surfaces,
- * one cyan accent used sparingly, and the four risk colours as the only saturated hues.
- */
-@theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, monospace;
-
-  --color-ink-950: #070b12;
-  --color-ink-900: #0b111b;
-  --color-ink-850: #0f1723;
-  --color-ink-800: #141e2c;
-  --color-ink-700: #1d2a3b;
-  --color-ink-600: #2a3a4f;
-  --color-ink-500: #3d506a;
-  --color-ink-400: #6b7f99;
-  --color-ink-300: #9aabc0;
-  --color-ink-200: #c5d1df;
-  --color-ink-100: #e6edf5;
-
-  --color-accent-300: #8be3f5;
-  --color-accent-400: #4fd1ea;
-  --color-accent-500: #22b8d6;
-  --color-accent-600: #1590ab;
-
-  --color-risk-low: #34d399;
-  --color-risk-medium: #facc15;
-  --color-risk-high: #fb923c;
-  --color-risk-critical: #f43f5e;
-
-  --color-hazard-flood: #60a5fa;
-  --color-hazard-landslide: #d6a36a;
-  --color-hazard-wildfire: #f97316;
-}
+@import './theme/civic.css';
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
   }
   body {
-    @apply bg-ink-950 font-sans text-ink-100 antialiased;
+    margin: 0;
+    background: var(--civic-bg);
+    color: var(--civic-text);
+    font-family: var(--civic-font);
     font-feature-settings: 'cv11', 'ss01';
+    line-height: 1.5;
+  }
+  :where(h1, h2, h3, h4, p, dl, dd, ul, ol, figure, fieldset) {
+    margin: 0;
+  }
+  :where(ul, ol, fieldset) {
+    padding: 0;
+  }
+  :where(fieldset) {
+    min-width: 0;
+    border: 0;
+  }
+  :where(button, input, select, textarea) {
+    font: inherit;
+  }
+  :where(a) {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  :where(img, svg, video, canvas) {
+    vertical-align: middle;
   }
   ::selection {
-    @apply bg-accent-500/30;
+    background: #d7e7fb;
+    color: var(--civic-text);
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent-400;
+    outline: 2px solid var(--civic-focus);
+    outline-offset: 2px;
   }
   input[type='range'] {
-    accent-color: var(--color-accent-400);
+    accent-color: var(--civic-action);
   }
 }
 
-@layer components {
-  .panel {
-    @apply rounded-xl border border-ink-700/80 bg-ink-900/80 backdrop-blur-sm;
-  }
-  .panel-header {
-    @apply flex items-center justify-between gap-3 border-b border-ink-700/70 px-4 py-3;
-  }
-  .eyebrow {
-    @apply text-[11px] font-medium tracking-[0.14em] text-ink-400 uppercase;
-  }
-  .num {
-    @apply tabular-nums;
-  }
-  .field {
-    @apply w-full rounded-lg border border-ink-600 bg-ink-850 px-3 py-2 text-sm text-ink-100 placeholder:text-ink-400 focus:border-accent-500 focus:outline-none;
-  }
-  .grid-bg {
-    background-image:
-      linear-gradient(to right, rgb(61 80 106 / 0.12) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(61 80 106 / 0.12) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-}
-
-/* MapLibre controls in the dark theme. */
 .maplibregl-ctrl-group {
-  background: var(--color-ink-850) !important;
-  border: 1px solid var(--color-ink-600);
+  border: 1px solid var(--civic-border);
 }
-.maplibregl-ctrl-group button + button {
-  border-top-color: var(--color-ink-600) !important;
-}
-.maplibregl-ctrl-icon {
-  filter: invert(0.85);
-}
-.maplibregl-ctrl-attrib {
-  background: rgb(7 11 18 / 0.7) !important;
-  color: var(--color-ink-300);
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-scale {
+  background: var(--civic-surface);
+  color: var(--civic-text);
 }
 .maplibregl-ctrl-attrib a {
-  color: var(--color-ink-200) !important;
-}
-.maplibregl-ctrl-scale {
-  background: rgb(7 11 18 / 0.7);
-  color: var(--color-ink-200);
-  border-color: var(--color-ink-400);
+  color: var(--civic-text);
 }
 
 @media print {
@@ -112,14 +72,5 @@
   }
   .no-print {
     display: none !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
   }
 }

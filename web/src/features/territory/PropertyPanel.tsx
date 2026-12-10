@@ -1,6 +1,7 @@
+import { Alert, Button, Drawer, Tag } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatInt, formatScore } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -14,11 +15,10 @@ import {
   VARIABLE_LABEL,
   label,
 } from '@/lib/labels';
-import { Button } from '@/ui/Button';
-import { cx } from '@/ui/cx';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { RiskBadge } from '@/ui/RiskBadge';
 import { QueryBoundary } from '@/ui/states';
+import styles from './PropertyPanel.module.css';
 
 type Factors = {
   hazard: number;
@@ -54,29 +54,23 @@ function ComponentBars({
   after?: PropertyDetail['components'] | undefined;
 }) {
   return (
-    <ul className="space-y-2.5">
+    <ul className={styles.bars}>
       {(Object.keys(COMPONENT_LABEL) as (keyof PropertyDetail['components'])[]).map((k) => {
         const v = components[k];
         const a = after?.[k];
         return (
           <li key={k}>
-            <div className="mb-1 flex justify-between text-xs">
-              <span className="text-ink-300">{COMPONENT_LABEL[k]}</span>
-              <span className="num font-mono text-ink-100">
+            <div className={styles.spread}>
+              <span className={styles.muted}>{COMPONENT_LABEL[k]}</span>
+              <span className={styles.numeric}>
                 {v.toFixed(2)}
-                {a !== undefined && a !== v && <span className="text-accent-300"> → {a.toFixed(2)}</span>}
+                {a !== undefined && a !== v && <span className={styles.action}> → {a.toFixed(2)}</span>}
               </span>
             </div>
-            <div className="relative h-1.5 rounded-full bg-ink-800">
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-ink-400"
-                style={{ width: `${Math.min(v, 1) * 100}%` }}
-              />
+            <div className={styles.bar}>
+              <div className={styles.barValue} style={{ width: `${Math.min(v, 1) * 100}%` }} />
               {a !== undefined && a !== v && (
-                <div
-                  className="absolute inset-y-0 left-0 rounded-full bg-accent-400"
-                  style={{ width: `${Math.min(a, 1) * 100}%` }}
-                />
+                <div className={styles.barProjected} style={{ width: `${Math.min(a, 1) * 100}%` }} />
               )}
             </div>
           </li>
@@ -90,26 +84,19 @@ function Contributions({ items }: { items: PropertyDetail['contributions'] }) {
   const sorted = [...items].sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)).slice(0, 8);
   const max = Math.max(...sorted.map((c) => Math.abs(c.contribution)), 1);
   return (
-    <ul className="space-y-1.5" aria-label="Aporte de cada variable al puntaje">
+    <ul className={styles.bars} aria-label="Aporte de cada variable al puntaje">
       {sorted.map((c) => (
-        <li key={c.variable} className="grid grid-cols-[1fr_7rem] items-center gap-3 text-xs">
-          <span className="truncate text-ink-200">{label(VARIABLE_LABEL, c.variable)}</span>
-          <span className="flex items-center gap-2">
-            <span className="relative h-1.5 flex-1 rounded-full bg-ink-800">
+        <li key={c.variable} className={styles.contribution}>
+          <span className={styles.contributionName}>{label(VARIABLE_LABEL, c.variable)}</span>
+          <span className={styles.contributionValue}>
+            <span className={styles.contributionTrack}>
               <span
-                className={cx(
-                  'absolute inset-y-0 rounded-full',
-                  c.contribution >= 0 ? 'left-0 bg-risk-high' : 'right-0 bg-risk-low',
-                )}
+                className={styles.contributionBar}
+                data-negative={c.contribution < 0 || undefined}
                 style={{ width: `${(Math.abs(c.contribution) / max) * 100}%` }}
               />
             </span>
-            <span
-              className={cx(
-                'num w-10 text-right font-mono',
-                c.contribution >= 0 ? 'text-orange-200' : 'text-emerald-200',
-              )}
-            >
+            <span className={styles.contributionNumber}>
               {c.contribution >= 0 ? '+' : '−'}
               {Math.abs(c.contribution).toFixed(1)}
             </span>
@@ -137,32 +124,27 @@ function WhatIf({ detail }: { detail: PropertyDetail }) {
   };
   const r = sim.data;
   return (
-    <section aria-label="Simulación what-if" className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="eyebrow">Simular medida (what-if)</h3>
-        <span className="text-[11px] text-ink-400">Calcula el motor · no se guarda</span>
+    <section aria-label="Simulación what-if" className={styles.section}>
+      <div className={styles.spread}>
+        <h3 className={styles.heading}>Simular medida (what-if)</h3>
+        <span className={styles.caption}>Calcula el motor · no se guarda</span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={styles.presets}>
         {PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => run({ ...NEUTRAL, ...p.factors })}
-            className="rounded-lg border border-ink-600 bg-ink-850 px-3 py-2 text-left transition-colors hover:border-accent-500/60 hover:bg-ink-800"
-          >
-            <span className="block text-xs font-medium text-ink-100">{p.label}</span>
-            <span className="block font-mono text-[10px] text-ink-400">{p.detail}</span>
-          </button>
+          <Button key={p.id} onClick={() => run({ ...NEUTRAL, ...p.factors })} className={styles.preset}>
+            <span className={styles.presetTitle}>{p.label}</span>
+            <span className={styles.caption}>{p.detail}</span>
+          </Button>
         ))}
       </div>
-      <details className="rounded-lg border border-ink-700 px-3 py-2">
-        <summary className="cursor-pointer text-xs text-ink-300">Ajustar multiplicadores</summary>
-        <div className="mt-3 space-y-3">
+      <details className={styles.details}>
+        <summary className={styles.summary}>Ajustar multiplicadores</summary>
+        <div className={styles.controlGroup}>
           {(Object.keys(NEUTRAL) as (keyof Factors)[]).map((k) => (
-            <label key={k} className="block text-xs">
-              <span className="flex justify-between text-ink-300">
+            <label key={k} className={styles.rangeLabel}>
+              <span className={styles.spread}>
                 {COMPONENT_LABEL[k]}
-                <span className="num font-mono text-ink-100">× {factors[k].toFixed(2)}</span>
+                <span className={styles.numeric}>× {factors[k].toFixed(2)}</span>
               </span>
               <input
                 type="range"
@@ -170,57 +152,43 @@ function WhatIf({ detail }: { detail: PropertyDetail }) {
                 max={1}
                 step={0.05}
                 value={factors[k]}
-                className="mt-1 w-full"
+                className={styles.range}
                 onChange={(e) => setFactors({ ...factors, [k]: Number(e.target.value) })}
               />
             </label>
           ))}
-          <Button
-            size="sm"
-            variant="primary"
-            className="w-full"
-            loading={sim.isPending}
-            onClick={() => sim.mutate(factors)}
-          >
+          <Button type="primary" block loading={sim.isPending} onClick={() => sim.mutate(factors)}>
             Simular con estos valores
           </Button>
         </div>
       </details>
-      {sim.error && (
-        <p role="alert" className="text-xs text-rose-300">
-          {sim.error.message}
-        </p>
-      )}
+      {sim.error && <Alert type="error" title={sim.error.message} showIcon />}
       {r && (
-        <div
-          data-testid="property-sim-result"
-          className="rounded-lg border border-violet-400/40 bg-violet-500/5 p-3"
-          aria-live="polite"
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-violet-200">Escenario simulado</span>
+        <div data-testid="property-sim-result" className={styles.scenario} aria-live="polite">
+          <div className={styles.spread}>
+            <span className={styles.heading}>Escenario simulado</span>
             <ProvenanceTag provenance="projected_scenario" />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="text-center">
-              <p className="num font-mono text-lg text-ink-100">{formatScore(r.scoreBefore)}</p>
+          <div className={styles.compare}>
+            <div className={styles.compareScore}>
+              <p className={styles.comparisonNumber}>{formatScore(r.scoreBefore)}</p>
               <RiskBadge level={r.levelBefore} />
             </div>
-            <span className="text-ink-400" aria-hidden>
+            <span className={styles.muted} aria-hidden>
               →
             </span>
-            <div className="text-center">
-              <p className="num font-mono text-lg text-accent-300">{formatScore(r.scoreAfter)}</p>
+            <div className={styles.compareScore}>
+              <p className={styles.comparisonNumber}>{formatScore(r.scoreAfter)}</p>
               <RiskBadge level={r.levelAfter} />
             </div>
-            <p className="ml-auto max-w-[9rem] text-right text-xs text-ink-300">
+            <p className={styles.compareNote}>
               {r.levelBefore === r.levelAfter
                 ? 'El nivel no cambia con esta medida.'
                 : 'La medida baja el nivel de riesgo.'}
             </p>
           </div>
           {factors.exposure === 0 && (
-            <p className="mt-2 text-[11px] text-ink-400">
+            <p className={styles.caption}>
               Reubicar baja la exposición; el riesgo físico del sitio original persiste.
             </p>
           )}
@@ -233,119 +201,126 @@ function WhatIf({ detail }: { detail: PropertyDetail }) {
 /** Property sheet: score, level, components, contributions and input variables, all from the engine. */
 export function PropertyPanel({
   propertyId,
+  total,
   canSimulate,
   onClose,
 }: {
-  propertyId: string;
+  propertyId: string | undefined;
+  total: number;
   canSimulate: boolean;
   onClose: () => void;
 }) {
+  const [previousProperty, setPreviousProperty] = useState(propertyId);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  if (propertyId && propertyId !== previousProperty) setPreviousProperty(propertyId);
+  const shownProperty = propertyId ?? previousProperty;
+
+  return (
+    <Drawer
+      open={Boolean(propertyId)}
+      destroyOnHidden
+      title={
+        shownProperty && (
+          <h2 ref={titleRef} tabIndex={-1} className={styles.drawerTitle}>
+            Ficha del inmueble {shownProperty}
+          </h2>
+        )
+      }
+      onClose={onClose}
+      afterOpenChange={(open) => {
+        if (open) titleRef.current?.focus({ preventScroll: true });
+        else setPreviousProperty(undefined);
+      }}
+      size="min(460px, 100vw)"
+      styles={{ body: { padding: 0 } }}
+    >
+      {shownProperty && (
+        <PropertyDetails propertyId={shownProperty} total={total} canSimulate={canSimulate} />
+      )}
+    </Drawer>
+  );
+}
+
+function PropertyDetails({
+  propertyId,
+  total,
+  canSimulate,
+}: {
+  propertyId: string;
+  total: number;
+  canSimulate: boolean;
+}) {
   const q = useQuery(queries.property(propertyId));
   return (
-    <aside
-      role="dialog"
-      aria-label={`Ficha del inmueble ${propertyId}`}
-      className="flex max-h-full shrink-0 flex-col border-ink-700/80 bg-ink-950/95 lg:w-[24rem] lg:border-l"
-    >
-      <header className="flex items-center justify-between border-b border-ink-700/70 px-4 py-3">
-        <div>
-          <p className="eyebrow">Ficha del inmueble</p>
-          <h2 className="font-mono text-sm text-ink-100">{propertyId}</h2>
-        </div>
-        <Button size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar ficha">
-          ✕
-        </Button>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <QueryBoundary query={q}>
-          {(d) => (
-            <div className="space-y-5 p-4">
-              <div className="flex items-end justify-between gap-3">
-                <div>
-                  <p className="eyebrow">Puntaje</p>
-                  <p className="num font-mono text-4xl font-semibold tracking-tight text-ink-100">
-                    {formatScore(d.score)}
-                  </p>
-                  <p className="text-xs text-ink-400">
-                    Posición <span className="num text-ink-200">#{d.rank}</span> de 910 · {d.methodId}
-                  </p>
-                </div>
-                <RiskBadge level={d.level} className="px-3 py-1 text-sm" />
-              </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-ink-700/70 bg-ink-900/60 p-3 text-xs">
-                <dt className="text-ink-400">Dirección aprox.</dt>
-                <dd className="text-ink-100">{d.approxAddress}</dd>
-                <dt className="text-ink-400">Barrio</dt>
-                <dd className="text-ink-100">{d.neighborhood}</dd>
-                <dt className="text-ink-400">Zona</dt>
-                <dd>
-                  <Link
-                    to="/planner/plan"
-                    search={{ zoneId: d.zoneId }}
-                    className="text-accent-300 hover:underline"
-                  >
-                    {d.zoneId}
-                  </Link>{' '}
-                  <span className="text-ink-300">· {HAZARD_LABEL[d.hazardType]}</span>
-                </dd>
-                <dt className="text-ink-400">Personas</dt>
-                <dd className="num text-ink-100">
-                  {formatInt(d.people)}
-                  <span className="text-ink-400">
-                    {' '}
-                    ({d.childrenUnder5 ?? 0} &lt;5 · {d.olderAdults ?? 0} mayores ·{' '}
-                    {d.peopleWithDisability ?? 0} disc.)
-                  </span>
-                </dd>
-              </dl>
-              {d.flags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {d.flags.map((f) => (
-                    <span
-                      key={f}
-                      className="rounded border border-amber-400/40 bg-amber-400/5 px-1.5 py-0.5 text-[11px] text-amber-200"
-                    >
-                      {label(FLAG_LABEL, f)}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <section aria-label="Componentes del riesgo">
-                <h3 className="eyebrow mb-2">Componentes del riesgo</h3>
-                <ComponentBars components={d.components} />
-              </section>
-              <section aria-label="Qué más subió el puntaje">
-                <h3 className="eyebrow mb-2">Qué explica el puntaje</h3>
-                <Contributions items={d.contributions} />
-              </section>
-              {canSimulate && <WhatIf key={d.propertyId} detail={d} />}
-              <details className="rounded-lg border border-ink-700 px-3 py-2">
-                <summary className="cursor-pointer text-xs text-ink-300">
-                  Variables de entrada ({d.variables.length})
-                </summary>
-                <table className="mt-2 w-full text-xs">
-                  <tbody>
-                    {d.variables.map((v) => (
-                      <tr key={v.name} className="border-t border-ink-800">
-                        <td className="py-1 pr-2 text-ink-400">{label(SOURCE_COLUMN_LABEL, v.name)}</td>
-                        <td className="py-1 pr-2 text-ink-100">{v.value}</td>
-                        <td
-                          className={cx(
-                            'py-1 text-right',
-                            v.nature === 'imputed' ? 'text-amber-200' : 'text-ink-400',
-                          )}
-                        >
-                          {NATURE_LABEL[v.nature]}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
+    <QueryBoundary query={q}>
+      {(d) => (
+        <div className={styles.body}>
+          <div className={styles.scoreRow}>
+            <div>
+              <p className={styles.heading}>Puntaje</p>
+              <p className={styles.score}>{formatScore(d.score)}</p>
+              <p className={styles.caption}>
+                Posición <span className={styles.numeric}>#{d.rank}</span> de {total} · {d.methodId}
+              </p>
+            </div>
+            <RiskBadge level={d.level} className={styles.leadBadge} />
+          </div>
+          <dl className={styles.propertyData}>
+            <dt className={styles.muted}>Dirección aprox.</dt>
+            <dd className={styles.readable}>{d.approxAddress}</dd>
+            <dt className={styles.muted}>Barrio</dt>
+            <dd className={styles.readable}>{d.neighborhood}</dd>
+            <dt className={styles.muted}>Zona</dt>
+            <dd>
+              <Link to="/planner/plan" search={{ zoneId: d.zoneId }} className={styles.link}>
+                {d.zoneId}
+              </Link>{' '}
+              <span className={styles.muted}>· {HAZARD_LABEL[d.hazardType]}</span>
+            </dd>
+            <dt className={styles.muted}>Personas</dt>
+            <dd className={styles.numeric}>
+              {formatInt(d.people)}
+              <span className={styles.muted}>
+                {' '}
+                ({d.childrenUnder5 ?? 0} &lt;5 · {d.olderAdults ?? 0} mayores · {d.peopleWithDisability ?? 0}{' '}
+                disc.)
+              </span>
+            </dd>
+          </dl>
+          {d.flags.length > 0 && (
+            <div className={styles.flags}>
+              {d.flags.map((f) => (
+                <Tag key={f}>{label(FLAG_LABEL, f)}</Tag>
+              ))}
             </div>
           )}
-        </QueryBoundary>
-      </div>
-    </aside>
+          <section aria-label="Componentes del riesgo">
+            <h3 className={styles.heading}>Componentes del riesgo</h3>
+            <ComponentBars components={d.components} />
+          </section>
+          <section aria-label="Qué más subió el puntaje">
+            <h3 className={styles.heading}>Qué explica el puntaje</h3>
+            <Contributions items={d.contributions} />
+          </section>
+          {canSimulate && <WhatIf key={d.propertyId} detail={d} />}
+          <details className={styles.details}>
+            <summary className={styles.summary}>Variables de entrada ({d.variables.length})</summary>
+            <table className={styles.variableTable}>
+              <tbody>
+                {d.variables.map((v) => (
+                  <tr key={v.name} className={styles.variableRow}>
+                    <td className={styles.muted}>{label(SOURCE_COLUMN_LABEL, v.name)}</td>
+                    <td className={styles.readable}>{v.value}</td>
+                    <td className={styles.nature} data-imputed={v.nature === 'imputed' || undefined}>
+                      {NATURE_LABEL[v.nature]}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </div>
+      )}
+    </QueryBoundary>
   );
 }

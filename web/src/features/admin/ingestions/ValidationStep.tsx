@@ -1,4 +1,7 @@
+import styles from '../Operations.module.css';
 import { useQuery } from '@tanstack/react-query';
+import { Alert, Input } from 'antd';
+import { QualityFunnel } from '../QualityFunnel';
 import { useMemo, useState } from 'react';
 import { formatInt } from '@/config/format';
 import { queries } from '@/lib/api/queries';
@@ -71,8 +74,8 @@ function RecordsView({
   const rows = filtered.slice(page * PAGE, page * PAGE + PAGE);
   if (!records.length) return <EmptyState title="Ningún registro requirió corrección" />;
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por problema">
+    <div className={styles.stack}>
+      <div className={styles.controlRow} role="group" aria-label="Filtrar por problema">
         <Button size="sm" variant={problem === 'all' ? 'primary' : 'ghost'} onClick={() => onProblem('all')}>
           Todos ({formatInt(records.length)})
         </Button>
@@ -86,16 +89,16 @@ function RecordsView({
             {label(PROBLEM_LABEL, p)} ({formatInt(n)})
           </Button>
         ))}
-        <input
+        <Input
           type="search"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Buscar ID…"
           aria-label="Buscar registro por ID"
-          className="field ml-auto h-8 w-40 text-xs"
+          className={styles.search}
         />
       </div>
-      <div className="overflow-x-auto">
+      <div className={styles.overflow}>
         <table className={table.root}>
           <thead>
             <tr>
@@ -107,9 +110,9 @@ function RecordsView({
           <tbody>
             {rows.map((r, n) => (
               <tr key={`${r.id}-${r.problem}-${n}`} className={table.tr}>
-                <td className={`${table.td} font-mono text-xs`}>{r.id}</td>
-                <td className={`${table.td} text-xs`}>{label(PROBLEM_LABEL, r.problem)}</td>
-                <td className={`${table.td} text-xs text-ink-400`}>
+                <td className={`${table.td} ${styles.numeric} ${styles.muted}`}>{r.id}</td>
+                <td className={`${table.td} ${styles.muted}`}>{label(PROBLEM_LABEL, r.problem)}</td>
+                <td className={`${table.td} ${styles.muted}`}>
                   {Object.entries(r.fields ?? {})
                     .map(([k, v]) => `${k === 'zoneId' ? 'Zona' : k === 'neighborhood' ? 'Barrio' : k}: ${v}`)
                     .join(' · ') || '—'}
@@ -119,11 +122,11 @@ function RecordsView({
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between text-xs text-ink-400">
+      <div className={styles.actionBar}>
         <span>
           {formatInt(filtered.length)} registros · página {page + 1} de {pages}
         </span>
-        <div className="flex gap-1.5">
+        <div className={styles.controlRow}>
           <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => onPage(page - 1)}>
             Anterior
           </Button>
@@ -139,12 +142,10 @@ function RecordsView({
 /** Step 2: pipeline result (915 → 910 on the sample), severe issues and the records it corrected. */
 export function ValidationStep({ ingestion }: { ingestion: Ingestion }) {
   const s = ingestion.report?.summary;
-  const steps = ingestion.report?.steps ?? [];
   const severe = ingestion.severeIssues ?? [];
-  const first = steps[0]?.rowsAfter ?? s?.propertiesReceived ?? 1;
   return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className={styles.stack}>
+      <div className={styles.metrics}>
         <Stat
           label="Inmuebles válidos"
           value={formatInt(s?.propertiesValid)}
@@ -168,51 +169,33 @@ export function ValidationStep({ ingestion }: { ingestion: Ingestion }) {
         />
       </div>
       {severe.length > 0 ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-rose-400/40 bg-rose-500/10 p-3 text-sm text-rose-100"
-        >
-          <p className="font-medium">Problemas graves de calidad</p>
-          <ul className="mt-1 list-disc pl-5 text-xs">
-            {severe.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-rose-200/80">
-            No bloquean la publicación, pero en modo producción exigen una justificación que queda auditada.
-          </p>
-        </div>
+        <Alert
+          type="error"
+          showIcon
+          title="Problemas graves de calidad"
+          description={
+            <>
+              <ul className={styles.notes}>
+                {severe.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+              <p>
+                No bloquean la publicación, pero en modo producción exigen una justificación que queda
+                auditada.
+              </p>
+            </>
+          }
+        />
       ) : (
-        <p className="rounded-lg border border-emerald-400/30 bg-emerald-500/5 p-3 text-sm text-emerald-100">
-          Sin problemas graves de calidad.
-        </p>
+        <Alert type="success" showIcon title="Sin problemas graves de calidad." />
       )}
       <section aria-label="Pasos del pipeline de calidad">
-        <p className="eyebrow mb-2">Embudo del pipeline</p>
-        <ol className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
-          {steps.map((st) => (
-            <li key={st.step} className="rounded-lg border border-ink-700/60 bg-ink-850/50 p-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm font-medium text-ink-100">
-                  <span className="mr-1 font-mono text-xs text-ink-400">{st.step}.</span>
-                  {st.name}
-                </p>
-                <p className="num font-mono text-xs text-ink-300">{formatInt(st.rowsAfter)} filas</p>
-              </div>
-              <p className="mt-0.5 text-xs text-ink-400">{st.rule}</p>
-              <div className="mt-2 h-1 rounded-full bg-ink-800" aria-hidden>
-                <div
-                  className="h-full rounded-full bg-accent-500/70"
-                  style={{ width: `${((st.rowsAfter ?? 0) / first) * 100}%` }}
-                />
-              </div>
-              <p className="mt-1 text-[11px] text-ink-400">{formatInt(st.affected)} afectados</p>
-            </li>
-          ))}
-        </ol>
+        <h3 className={styles.subheading}>Embudo del pipeline</h3>
+        {ingestion.report && <QualityFunnel report={ingestion.report} />}
       </section>
       <section aria-label="Registros corregidos o marcados">
-        <p className="eyebrow mb-2">Registros corregidos o marcados (solo campos mínimos)</p>
+        <p className={styles.subheading}>Registros corregidos o marcados (solo campos mínimos)</p>
         <RecordsTable ingestionId={ingestion.id} />
       </section>
     </div>

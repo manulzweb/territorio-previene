@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Alert, Checkbox, Input } from 'antd';
+import styles from '../Operations.module.css';
 import { formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -79,13 +81,13 @@ export function PublishDialog({
         </>
       }
     >
-      <div className="space-y-3">
+      <div className={styles.stack}>
         {current ? (
-          <p className="font-medium text-amber-200">¿Desea reemplazar los datos existentes?</p>
+          <Alert type="warning" showIcon title="¿Desea reemplazar los datos existentes?" />
         ) : (
-          <p className="font-medium text-ink-100">¿Desea publicar esta edición?</p>
+          <strong>¿Desea publicar esta edición?</strong>
         )}
-        <ul className="list-disc space-y-1 pl-5 text-xs text-ink-300">
+        <ul className={styles.notes}>
           <li>
             Se publicarán {formatInt(ingestion.report?.summary?.propertiesValid)} inmuebles válidos y su
             riesgo OFICIAL-1 para todos los roles.
@@ -99,37 +101,34 @@ export function PublishDialog({
           <li>La acción queda registrada en la auditoría con su usuario y la hora.</li>
         </ul>
         {severe.length > 0 && (
-          <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 p-2 text-xs text-rose-100">
-            {severe.map((x) => (
-              <p key={x}>• {x}</p>
-            ))}
-          </div>
+          <Alert
+            type="error"
+            showIcon
+            title="Problemas graves detectados"
+            description={
+              <ul>
+                {severe.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            }
+          />
         )}
-        <label className="block text-xs">
+        <label className={styles.field} htmlFor="ingestion-publish-reason">
           Justificación{' '}
           {justificationRequired ? '(obligatoria en producción por los problemas graves)' : '(opcional)'}
-          <textarea
-            className="field mt-1"
+          <Input.TextArea
+            id="ingestion-publish-reason"
             rows={3}
             maxLength={2000}
             value={justification}
             onChange={(e) => setJustification(e.target.value)}
           />
         </label>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            className="accent-accent-400"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />
+        <Checkbox checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)}>
           Revisé la validación y la vista previa del riesgo, y confirmo la publicación.
-        </label>
-        {publish.error && (
-          <p role="alert" className="text-xs text-rose-300">
-            {publish.error.message}
-          </p>
-        )}
+        </Checkbox>
+        {publish.error && <Alert type="error" showIcon title={publish.error.message} />}
       </div>
     </Dialog>
   );

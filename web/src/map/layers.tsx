@@ -1,7 +1,9 @@
 import { ScatterplotLayer } from '@deck.gl/layers';
+import { useMemo } from 'react';
 import { Layer, Source } from 'react-map-gl/maplibre';
-import type { PointFeature, PropertyFeature, RiskLevel, ZoneCollection } from '@/lib/api/types';
+import type { PlanZone, PointFeature, PropertyFeature, RiskLevel, ZoneCollection } from '@/lib/api/types';
 import { HAZARD_HEX, MAP_HEX, RISK_HEX, hexToRgba } from '@/lib/tokens';
+import { DENSITY_COLORS, MAP_INTERVENTION_COLOR } from './palette';
 
 const DARK = hexToRgba('#070b12');
 const levelColor = (l: RiskLevel, a = 235) => hexToRgba(RISK_HEX[l], a);
@@ -165,6 +167,115 @@ export function WaterwayLayer({ zones, visible }: { zones: ZoneCollection; visib
         type="line"
         layout={{ visibility: visible ? 'visible' : 'none' }}
         paint={{ 'line-color': MAP_HEX.waterway, 'line-width': 2.5, 'line-opacity': 0.85 }}
+      />
+    </Source>
+  );
+}
+
+/** Density is a relative screen-space aggregation of the filtered source, with no modeled probability. */
+export type DensityMetric = 'risk' | 'people' | 'critical';
+
+export function DensityLayer({ features, metric }: { features: PropertyFeature[]; metric: DensityMetric }) {
+  const source = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point, { weight: number }>>(
+    () => ({
+      type: 'FeatureCollection',
+      features: features.flatMap(({ geometry, properties }) => {
+        const weight =
+          metric === 'risk'
+            ? properties.score / 100
+            : metric === 'people'
+              ? properties.people / 10
+              : Number(properties.level === 'critical');
+        return weight > 0 ? [{ type: 'Feature', geometry, properties: { weight } }] : [];
+      }),
+    }),
+    [features, metric],
+  );
+  return (
+    <Source id="territory-density" type="geojson" data={source}>
+      <Layer
+        id="territory-density-layer"
+        type="heatmap"
+        paint={{
+          'heatmap-weight': ['get', 'weight'],
+          'heatmap-radius': 24,
+          'heatmap-opacity': 0.67,
+          'heatmap-color': [
+            'interpolate',
+            ['linear'],
+            ['heatmap-density'],
+            0,
+            'rgba(25,74,145,0)',
+            0.2,
+            DENSITY_COLORS[0],
+            0.45,
+            DENSITY_COLORS[1],
+            0.7,
+            DENSITY_COLORS[2],
+            1,
+            DENSITY_COLORS[3],
+          ],
+        }}
+      />
+    </Source>
+  );
+}
+
+/** Zone-level priorities and recommendations from the published intervention plan. */
+export function PlanZoneLayer({
+  zones,
+  plan,
+  zoneId,
+}: {
+  zones: ZoneCollection;
+  plan: PlanZone[];
+  zoneId?: string | undefined;
+}) {
+  const source = useMemo(() => {
+    const byZone = new Map(plan.map((entry) => [entry.zoneId, entry]));
+    return {
+      type: 'FeatureCollection' as const,
+      features: subset(zones, 'zone').features.flatMap((feature) => {
+        const featureZoneId: unknown = feature.properties?.zoneId;
+        const entry = typeof featureZoneId === 'string' ? byZone.get(featureZoneId) : undefined;
+        return entry
+          ? [
+              {
+                ...feature,
+                properties: { zoneId: entry.zoneId, priority: entry.priority, measure: entry.measure },
+              },
+            ]
+          : [];
+      }),
+    };
+  }, [zones, plan]);
+  return (
+    <Source id="zone-intervention-plan" type="geojson" data={source}>
+      <Layer
+        id="plan-zone-priority"
+        type="fill"
+        paint={{
+          'fill-color': [
+            'match',
+            ['get', 'measure'],
+            'relocate',
+            MAP_INTERVENTION_COLOR.relocate,
+            'mitigate',
+            MAP_INTERVENTION_COLOR.mitigate,
+            'monitor_control',
+            MAP_INTERVENTION_COLOR.monitor_control,
+            MAP_INTERVENTION_COLOR.communicate,
+          ],
+          'fill-opacity': ['case', ['==', ['get', 'zoneId'], zoneId ?? ''], 0.35, 0.2],
+        }}
+      />
+      <Layer
+        id="plan-zone-outline"
+        type="line"
+        paint={{
+          'line-color': '#15394b',
+          'line-width': ['interpolate', ['linear'], ['get', 'priority'], 1, 3, 14, 1],
+        }}
       />
     </Source>
   );

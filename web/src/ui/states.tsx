@@ -1,18 +1,14 @@
+import { Skeleton } from 'antd';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
 import { Button } from './Button';
+import styles from './shared.module.css';
 
 export function LoadingState({ label = 'Cargando datos del motor…' }: { label?: string }) {
   return (
-    <div
-      role="status"
-      className="flex min-h-40 flex-col items-center justify-center gap-3 text-sm text-ink-300"
-    >
-      <span className="relative flex size-6">
-        <span className="absolute inset-0 animate-ping rounded-full bg-accent-400/30" />
-        <span className="relative m-auto size-2 rounded-full bg-accent-400" />
-      </span>
-      {label}
+    <div role="status" className={styles.state}>
+      <Skeleton.Avatar size="small" shape="square" aria-hidden />
+      <p>{label}</p>
     </div>
   );
 }
@@ -23,11 +19,11 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const api = error instanceof ApiError ? error : undefined;
   const noData = api?.code && NO_DATA.has(api.code);
   return (
-    <div role="alert" className="flex min-h-40 flex-col items-center justify-center gap-3 px-6 text-center">
-      <p className="text-sm font-medium text-ink-100">
+    <div role="alert" className={styles.state}>
+      <p className={styles.stateTitle}>
         {noData ? 'Aún no hay resultados publicados' : 'No se pudieron cargar los datos'}
       </p>
-      <p className="max-w-md text-sm text-ink-300">
+      <p className={styles.stateDescription}>
         {noData
           ? 'Un administrador debe cargar y publicar una edición de datos para que el motor calcule el riesgo.'
           : (api?.message ?? (error instanceof Error ? error.message : 'Error desconocido.'))}
@@ -43,9 +39,9 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex min-h-32 flex-col items-center justify-center gap-1 px-6 text-center">
-      <p className="text-sm font-medium text-ink-200">{title}</p>
-      {children && <div className="text-sm text-ink-400">{children}</div>}
+    <div className={styles.state}>
+      <p className={styles.stateTitle}>{title}</p>
+      {children && <div className={styles.stateDescription}>{children}</div>}
     </div>
   );
 }

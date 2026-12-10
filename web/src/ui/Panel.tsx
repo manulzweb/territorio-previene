@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from './cx';
+import styles from './shared.module.css';
 
 interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   title?: ReactNode;
@@ -8,21 +9,20 @@ interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   bodyClassName?: string;
 }
 
-/** Section container. With `title` it becomes a labelled region (accessible landmark). */
 export function Panel({ title, eyebrow, actions, className, bodyClassName, children, ...rest }: PanelProps) {
   const labelled = typeof title === 'string' ? title : undefined;
   return (
-    <section aria-label={labelled} className={cx('panel', className)} {...rest}>
+    <section aria-label={labelled} className={cx(styles.panel, className)} {...rest}>
       {(title || actions) && (
-        <header className="panel-header">
-          <div className="min-w-0">
-            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            {title && <h2 className="truncate text-sm font-semibold text-ink-100">{title}</h2>}
+        <header className={styles.panelHeader}>
+          <div className={styles.pageHeading}>
+            {eyebrow && <p className={styles.metadata}>{eyebrow}</p>}
+            {title && <h2>{title}</h2>}
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className={styles.pageActions}>{actions}</div>}
         </header>
       )}
-      <div className={cx('p-4', bodyClassName)}>{children}</div>
+      <div className={cx(styles.panelContent, bodyClassName)}>{children}</div>
     </section>
   );
 }

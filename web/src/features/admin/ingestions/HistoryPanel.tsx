@@ -1,5 +1,7 @@
+import styles from '../Operations.module.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Tag } from 'antd';
 import { formatDateTime, formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -14,11 +16,8 @@ import { discardIngestion } from './api';
 import { refreshAfterEditionChange, STATUS } from './model';
 
 export function StatusTag({ status }: { status: Ingestion['status'] }) {
-  return (
-    <span className={cx('inline-flex rounded border px-1.5 py-0.5 text-[11px]', STATUS[status].tone)}>
-      {STATUS[status].label}
-    </span>
-  );
+  const { label, color } = STATUS[status];
+  return <Tag color={color}>{label}</Tag>;
 }
 
 type Action = { kind: 'restore' | 'discard'; ingestion: Ingestion };
@@ -52,49 +51,49 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
       <QueryBoundary query={list}>
         {(items) =>
           items.length ? (
-            <div className="overflow-x-auto">
+            <div className={styles.overflow}>
               <table className={table.root}>
                 <thead>
                   <tr>
                     <th className={table.th}>Cargada</th>
                     <th className={table.th}>Estado</th>
-                    <th className={`${table.th} text-right`}>Válidos</th>
+                    <th className={`${table.th} ${styles.count}`}>Válidos</th>
                     <th className={table.th}>Riesgo (críticos · altos)</th>
                     <th className={table.th}>Publicada</th>
-                    <th className={`${table.th} text-right`}>Acciones</th>
+                    <th className={`${table.th} ${styles.count}`}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((i) => {
                     const r = i.riskSummary?.propertiesByLevel;
                     return (
-                      <tr key={i.id} className={cx(table.tr, i.id === activeId && 'bg-accent-400/5')}>
-                        <td className={`${table.td} text-xs`}>
+                      <tr key={i.id} className={cx(table.tr, i.id === activeId && styles.activeRow)}>
+                        <td className={`${table.td} ${styles.muted}`}>
                           {formatDateTime(i.createdAt)}
-                          <span className="block font-mono text-[10px] text-ink-400">{i.id.slice(0, 8)}</span>
+                          <span className={`${styles.code} ${styles.block}`}>{i.id.slice(0, 8)}</span>
                         </td>
                         <td className={table.td}>
                           <StatusTag status={i.status} />
                           {i.rejectionReason && (
-                            <span className="block text-[11px] text-ink-400">{i.rejectionReason}</span>
+                            <span className={`${styles.muted} ${styles.block}`}>{i.rejectionReason}</span>
                           )}
                         </td>
-                        <td className={`${table.td} num text-right font-mono`}>
+                        <td className={`${table.td} ${styles.numeric} ${styles.count}`}>
                           {formatInt(i.report?.summary?.propertiesValid)}
                         </td>
-                        <td className={`${table.td} text-xs`}>
+                        <td className={`${table.td} ${styles.muted}`}>
                           {r ? (
-                            <span className="num font-mono">
-                              <span className="text-rose-200">{formatInt(r.critical)}</span> ·{' '}
-                              <span className="text-orange-200">{formatInt(r.high)}</span>
+                            <span className={styles.numeric}>
+                              <span className={styles.critical}>{formatInt(r.critical)}</span> ·{' '}
+                              <span className={styles.high}>{formatInt(r.high)}</span>
                             </span>
                           ) : (
-                            <span className="text-ink-400">Sin calcular</span>
+                            <span className={styles.muted}>Sin calcular</span>
                           )}
                         </td>
-                        <td className={`${table.td} text-xs`}>{formatDateTime(i.publishedAt)}</td>
+                        <td className={`${table.td} ${styles.muted}`}>{formatDateTime(i.publishedAt)}</td>
                         <td className={table.td}>
-                          <div className="flex flex-wrap justify-end gap-1.5">
+                          <div className={styles.controlRow}>
                             {i.status === 'in_review' && i.id !== activeId && (
                               <Button size="sm" variant="secondary" onClick={() => onOpen(i.id)}>
                                 Continuar revisión
@@ -153,27 +152,27 @@ export function HistoryPanel({ onOpen, activeId }: { onOpen: (id: string) => voi
         }
       >
         {action?.kind === 'restore' ? (
-          <div className="space-y-2">
-            <p className="font-medium text-amber-200">¿Desea reemplazar los datos existentes?</p>
-            <p className="text-xs text-ink-300">
+          <div className={styles.stack}>
+            <p className={styles.warning}>¿Desea reemplazar los datos existentes?</p>
+            <p className={styles.muted}>
               La edición del {formatDateTime(action.ingestion.createdAt)} volverá a ser la publicada y el
               motor recalculará su riesgo. La edición publicada hoy quedará como «Reemplazada».
             </p>
           </div>
         ) : action ? (
-          <div className="space-y-2">
+          <div className={styles.stack}>
             <p>
               La edición del {formatDateTime(action.ingestion.createdAt)} (
               {STATUS[action.ingestion.status].label}) saldrá del historial.
             </p>
-            <p className="text-xs text-ink-300">
+            <p className={styles.muted}>
               Es un borrado lógico: los datos se conservan en la base con fecha de descarte y la acción queda
               en la auditoría.
             </p>
           </div>
         ) : null}
         {run.error && (
-          <p role="alert" className="mt-2 text-xs text-rose-300">
+          <p role="alert" className={styles.error}>
             {run.error.message}
           </p>
         )}

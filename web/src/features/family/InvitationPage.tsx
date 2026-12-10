@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { Alert, Button, Input } from 'antd';
 import { type FormEvent, useState } from 'react';
 import { ApiError, api, unwrap } from '@/lib/api/client';
 import { sessionQuery, signIn } from '@/lib/auth/session';
-import { Button } from '@/ui/Button';
+import { AccessLayout } from '@/features/auth/AccessLayout';
+import styles from '@/features/auth/AccessLayout.module.css';
 
 export default function InvitationPage() {
   const hash = useLocation({ select: (location) => location.hash });
@@ -38,58 +40,52 @@ export default function InvitationPage() {
 
   const expired = signup.error instanceof ApiError && signup.error.status === 410;
   return (
-    <main className="grid-bg flex min-h-screen items-center justify-center px-4 py-8">
-      <section className="panel w-full max-w-md space-y-5 p-6">
-        <h1 className="text-xl font-semibold">Activar ficha familiar</h1>
-        {!token || expired ? (
-          <p role="alert" className="text-sm text-rose-300">
-            El enlace no está disponible. Solicite una nueva invitación.
-          </p>
-        ) : accountCreated ? (
-          <p className="text-sm">Su cuenta fue creada. Puede iniciar sesión con su correo y contraseña.</p>
-        ) : (
-          <form onSubmit={submit} className="space-y-4">
-            <label className="block text-sm">
-              Nombre
-              <input name="name" className="field mt-1" autoComplete="name" maxLength={120} />
-            </label>
-            <label className="block text-sm">
-              Correo
-              <input
-                name="email"
-                className="field mt-1"
-                autoComplete="email"
-                type="email"
-                maxLength={254}
-                required
-              />
-            </label>
-            <label className="block text-sm">
-              Contraseña
-              <input
-                name="password"
-                className="field mt-1"
-                autoComplete="new-password"
-                type="password"
-                minLength={10}
-                maxLength={128}
-                required
-              />
-            </label>
-            <Button type="submit" disabled={signup.isPending}>
-              Crear cuenta
-            </Button>
-            {signup.error && (
-              <p role="alert" className="text-sm text-rose-300">
-                {signup.error.message}
-              </p>
-            )}
-          </form>
-        )}
-        <Link to="/login" className="inline-block text-sm text-accent-300 hover:underline">
-          Iniciar sesión
-        </Link>
-      </section>
-    </main>
+    <AccessLayout title="Activar ficha familiar">
+      {!token || expired ? (
+        <Alert type="error" title="El enlace no está disponible. Solicite una nueva invitación." showIcon />
+      ) : accountCreated ? (
+        <Alert
+          type="success"
+          title="Su cuenta fue creada. Puede iniciar sesión con su correo y contraseña."
+          showIcon
+        />
+      ) : (
+        <form onSubmit={submit} className={styles.form}>
+          <div className={styles.field}>
+            <label htmlFor="invitation-name">Nombre</label>
+            <Input id="invitation-name" name="name" autoComplete="name" maxLength={120} />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="invitation-email">Correo</label>
+            <Input
+              id="invitation-email"
+              name="email"
+              autoComplete="email"
+              type="email"
+              maxLength={254}
+              required
+            />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="invitation-password">Contraseña</label>
+            <Input.Password
+              id="invitation-password"
+              name="password"
+              autoComplete="new-password"
+              minLength={10}
+              maxLength={128}
+              required
+            />
+          </div>
+          {signup.error && <Alert type="error" title={signup.error.message} showIcon />}
+          <Button htmlType="submit" type="primary" block loading={signup.isPending}>
+            Crear cuenta
+          </Button>
+        </form>
+      )}
+      <Link to="/login" className={styles.link}>
+        Iniciar sesión
+      </Link>
+    </AccessLayout>
   );
 }

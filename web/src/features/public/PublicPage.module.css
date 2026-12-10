@@ -1,0 +1,236 @@
+.page {
+  display: grid;
+  grid-template-rows: auto minmax(30rem, 1fr);
+  height: 100%;
+  color: var(--civic-text);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem clamp(1rem, 2vw, 1.5rem);
+  border-bottom: 1px solid var(--civic-border);
+  background: var(--civic-surface);
+}
+
+.header h1 {
+  margin-block-end: 0.25rem;
+  color: var(--civic-brand);
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.header p {
+  max-width: 42rem;
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.options {
+  min-width: 0;
+  border-radius: var(--civic-radius-md);
+}
+
+.options:focus-within {
+  outline: 2px solid var(--civic-focus);
+  outline-offset: 2px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
+  min-height: 0;
+}
+
+.map {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--civic-bg);
+}
+
+.map > [role='region'] {
+  position: absolute;
+  inset: 0;
+}
+
+.mapStatus {
+  display: grid;
+  min-height: 100%;
+  padding: 1.25rem;
+  place-items: center;
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.legend {
+  position: absolute;
+  z-index: 1;
+  bottom: 1.5rem;
+  left: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--civic-border);
+  border-radius: 0.375rem;
+  background: var(--civic-surface);
+  box-shadow: 0 0.25rem 1rem rgb(23 43 58 / 12%);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 1px solid var(--civic-border);
+  background: var(--civic-surface);
+}
+
+.resultsHeader {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--civic-border);
+}
+
+.resultsHeader h2 {
+  color: var(--civic-brand);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.searchField {
+  display: grid;
+  gap: var(--civic-space-4);
+  font-size: 0.875rem;
+}
+
+.searchField label {
+  color: var(--civic-muted);
+  font-weight: 600;
+}
+
+.resultList {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.resultList > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result {
+  border-bottom: 1px solid var(--civic-border);
+}
+
+.resultButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.resultButton:hover,
+.result[data-open='true'] {
+  background: color-mix(in srgb, var(--civic-action) 7%, var(--civic-surface));
+}
+
+.resultButton:focus-visible {
+  outline-offset: -0.125rem;
+}
+
+.resultName {
+  display: grid;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+.resultName > strong {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.resultName > span {
+  color: var(--civic-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultName > .alertLabel {
+  color: var(--civic-alert);
+  font-weight: 600;
+}
+
+.chevron {
+  color: var(--civic-muted);
+  font-size: 0.6875rem;
+}
+
+.result[data-open='true'] .resultName > .alertLabel {
+  color: var(--civic-alert);
+  font-weight: 600;
+}
+
+.chevron {
+  transform: rotate(180deg);
+}
+
+.recommendations {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 1rem 1rem;
+  font-size: 0.875rem;
+}
+
+.recommendations p {
+  font-weight: 650;
+}
+
+.recommendations ul {
+  display: grid;
+  gap: 0.25rem;
+  padding-inline-start: 1.125rem;
+  list-style: disc;
+}
+
+.source {
+  padding: 0.75rem 1rem;
+}
+
+@media (max-width: 48rem) {
+  .page {
+    display: block;
+    height: auto;
+  }
+
+  .workspace {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map {
+    height: 21rem;
+    max-height: 55vh;
+    min-height: 14rem;
+  }
+
+  .map[data-available='false'] {
+    height: auto;
+    min-height: 7rem;
+  }
+
+  .results {
+    border-inline-start: 0;
+    border-top: 1px solid var(--civic-border);
+  }
+}

@@ -16,6 +16,7 @@ import { ensureSession } from '@/lib/auth/session';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { LoadingState } from '@/ui/states';
 import { Shell } from './Shell';
+import styles from './RouteMessage.module.css';
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -23,14 +24,14 @@ interface RouterContext {
 
 function Message({ code, title, text }: { code: string; title: string; text: string }) {
   return (
-    <div className="grid-bg flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <p className="font-mono text-xs tracking-[0.3em] text-accent-400">{code}</p>
-      <h1 className="text-xl font-semibold text-ink-100">{title}</h1>
-      <p className="text-sm text-ink-300">{text}</p>
-      <Link to="/" className="mt-2 text-sm text-accent-300 underline-offset-4 hover:underline">
-        Ir al inicio
-      </Link>
-    </div>
+    <main className={styles.message}>
+      <div className={styles.content}>
+        <span className={styles.code}>{code}</span>
+        <h1>{title}</h1>
+        <p>{text}</p>
+        <Link to="/">Ir al inicio</Link>
+      </div>
+    </main>
   );
 }
 

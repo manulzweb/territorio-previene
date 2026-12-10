@@ -1,7 +1,13 @@
+import { DownloadOutlined } from '@ant-design/icons';
+import { Button, Input, Select, Table, Tag, type TableColumnsType } from 'antd';
 import { useState } from 'react';
+import { PageContainer } from '@/app/Shell';
+import styles from '@/features/admin/Operations.module.css';
+import { OperationsSection } from '@/features/admin/OperationsSection';
+import { PageHeader } from '@/ui/PageHeader';
+import { ErrorNotice, Loading } from './ui';
 import { type AuditFilters, auditCsvUrl, useAuditLog } from './api';
-import { Button, Card, ErrorNotice, Field, Loading, PageHeader } from './ui';
-import { buttonClass, formatDateTime, inputClass } from './styles';
+import { formatDateTime } from './styles';
 
 /** Readable names for the most common actions; any other action is shown as recorded. */
 const ACTION_LABEL: Record<string, string> = {
@@ -49,147 +55,143 @@ const ACTION_GROUPS = [
   { value: 'reports.', label: 'Reportes' },
 ];
 
-/** Admin view: who did what and when (append-only audit log). */
+type AuditItem = NonNullable<ReturnType<typeof useAuditLog>['data']>['pages'][number]['items'][number];
+
+const COLUMNS: TableColumnsType<AuditItem> = [
+  { title: 'Fecha (Bogotá)', dataIndex: 'createdAt', width: 145, render: formatDateTime },
+  {
+    title: 'Quién',
+    key: 'actor',
+    render: (_, item) => (
+      <>
+        {item.actorEmail ?? (item.actorId === 'anonymous' ? 'Sin sesión' : item.actorId)}
+        {item.actorRole && (
+          <span className={`${styles.muted} ${styles.block}`}>
+            {ROLE_LABEL[item.actorRole] ?? item.actorRole}
+          </span>
+        )}
+      </>
+    ),
+  },
+  {
+    title: 'Acción',
+    key: 'action',
+    render: (_, item) => (
+      <>
+        {ACTION_LABEL[item.action] ?? item.action}
+        <span className={`${styles.code} ${styles.block}`}>{item.action}</span>
+      </>
+    ),
+  },
+  {
+    title: 'Sobre',
+    key: 'entity',
+    render: (_, item) => (item.entityType ? `${item.entityType} ${item.entityId ?? ''}` : '—'),
+  },
+  {
+    title: 'Resultado',
+    key: 'outcome',
+    render: (_, item) =>
+      item.outcome === 'failure' ? (
+        <Tag color="error">
+          Fallido{typeof item.details?.status === 'number' ? ` (${item.details.status})` : ''}
+        </Tag>
+      ) : (
+        <Tag color="success">Exitoso</Tag>
+      ),
+  },
+];
+
 export default function AuditLogPage() {
   const [filters, setFilters] = useState<AuditFilters>({});
-  const q = useAuditLog(filters);
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
-  const set = (k: keyof AuditFilters, v: string) =>
-    setFilters((f) => ({
-      ...f,
-      [k]: v === '' ? undefined : k === 'from' || k === 'to' ? new Date(v).toISOString() : v,
+  const query = useAuditLog(filters);
+  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const set = (key: keyof AuditFilters, value: string) =>
+    setFilters((previous) => ({
+      ...previous,
+      [key]:
+        value === '' ? undefined : key === 'from' || key === 'to' ? new Date(value).toISOString() : value,
     }));
 
   return (
-    <div className="mx-auto max-w-6xl p-4">
+    <PageContainer>
       <PageHeader
         title="Bitácora de auditoría"
-        subtitle="Acciones de administración, prevención y campo. Los registros no se pueden editar ni borrar; no guardan contraseñas, contactos ni textos escritos por las personas."
+        description="Acciones de administración, prevención y campo. Los registros no se pueden editar ni borrar; no guardan contraseñas, contactos ni textos escritos por las personas."
         actions={
-          <a className={buttonClass('secondary')} href={auditCsvUrl(filters)} download>
+          <a className={styles.downloadLink} href={auditCsvUrl(filters)} download>
+            <DownloadOutlined aria-hidden />
             Exportar CSV
           </a>
         }
       />
-      <Card className="mb-4">
+      <OperationsSection title="Acciones registradas">
         <form
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          onSubmit={(e) => e.preventDefault()}
+          className={styles.filterBar}
+          onSubmit={(event) => event.preventDefault()}
           aria-label="Filtros de la bitácora"
         >
-          <Field label="Tipo de acción" htmlFor="audit-action">
-            <select id="audit-action" className={inputClass} onChange={(e) => set('action', e.target.value)}>
-              {ACTION_GROUPS.map((g) => (
-                <option key={g.value} value={g.value}>
-                  {g.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Resultado" htmlFor="audit-outcome">
-            <select
+          <label className={styles.field} htmlFor="audit-action">
+            Tipo de acción
+            <Select
+              id="audit-action"
+              value={filters.action ?? ''}
+              options={ACTION_GROUPS}
+              onChange={(value) => set('action', value)}
+            />
+          </label>
+          <label className={styles.field} htmlFor="audit-outcome">
+            Resultado
+            <Select
               id="audit-outcome"
-              className={inputClass}
-              onChange={(e) => set('outcome', e.target.value)}
-            >
-              <option value="">Todos</option>
-              <option value="success">Exitoso</option>
-              <option value="failure">Fallido</option>
-            </select>
-          </Field>
-          <Field label="Desde" htmlFor="audit-from">
-            <input
+              value={filters.outcome ?? ''}
+              options={[
+                { value: '', label: 'Todos' },
+                { value: 'success', label: 'Exitoso' },
+                { value: 'failure', label: 'Fallido' },
+              ]}
+              onChange={(value) => set('outcome', value)}
+            />
+          </label>
+          <label className={styles.field} htmlFor="audit-from">
+            Desde
+            <Input
               id="audit-from"
               type="datetime-local"
-              className={inputClass}
-              onChange={(e) => set('from', e.target.value)}
+              onChange={(event) => set('from', event.target.value)}
             />
-          </Field>
-          <Field label="Hasta" htmlFor="audit-to">
-            <input
-              id="audit-to"
-              type="datetime-local"
-              className={inputClass}
-              onChange={(e) => set('to', e.target.value)}
-            />
-          </Field>
+          </label>
+          <label className={styles.field} htmlFor="audit-to">
+            Hasta
+            <Input id="audit-to" type="datetime-local" onChange={(event) => set('to', event.target.value)} />
+          </label>
         </form>
-      </Card>
-
-      {q.isPending ? (
-        <Loading />
-      ) : q.isError ? (
-        <ErrorNotice error={q.error} />
-      ) : items.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-500">No hay acciones con estos filtros.</p>
-      ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <caption className="sr-only">Acciones registradas, de la más reciente a la más antigua</caption>
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-              <tr>
-                <th scope="col" className="px-3 py-2">
-                  Fecha (Bogotá)
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  Quién
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  Acción
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  Sobre
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  Resultado
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((i) => (
-                <tr key={i.id} className="align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-slate-700">
-                    {formatDateTime(i.createdAt)}
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="text-slate-900">
-                      {i.actorEmail ?? (i.actorId === 'anonymous' ? 'Sin sesión' : i.actorId)}
-                    </div>
-                    {i.actorRole && (
-                      <div className="text-xs text-slate-500">{ROLE_LABEL[i.actorRole] ?? i.actorRole}</div>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="text-slate-900">{ACTION_LABEL[i.action] ?? i.action}</div>
-                    <div className="font-mono text-xs text-slate-500">{i.action}</div>
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs text-slate-700">
-                    {i.entityType ? `${i.entityType} ${i.entityId ?? ''}` : '—'}
-                  </td>
-                  <td className="px-3 py-2">
-                    {i.outcome === 'failure' ? (
-                      <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">
-                        Fallido{typeof i.details?.status === 'number' ? ` (${i.details.status})` : ''}
-                      </span>
-                    ) : (
-                      <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-                        Exitoso
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
-      {q.hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <Button variant="secondary" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-            {q.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-          </Button>
-        </div>
-      )}
-    </div>
+        {query.isPending ? (
+          <Loading />
+        ) : query.isError ? (
+          <div className={styles.body}>
+            <ErrorNotice error={query.error} />
+          </div>
+        ) : (
+          <Table
+            aria-label="Acciones registradas, de la más reciente a la más antigua"
+            rowKey="id"
+            size="small"
+            columns={COLUMNS}
+            dataSource={items}
+            pagination={false}
+            scroll={{ x: 780 }}
+            locale={{ emptyText: 'No hay acciones con estos filtros.' }}
+          />
+        )}
+        {query.hasNextPage && (
+          <div className={styles.body}>
+            <Button loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+              Cargar más
+            </Button>
+          </div>
+        )}
+      </OperationsSection>
+    </PageContainer>
   );
 }

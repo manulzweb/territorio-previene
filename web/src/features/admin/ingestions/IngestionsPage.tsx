@@ -6,7 +6,9 @@ import { formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import type { Ingestion } from '@/lib/api/types';
 import { Button } from '@/ui/Button';
-import { cx } from '@/ui/cx';
+import { CheckOutlined } from '@ant-design/icons';
+import { Alert, Button as AntButton, Input } from 'antd';
+import styles from '../Operations.module.css';
 import { Dialog } from '@/ui/Dialog';
 import { LevelDistribution } from '@/ui/LevelDistribution';
 import { PageHeader } from '@/ui/PageHeader';
@@ -39,43 +41,25 @@ function Stepper({
   const idx = STEPS.findIndex((s) => s.key === current);
   return (
     <nav aria-label="Pasos de la carga de datos">
-      <ol className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {STEPS.map((s, i) => {
-          const state = i < idx ? 'done' : i === idx ? 'current' : 'todo';
-          return (
-            <li key={s.key}>
-              <button
-                type="button"
-                disabled={!reachable(s.key)}
-                onClick={() => onGo(s.key)}
-                aria-current={state === 'current' ? 'step' : undefined}
-                className={cx(
-                  'flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed',
-                  state === 'current' && 'border-accent-400/60 bg-accent-400/10',
-                  state === 'done' && 'border-emerald-400/30 bg-emerald-500/5 hover:border-emerald-400/60',
-                  state === 'todo' && 'border-ink-700 bg-ink-850/40 opacity-70',
-                )}
-              >
-                <span
-                  className={cx(
-                    'grid size-6 shrink-0 place-items-center rounded-full border font-mono text-[11px]',
-                    state === 'done'
-                      ? 'border-emerald-400/60 text-emerald-200'
-                      : 'border-ink-500 text-ink-300',
-                    state === 'current' && 'border-accent-400 text-accent-200',
-                  )}
-                  aria-hidden
-                >
-                  {state === 'done' ? '✓' : i + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-ink-100">{s.title}</span>
-                  <span className="block truncate text-[11px] text-ink-400">{s.hint}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
+      <ol className={styles.steps}>
+        {STEPS.map((step, index) => (
+          <li key={step.key}>
+            <AntButton
+              block
+              disabled={!reachable(step.key)}
+              type={index === idx ? 'primary' : 'default'}
+              onClick={() => onGo(step.key)}
+              aria-current={index === idx ? 'step' : undefined}
+              className={styles.step}
+              icon={index < idx ? <CheckOutlined /> : undefined}
+            >
+              <span className={styles.stepCopy}>
+                <strong>{step.title}</strong>
+                <span className={styles.stepHint}>{step.hint}</span>
+              </span>
+            </AntButton>
+          </li>
+        ))}
       </ol>
     </nav>
   );
@@ -129,21 +113,17 @@ function RejectDialog({
         </>
       }
     >
-      <label className="block text-xs">
+      <label className={styles.field} htmlFor="ingestion-reject-reason">
         Motivo (queda en el historial y la auditoría)
-        <textarea
-          className="field mt-1"
+        <Input.TextArea
+          id="ingestion-reject-reason"
           rows={3}
           maxLength={2000}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
-      {reject.error && (
-        <p role="alert" className="mt-2 text-xs text-rose-300">
-          {reject.error.message}
-        </p>
-      )}
+      {reject.error && <Alert type="error" showIcon title={reject.error.message} />}
     </Dialog>
   );
 }
@@ -151,14 +131,13 @@ function RejectDialog({
 function PublishedResult({ result, onNew }: { result: PublishedIngestion; onNew: () => void }) {
   const risk = result.risk;
   return (
-    <div className="space-y-4">
-      <div role="status" className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-4">
-        <p className="font-medium text-emerald-100">Edición publicada</p>
-        <p className="mt-1 text-sm text-ink-200">
-          {formatInt(result.report?.summary?.propertiesValid)} inmuebles válidos ya están disponibles para
-          planificación, campo, familias y la consulta pública.
-        </p>
-      </div>
+    <div className={styles.stack}>
+      <Alert
+        type="success"
+        showIcon
+        title="Edición publicada"
+        description={`${formatInt(result.report?.summary?.propertiesValid)} inmuebles válidos ya están disponibles para planificación, campo, familias y la consulta pública.`}
+      />
       {risk?.status === 'computed' && risk.summary ? (
         <LevelDistribution
           counts={{
@@ -169,15 +148,12 @@ function PublishedResult({ result, onNew }: { result: PublishedIngestion; onNew:
           }}
         />
       ) : risk?.status === 'failed' ? (
-        <p role="alert" className="text-sm text-rose-300">
+        <p role="alert" className={styles.error}>
           {risk.message}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Link
-          to="/planner/territory"
-          className="inline-flex h-10 items-center rounded-lg bg-accent-400 px-4 text-sm font-medium text-ink-950 hover:bg-accent-300"
-        >
+      <div className={styles.controlRow}>
+        <Link to="/planner/territory" className={styles.downloadLink}>
           Ver el territorio
         </Link>
         <Button onClick={onNew}>Cargar otra edición</Button>
@@ -213,7 +189,7 @@ export default function IngestionsPage() {
   else if (ingestion.isPending) body = <LoadingState label="Cargando la edición…" />;
   else if (!ing)
     body = (
-      <div className="space-y-3 text-sm text-ink-300">
+      <div className={styles.stack}>
         <p>No se encontró la edición. Puede haber sido descartada.</p>
         <Button onClick={() => open()}>Cargar una edición nueva</Button>
       </div>
@@ -221,7 +197,7 @@ export default function IngestionsPage() {
   else if (current === 'risk' && inReview) body = <RiskStep ingestionId={ing.id} />;
   else if (current === 'publish' && inReview)
     body = (
-      <div className="space-y-3 text-sm text-ink-200">
+      <div className={styles.stack}>
         <p>
           Todo listo. Al publicar, esta edición reemplaza a la vigente para todos los roles y el motor guarda
           su riesgo OFICIAL-1.
@@ -234,11 +210,11 @@ export default function IngestionsPage() {
   else body = <ValidationStep ingestion={ing} />;
 
   const footer = ing && inReview && !published && (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-700 pt-4">
+    <div className={styles.workflowFooter}>
       <Button variant="ghost" onClick={() => setDialog('reject')}>
         Rechazar edición
       </Button>
-      <div className="flex gap-2">
+      <div className={styles.controlRow}>
         {current !== 'validation' && (
           <Button onClick={() => setStep(current === 'publish' ? 'risk' : 'validation')}>Atrás</Button>
         )}
@@ -281,12 +257,14 @@ export default function IngestionsPage() {
         eyebrow={ing ? `Edición ${ing.id.slice(0, 8)}` : 'Nueva edición'}
         actions={ing && !published ? <StatusTag status={ing.status} /> : undefined}
       >
-        <div className="space-y-4">
+        <div className={styles.stack}>
           {ing && !inReview && !published && (
-            <p className="rounded-lg border border-ink-600 bg-ink-850 p-3 text-xs text-ink-300">
-              Esta edición ya no está en revisión: solo puede consultarse. Use el historial para restaurarla o
-              descartarla.
-            </p>
+            <Alert
+              type="info"
+              showIcon
+              title="Esta edición ya no está en revisión"
+              description="Puede consultarla, restaurarla o descartarla desde el historial."
+            />
           )}
           {body}
           {footer}
