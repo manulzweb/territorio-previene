@@ -28,16 +28,31 @@ const levelColor = [
   RISK_HEX.critical,
 ] as unknown as string;
 
+/** 3D view: taller blocks mean higher risk (metres, exaggerated so the difference reads at city scale). */
+const levelHeight = [
+  'match',
+  ['get', 'level'],
+  'low',
+  120,
+  'medium',
+  350,
+  'high',
+  700,
+  1100,
+] as unknown as number;
+
 function UnitsMap({
   units,
   selected,
   onSelect,
   level,
+  threeD,
 }: {
   units: PublicUnit[];
   selected?: string | undefined;
   onSelect: (code: string) => void;
   level: 'zone' | 'neighborhood';
+  threeD: boolean;
 }) {
   const fc = useMemo(
     () =>
@@ -65,11 +80,28 @@ function UnitsMap({
         }
         fitBounds={fit}
         fitKey={`${level}:${units.length}`}
-        interactiveLayerIds={['units-fill']}
+        interactiveLayerIds={[threeD ? 'units-3d' : 'units-fill']}
+        pitch={threeD ? 55 : 0}
         onFeatureClick={(p) => onSelect(String(p.code))}
       >
         <Source id="units" type="geojson" data={fc}>
-          <Layer id="units-fill" type="fill" paint={{ 'fill-color': levelColor, 'fill-opacity': 0.28 }} />
+          <Layer
+            id="units-fill"
+            type="fill"
+            layout={{ visibility: threeD ? 'none' : 'visible' }}
+            paint={{ 'fill-color': levelColor, 'fill-opacity': 0.35 }}
+          />
+          <Layer
+            id="units-3d"
+            type="fill-extrusion"
+            layout={{ visibility: threeD ? 'visible' : 'none' }}
+            paint={{
+              'fill-extrusion-color': levelColor,
+              'fill-extrusion-height': levelHeight,
+              'fill-extrusion-base': 0,
+              'fill-extrusion-opacity': 0.8,
+            }}
+          />
           <Layer id="units-line" type="line" paint={{ 'line-color': levelColor, 'line-width': 1.2 }} />
           <Layer
             id="units-selected"
@@ -180,6 +212,7 @@ export default function PublicPage() {
   const [level, setLevel] = useState<'zone' | 'neighborhood'>('zone');
   const [selected, setSelected] = useState<string | undefined>();
   const [search, setSearch] = useState('');
+  const [threeD, setThreeD] = useState(true);
   const q = useQuery(queries.publicAggregates(level));
   const searchLabel = level === 'zone' ? 'Buscar por zona' : 'Buscar por barrio';
   const placeholder = level === 'zone' ? 'Ej.: San Isidro' : 'Ej.: Loma Verde';
@@ -225,9 +258,24 @@ export default function PublicPage() {
         <div className={styles.map} data-available={Boolean(q.data)}>
           {q.data ? (
             <>
-              <UnitsMap units={units} selected={selected} onSelect={setSelected} level={level} />
+              <UnitsMap
+                units={units}
+                selected={selected}
+                onSelect={setSelected}
+                level={level}
+                threeD={threeD}
+              />
+              <button
+                type="button"
+                className={styles.viewToggle}
+                aria-pressed={threeD}
+                onClick={() => setThreeD((v) => !v)}
+              >
+                {threeD ? 'Ver mapa plano' : 'Ver en 3D'}
+              </button>
               <div className={styles.legend}>
                 <Legend showHazards={false} />
+                {threeD && <p className={styles.legendNote}>Más alto = más riesgo</p>}
               </div>
             </>
           ) : (

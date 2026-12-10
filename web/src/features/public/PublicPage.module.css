@@ -83,6 +83,37 @@
   backdrop-filter: var(--material-chrome-filter);
 }
 
+.viewToggle {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--material-chrome-border);
+  border-radius: 999px;
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
+  color: var(--civic-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.viewToggle:focus-visible {
+  outline: 2px solid var(--civic-focus);
+  outline-offset: 2px;
+}
+
+.legendNote {
+  margin-top: 0.5rem;
+  color: var(--civic-muted);
+  font-size: 0.75rem;
+}
+
 .results {
   display: flex;
   flex-direction: column;
@@ -261,14 +292,27 @@
   }
 
   .map {
-    height: 21rem;
-    max-height: 55vh;
+    height: 24rem;
+    max-height: 60vh;
     min-height: 14rem;
   }
 
   .map[data-available='false'] {
     height: auto;
     min-height: 7rem;
+  }
+
+  /* Compact legend so it does not hide the areas on small screens. */
+  .legend {
+    bottom: 2.25rem;
+    left: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    transform: scale(0.82);
+    transform-origin: bottom left;
+  }
+
+  .legendNote {
+    display: none;
   }
 
   .results {
