@@ -4,7 +4,7 @@ import type { MessageChannel } from "./templates/renderer.js";
 import { type EmailSender, emailSenderFromEnv } from "./email-sender.js";
 import { ProviderError } from "./provider-error.js";
 import { TwilioClient, twilioConfigFromEnv } from "./twilio.js";
-import { BrevoSmsClient, brevoSmsConfigFromEnv } from "./brevo-sms.js";
+import { BrevoSmsClient, BrevoWhatsAppClient, brevoSmsConfigFromEnv, brevoWhatsAppConfigFromEnv } from "./brevo-sms.js";
 
 export { ProviderError };
 
@@ -72,6 +72,7 @@ export class LiveProvider implements MessageProvider {
     private readonly email: EmailSender | null,
     private readonly fallback: SimulatedProvider = new SimulatedProvider(),
     private readonly brevoSms: BrevoSmsClient | null = null,
+    private readonly brevoWhatsApp: BrevoWhatsAppClient | null = null,
   ) {}
 
   get simulated() {
@@ -81,7 +82,7 @@ export class LiveProvider implements MessageProvider {
   simulatedFor(channel: MessageChannel) {
     if (channel === "push") return true;
     if (channel === "email") return !this.email;
-    return channel === "sms" ? !(this.twilio?.canSendSms || this.brevoSms?.canSend) : !this.twilio?.canSendWhatsapp;
+    return channel === "sms" ? !(this.twilio?.canSendSms || this.brevoSms?.canSend) : !(this.twilio?.canSendWhatsapp || this.brevoWhatsApp?.canSend);
   }
 
   async send(message: OutgoingMessage): Promise<SendResult> {
@@ -96,6 +97,9 @@ export class LiveProvider implements MessageProvider {
     if (channel === "sms" && this.brevoSms?.canSend) {
       return { providerMessageId: await this.brevoSms.sendSms(message.recipient, message.text) };
     }
+    if (channel === "whatsapp" && this.brevoWhatsApp?.canSend) {
+      return { providerMessageId: await this.brevoWhatsApp.sendTemplate(message.recipient, message.whatsappTemplate ?? {}) };
+    }
     const sid = await this.twilio!.sendMessage({ channel, to: message.recipient, body: message.text,
       whatsappTemplate: message.whatsappTemplate });
     return { providerMessageId: sid };
@@ -109,11 +113,13 @@ export function providerFromEnv(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch 
   if (env.APP_MODE !== "production" || env.MESSAGE_PROVIDER === "simulated") return simulated;
   const twilioConfig = twilioConfigFromEnv(env);
   const brevoSms = env.SMS_PROVIDER === "brevo" ? brevoSmsConfigFromEnv(env) : null;
+  const brevoWhatsApp = env.WHATSAPP_PROVIDER === "brevo" ? brevoWhatsAppConfigFromEnv(env) : null;
   const email = emailSenderFromEnv(env, fetchImpl);
-  if (!twilioConfig && !brevoSms && !email) {
+  if (!twilioConfig && !brevoSms && !brevoWhatsApp && !email) {
     new Logger("MessageProvider").warn("APP_MODE=production but no Twilio/email credentials: messages are SIMULATED");
     return simulated;
   }
   return new LiveProvider(twilioConfig ? new TwilioClient(twilioConfig, fetchImpl) : null, email, simulated,
-    brevoSms ? new BrevoSmsClient(brevoSms, fetchImpl) : null);
+    brevoSms ? new BrevoSmsClient(brevoSms, fetchImpl) : null,
+    brevoWhatsApp ? new BrevoWhatsAppClient(brevoWhatsApp, fetchImpl) : null);
 }

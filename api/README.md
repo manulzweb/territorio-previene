@@ -40,7 +40,7 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 - **Endpoints:** `POST /api/messages/dispatch`, `GET /api/messages/dashboard`, `GET /api/messages`, `GET /api/messages/:id`, `POST /api/messages/:id/retry`, `GET /api/messages/templates`, `GET /api/messages/templates/:channel/:level/preview` (ver `docs/contracts/openapi.yaml`).
 - **Pruebas con Redis y Postgres reales:** `MESSAGE_PG_URL=<base migrada y vacía> MESSAGE_REDIS_URL=redis://... npx vitest run test/messaging`.
 
-## Mensajes reales: Twilio (SMS y WhatsApp) y Twilio Email/SendGrid o Resend (correo)
+## Mensajes reales: Brevo SMS y WhatsApp, y Mailtrap, SendGrid o Resend (correo)
 
 **Cómo funciona**
 - La familia registra su celular en «Su vivienda» (`/family`): número colombiano (+57 3XX…), código de 6 números por mensaje de texto o WhatsApp (vence a los 10 minutos, 5 intentos, 1 código por minuto y 5 por hora por hogar y por número). El código lo envía Twilio Verify si hay `TWILIO_VERIFY_SERVICE_SID`; si no, la API genera el suyo (guardado solo como hash) y lo envía por Twilio.
@@ -51,9 +51,8 @@ Cada archivo se aplica una sola vez y queda en `schema_migration` (versión, nom
 
 **Configurar en Dokploy** (aplicación de la API; las mismas variables están en `docker-compose.yml`)
 1. `APP_MODE=production`, `BETTER_AUTH_SECRET`, `PHONE_ENCRYPTION_KEY`, `BETTER_AUTH_URL` y `TWILIO_WEBHOOK_BASE_URL` con el dominio público HTTPS (Twilio debe poder llegar a `/api/webhooks/twilio/status`).
-2. Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, y `TWILIO_MESSAGING_SERVICE_SID` (o `TWILIO_SMS_FROM`). Opcional `TWILIO_VERIFY_SERVICE_SID`.
-   Para SMS con Brevo, usa `SMS_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_SMS_SENDER` y opcionalmente `BREVO_ALLOWED_RECIPIENTS`.
-3. WhatsApp: `TWILIO_WHATSAPP_FROM` (+ `TWILIO_WHATSAPP_CONTENT_SID` con la plantilla aprobada).
+2. Brevo SMS: `SMS_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_SMS_SENDER` y opcionalmente `BREVO_ALLOWED_RECIPIENTS`.
+3. Brevo WhatsApp: `WHATSAPP_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_WHATSAPP_SENDER`, `BREVO_WHATSAPP_TEMPLATE_ID`, `BREVO_WHATSAPP_TEMPLATE_LANGUAGE` y opcionalmente `BREVO_WHATSAPP_ALLOWED_RECIPIENTS`.
 4. Correo: `EMAIL_PROVIDER=sendgrid` + `SENDGRID_API_KEY` + `EMAIL_FROM` (Twilio Email), o `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`.
 5. Redesplegar y abrir el tablero de mensajes: cada canal debe decir «real». Un canal sin credenciales sigue en «simulación».
 
