@@ -16,7 +16,9 @@
   }
   body {
     margin: 0;
-    background: var(--civic-bg);
+    background:
+      radial-gradient(circle at 88% -10%, color-mix(in srgb, var(--civic-arroyo) 10%, transparent), transparent 32rem),
+      var(--civic-bg);
     color: var(--civic-text);
     font-family: var(--civic-font);
     line-height: 1.5;
@@ -63,6 +65,12 @@
   input[type='range'] {
     accent-color: var(--civic-action);
   }
+}
+
+/* The civic interface keeps the map and data cards visually connected: a
+   warm paper canvas, deep marine chrome and small arroyo signals. */
+body {
+  min-width: 320px;
 }
 
 .maplibregl-ctrl-group {

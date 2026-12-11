@@ -16,7 +16,7 @@
   min-height: 3.75rem;
   padding: 0.5rem clamp(0.75rem, 2vw, 1.5rem);
   border-bottom: 1px solid var(--civic-ink-line);
-  background: var(--civic-ink);
+  background: linear-gradient(115deg, var(--civic-ink) 0%, var(--civic-ink-raised) 68%, #155b65 100%);
   color: var(--civic-paper);
 }
 
@@ -204,7 +204,8 @@
   flex: 0 0 clamp(12rem, 15vw, 14.5rem);
   overflow-y: auto;
   border-inline-end: 1px solid var(--civic-border);
-  background: var(--civic-surface);
+  background: color-mix(in srgb, var(--civic-surface) 92%, var(--civic-gold));
+  box-shadow: 0.5rem 0 1.5rem rgb(11 46 58 / 0.04);
 }
 
 .workspaceTitle {
@@ -254,6 +255,16 @@
   color: var(--civic-text);
   font-size: 0.875rem;
   line-height: 1.25;
+  position: relative;
+}
+
+.navLink::before {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--civic-border);
+  content: '';
+  transition: background-color var(--civic-motion-fast) ease, transform var(--civic-motion-fast) ease;
 }
 
 .navLink > span:last-child {
@@ -282,6 +293,11 @@
   background: var(--civic-ink);
   color: var(--civic-paper);
   font-weight: 650;
+}
+
+.navLink[data-status='active']::before {
+  background: var(--civic-gold);
+  transform: scale(1.35);
 }
 
 .navLink[data-status='active'] > span:last-child {
@@ -334,6 +350,12 @@
   max-width: 90rem;
   margin-inline: auto;
   padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+:global(.ant-card),
+:global(.ant-statistic),
+:global(.ant-alert) {
+  box-shadow: 0 0.5rem 1.5rem rgb(11 46 58 / 0.06);
 }
 
 @media (max-width: 61.99rem) {

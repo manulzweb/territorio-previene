@@ -127,6 +127,32 @@ body {
   backdrop-filter: var(--material-chrome-filter);
 }
 
+/* Shared “territory card” language: quiet depth and a tactile hover lift for
+   operational cards, without making risk colors compete with the data. */
+.territory-card,
+.panel,
+.statistic {
+  box-shadow: 0 0.5rem 1.5rem rgb(11 46 58 / 0.06);
+  transition: box-shadow var(--civic-motion-normal) var(--civic-motion-easing), transform var(--civic-motion-normal) var(--civic-motion-easing);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .territory-card:hover,
+  .panel:hover,
+  .statistic:hover {
+    box-shadow: 0 0.75rem 2rem rgb(11 46 58 / 0.1);
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .territory-card,
+  .panel,
+  .statistic {
+    transition: none;
+  }
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root {
     --material-chrome-bg: var(--civic-surface);
