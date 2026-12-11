@@ -9,7 +9,7 @@
 
 .intro h1 {
   color: var(--civic-brand);
-  font-size: 1.5rem;
+  font-size: clamp(1.5rem, 5vw, 2.125rem);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -27,7 +27,7 @@
   display: grid;
   gap: 0.5rem;
   padding: 1.25rem;
-  border-radius: 1rem;
+  border-radius: var(--civic-radius-lg);
   background: color-mix(in srgb, var(--level) 10%, var(--civic-surface));
   border: 1px solid color-mix(in srgb, var(--level) 35%, transparent);
 }

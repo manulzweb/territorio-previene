@@ -14,31 +14,22 @@ import MapGL, {
 } from 'react-map-gl/maplibre';
 import { api, unwrap } from '@/lib/api/client';
 import type { PropertyFeature, RiskLevel, ZoneCollection } from '@/lib/api/types';
-import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
+import { LEVEL_LABEL } from '@/lib/labels';
 import { HAZARD_HEX, RISK_HEX } from '@/lib/tokens';
 import { useBasemap } from '@/map/basemap';
 import { BasemapNotice } from '@/map/BasemapNotice';
 import '@/map/workerUrl';
 import { boundsOf, type Bounds } from '@/map/geo';
+import { focusProperty } from '@/map/focusProperty';
 import { prefersReducedMotion } from './capability';
 import { RiskColumnsLayer, type ColumnInput } from './RiskColumnsLayer';
 import styles from './Territory3D.module.css';
 
 const COLUMNS_LAYER_ID = 'risk-columns';
-const TILT = 55;
+const TILT = 49;
 const FRAME_PADDING = { top: 70, bottom: 90, left: 50, right: 50 };
 const BEARING = -17;
 const INITIAL = { longitude: -74.8, latitude: 10.98, zoom: 11.6, pitch: TILT, bearing: BEARING };
-
-const zoneHeight = [
-  'interpolate',
-  ['linear'],
-  ['zoom'],
-  ...[11, 12, 13, 14, 15, 16].flatMap((zoom) => [
-    zoom,
-    ['*', 2 ** (16 - zoom), ['+', 4, ['*', ['coalesce', ['get', 'riskShare'], 0], 40]]],
-  ]),
-] as unknown as number;
 
 const hazardColor = [
   'match',
@@ -51,22 +42,17 @@ const hazardColor = [
 ] as unknown as string;
 
 type FC = GeoJSON.FeatureCollection;
-const subset = (zones: ZoneCollection, element: 'zone' | 'watercourse', stats?: Map<string, ZoneStats>): FC =>
+const subset = (zones: ZoneCollection, element: 'zone' | 'watercourse'): FC =>
   ({
     type: 'FeatureCollection',
-    features: zones.features
-      .filter((f) => f.properties.element === element)
-      .map((f) =>
-        stats
-          ? { ...f, properties: { ...f.properties, riskShare: shareOf(stats.get(f.properties.zoneId)) } }
-          : f,
-      ),
+    features: zones.features.filter((f) => f.properties.element === element),
   }) as unknown as FC;
 
 export interface Territory3DProps {
   properties: PropertyFeature[];
   zones?: ZoneCollection | undefined;
   selectedId?: string | undefined;
+  focusPoint?: [number, number] | undefined;
   zoneId?: string | undefined;
   onSelect: (propertyId: string | undefined) => void;
   onZoneSelect?: (zoneId: string) => void;
@@ -189,6 +175,7 @@ export default function Territory3D({
   properties,
   zones,
   selectedId,
+  focusPoint,
   zoneId,
   onSelect,
   onZoneSelect,
@@ -215,7 +202,7 @@ export default function Territory3D({
   const reduce = useMemo(prefersReducedMotion, []);
 
   const stats = useMemo(() => zoneStats(properties), [properties]);
-  const zoneData = useMemo(() => (zones ? subset(zones, 'zone', stats) : undefined), [zones, stats]);
+  const zoneData = useMemo(() => (zones ? subset(zones, 'zone') : undefined), [zones]);
   const byId = useMemo(() => new Map(properties.map((f) => [f.properties.propertyId, f])), [properties]);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const [scenario, setScenario] = useState<'today' | 'plan'>('today');
@@ -249,7 +236,7 @@ export default function Territory3D({
   }, [layer, properties, after, scenario]);
   useEffect(() => layer.setVisible(showProperties), [layer, showProperties]);
   useEffect(() => layer.setSelected(selectedId ?? null), [layer, selectedId]);
-  useEffect(() => layer.setPulse(!reduce), [layer, reduce]);
+  useEffect(() => layer.setPulse(touring && !reduce), [layer, reduce, touring]);
 
   const stopTour = useCallback(() => {
     if (tourRef.current) tourRef.current.cancelled = true;
@@ -280,10 +267,15 @@ export default function Territory3D({
 
   // Re-frame the camera when the filters change.
   useEffect(() => {
-    frame(reduce ? 0 : 900);
+    if (!focusPoint) frame(reduce ? 0 : 900);
     // Only filter changes re-frame; tilting has its own handler.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey]);
+  }, [fitKey, focusPoint]);
+  useEffect(() => {
+    if (!focusPoint || !mapRef.current) return;
+    stopTour();
+    focusProperty(mapRef.current, focusPoint, true);
+  }, [focusPoint, stopTour]);
 
   const choosePlan = (value: 'today' | 'plan') => {
     setScenario(value);
@@ -305,7 +297,7 @@ export default function Territory3D({
       setAnnouncement(`Inmueble ${hit.id} seleccionado.`);
       return;
     }
-    const zone = event.features?.find((f) => f.layer.id === 'zone-extrusion');
+    const zone = event.features?.find((f) => f.layer.id === 'zone-area-3d');
     const id: unknown = zone?.properties?.zoneId;
     if (typeof id === 'string' && onZoneSelect) onZoneSelect(id);
   };
@@ -371,7 +363,7 @@ export default function Territory3D({
         onError={basemap.onError}
         onSourceData={basemap.onSourceData}
         style={{ width: '100%', height: '100%' }}
-        interactiveLayerIds={['zone-extrusion']}
+        interactiveLayerIds={showZones ? ['zone-area-3d'] : []}
         onMouseMove={pointerMove}
         onMouseOut={() => {
           layer.setHovered(null);
@@ -379,7 +371,10 @@ export default function Territory3D({
         }}
         onClick={click}
         onMoveStart={onMoveStart}
-        onLoad={() => frame(0, true)}
+        onLoad={() => {
+          if (focusPoint && mapRef.current) focusProperty(mapRef.current, focusPoint, false);
+          else frame(0, true);
+        }}
         attributionControl={{ compact: true }}
         locale={{
           'NavigationControl.ZoomIn': 'Acercar el mapa',
@@ -394,23 +389,19 @@ export default function Territory3D({
           <>
             <Source id="zones-3d" type="geojson" data={zoneData}>
               <Layer
-                id="zone-extrusion"
-                type="fill-extrusion"
+                id="zone-area-3d"
+                type="fill"
                 layout={{ visibility: showZones ? 'visible' : 'none' }}
                 paint={{
-                  'fill-extrusion-color': hazardColor,
-                  // Terraces are sized in screen-equivalent units: tall enough to read from the whole
-                  // city (zoom 11) and still modest at street level (zoom 16).
-                  'fill-extrusion-height': zoneHeight,
-                  'fill-extrusion-base': 0,
-                  'fill-extrusion-opacity': 0.42,
+                  'fill-color': hazardColor,
+                  'fill-opacity': 0.1,
                 }}
               />
               <Layer
                 id="zone-outline-3d"
                 type="line"
                 layout={{ visibility: showZones ? 'visible' : 'none' }}
-                paint={{ 'line-color': hazardColor, 'line-width': 1.6, 'line-opacity': 0.9 }}
+                paint={{ 'line-color': hazardColor, 'line-width': 1.15, 'line-opacity': 0.65 }}
               />
               <Layer
                 id="zone-highlight-3d"
@@ -511,11 +502,7 @@ export default function Territory3D({
           ))}
         </ul>
         <p className={styles.legendNote}>Color = nivel de riesgo. Altura = puntaje (0–100).</p>
-        <p className={styles.legendNote}>
-          Terrazas = zonas de amenaza ({HAZARD_LABEL.flood.toLowerCase()},{' '}
-          {HAZARD_LABEL.landslide.toLowerCase()}); más altas cuanto mayor la proporción de inmuebles altos o
-          críticos.
-        </p>
+        <p className={styles.legendNote}>Contornos: zonas de amenaza.</p>
       </div>
 
       <p className={styles.srOnly} role="status" aria-live="polite">

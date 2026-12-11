@@ -267,3 +267,17 @@
   font-size: 16px;
   font-weight: 650;
 }
+.glassSheet.glassSheet {
+  border: 1px solid var(--material-chrome-border);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--civic-overlay-shadow);
+  backdrop-filter: var(--material-chrome-filter);
+}
+
+@media (max-width: 767px) {
+  .glassSheet.glassSheet {
+    overflow: hidden;
+    border-start-start-radius: 1.5rem;
+    border-start-end-radius: 1.5rem;
+  }
+}

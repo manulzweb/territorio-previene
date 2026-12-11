@@ -33,7 +33,9 @@ const seriousViolations = async (page: Page) => {
 test('public view: aggregates without session, no property ids, accessible', async ({ page }) => {
   await page.goto('/public');
   await expect(page.getByRole('heading', { name: 'Riesgo por zona' })).toBeVisible();
-  await expect(page.getByRole('region', { name: /Mapa de riesgo agregado/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Mapa de riesgo agregado/ })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByRole('button', { name: /Ladera Alto Bonito/ }).click();
   await expect(page.getByText('Recomendaciones generales').first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText(/INM-\d+|HOG-\d+/);
@@ -43,7 +45,21 @@ test('public view: aggregates without session, no property ids, accessible', asy
 test('planner: territory with the 910 engine results, property sheet and what-if', async ({ page }) => {
   test.setTimeout(60_000);
   await login(page, 'planner');
-  await expect(page).toHaveURL(/planner\/territory/);
+  await expect(page).toHaveURL(/planner\/summary/);
+  await expect(page.getByRole('heading', { name: 'Resumen del territorio' })).toBeVisible();
+  await expect(page.getByText('viviendas analizadas')).toContainText('910');
+  const priorities = page.getByRole('region', { name: 'Dónde actuar primero' });
+  await expect(priorities.getByRole('link')).toHaveCount(5);
+  await page.screenshot({ path: test.info().outputPath('summary-desktop.png') });
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Abrir navegación' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver el plan' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('summary-mobile.png'), fullPage: true });
+  await page.setViewportSize(desktop);
+  await priorities.getByRole('link').first().click();
+  await expect(page).toHaveURL(/planner\/territory\?zoneId=/);
+  await page.goto('/planner/territory');
   await expect(page.getByText(/910\s+de\s+910 inmuebles/)).toBeVisible();
   await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible({ timeout: 20_000 });
   await page.goto('/planner/territory?level=critical');
@@ -60,6 +76,7 @@ test('planner: territory with the 910 engine results, property sheet and what-if
 });
 
 test('planner: plan by zone and plan simulation computed by the engine', async ({ page }) => {
+  test.setTimeout(60_000);
   await login(page, 'planner');
   await page.goto('/planner/plan');
   await expect(page.getByRole('heading', { name: 'Plan de prevención por zona' })).toBeVisible();
@@ -81,7 +98,7 @@ test('planner: plan by zone and plan simulation computed by the engine', async (
   const after = result.getByRole('region', { name: 'Mapa del escenario simulado' });
   const beforeScale = before.locator('.maplibregl-ctrl-scale');
   const afterScale = after.locator('.maplibregl-ctrl-scale');
-  await expect(beforeScale).not.toHaveText('');
+  await expect(beforeScale).toHaveText(/\d/, { timeout: 20_000 });
   await expect(afterScale).toHaveText(await beforeScale.innerText());
   const originalScale = await beforeScale.innerText();
   await before.getByRole('button', { name: 'Acercar el mapa' }).click();
@@ -173,6 +190,8 @@ test('role restrictions: field sees neither administration nor family', async ({
 
 test('admin: data quality report of the published edition', async ({ page }) => {
   await login(page, 'admin');
+  await expect(page.getByRole('heading', { name: 'Resumen del territorio' })).toBeVisible();
+  await page.getByRole('link', { name: 'Estado de los datos' }).click();
   await expect(page.getByRole('heading', { name: 'Estado de los datos' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Qué se corrigió en los datos' })).toContainText('repetidas');
 });

@@ -4,7 +4,7 @@
   gap: 1px;
   overflow: hidden;
   border: 1px solid var(--civic-border);
-  border-radius: 6px;
+  border-radius: var(--civic-radius-lg);
   background: var(--civic-border);
 }
 
@@ -16,6 +16,7 @@
 
 .metric [class$='-statistic-content'] {
   font-variant-numeric: tabular-nums;
+  font-family: var(--civic-font-display);
 }
 
 .split {
@@ -34,7 +35,7 @@
 
 .section {
   border: 1px solid var(--civic-border);
-  border-radius: 6px;
+  border-radius: var(--civic-radius-lg);
   background: var(--civic-surface);
   min-inline-size: 0;
 }

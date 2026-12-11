@@ -31,9 +31,9 @@ const LEVEL_SCORE: Record<RiskLevel, number> = { low: 12, medium: 38, high: 62, 
  * Columns are sized in screen-pixel units (multiplied by metres-per-pixel at draw time) so they stay legible
  * from the whole city (zoom 11) down to a single block (zoom 17), instead of vanishing when zoomed out.
  */
-export const columnUnits = (score: number) => 5 + (Math.max(0, Math.min(100, score)) / 100) ** 1.3 * 80;
+export const columnUnits = (score: number) => 2 + (Math.max(0, Math.min(100, score)) / 100) ** 1.3 * 13;
 /** Constant column width: the number of people living in a property is never encoded in the map. */
-const COLUMN_WIDTH_UNITS = 8;
+const COLUMN_WIDTH_UNITS = 4.8;
 
 /**
  * Metres per drawn pixel for columns and rings. Fixed-size markers (scale = metres per screen pixel) pile into blobs when
@@ -116,7 +116,7 @@ export class RiskColumnsLayer implements CustomLayerInterface {
   private hovered: string | null = null;
   private after: Map<string, RiskLevel> | null = null;
   private lastClip: Float64Array | null = null;
-  private pulse = true;
+  private pulse = false;
   private startedAt = 0;
   /** Metres per screen pixel at the origin; recomputed when the zoom changes. */
   private mpp = 20;
@@ -481,8 +481,8 @@ export class RiskColumnsLayer implements CustomLayerInterface {
     }
     const level = this.levels[i] ?? 'low';
     this.beaconMaterial?.emissiveColor.copyFrom(rgb(RISK_HEX[level]));
-    const height = 190 * this.mpp;
-    beacon.scaling.set(2.2 * this.mpp, 2.2 * this.mpp, height);
+    const height = 0.8 * this.mpp;
+    beacon.scaling.set(9 * this.mpp, 9 * this.mpp, height);
     beacon.position.set(pos[0], pos[1], height / 2);
     beacon.setEnabled(true);
   }
@@ -512,7 +512,7 @@ export class RiskColumnsLayer implements CustomLayerInterface {
       colors[k * 4] = color.r;
       colors[k * 4 + 1] = color.g;
       colors[k * 4 + 2] = color.b;
-      colors[k * 4 + 3] = this.pulse ? 0.55 * (1 - phase) : 0.3;
+      colors[k * 4 + 3] = this.pulse ? 0.35 * (1 - phase) : 0.16;
     });
     writeBuffer(rings, 'matrix', matrices, 16, this.buffers);
     writeBuffer(rings, 'color', colors, 4, this.buffers);

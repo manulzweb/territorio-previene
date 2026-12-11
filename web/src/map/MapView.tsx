@@ -13,6 +13,7 @@ import styles from './Map.module.css';
 import { useBasemap } from './basemap';
 import { BasemapNotice } from './BasemapNotice';
 import './workerUrl';
+import { focusProperty } from './focusProperty';
 import type { Bounds } from './geo';
 
 function DeckOverlay({
@@ -37,6 +38,7 @@ export interface MapViewProps {
   /** Fits the map to these bounds whenever `fitKey` changes. */
   fitBounds?: Bounds | null;
   fitKey?: string;
+  focusPoint?: [number, number] | undefined;
   interactiveLayerIds?: string[] | undefined;
   onFeatureClick?: (properties: Record<string, unknown>) => void;
   children?: ReactNode;
@@ -55,6 +57,7 @@ export default function MapView({
   tooltip,
   fitBounds,
   fitKey,
+  focusPoint,
   interactiveLayerIds,
   onFeatureClick,
   children,
@@ -65,12 +68,15 @@ export default function MapView({
   const basemap = useBasemap();
   const camera = useMemo(() => ({ pitch, bearing: pitch ? -17 : 0 }), [pitch]);
   useEffect(() => {
-    if (!fitBounds || !ref.current) return;
+    if (!fitBounds || !ref.current || focusPoint) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     ref.current.fitBounds(fitBounds, { ...camera, padding: 48, duration: reduce ? 0 : 280, maxZoom: 16.5 });
     // `camera` changes only with `pitch`, which has its own effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitBounds, fitKey]);
+  }, [fitBounds, fitKey, focusPoint]);
+  useEffect(() => {
+    if (focusPoint && ref.current) focusProperty(ref.current, focusPoint, true);
+  }, [focusPoint]);
   useEffect(() => {
     const map = ref.current;
     if (!map) return;
@@ -96,10 +102,13 @@ export default function MapView({
         onError={basemap.onError}
         onSourceData={basemap.onSourceData}
         style={{ width: '100%', height: '100%' }}
-        onLoad={() =>
-          fitBounds &&
-          ref.current?.fitBounds(fitBounds, { ...camera, padding: 48, duration: 0, maxZoom: 16.5 })
-        }
+        onLoad={() => {
+          const map = ref.current;
+          if (!map) return;
+          if (focusPoint) focusProperty(map, focusPoint, false);
+          else if (fitBounds)
+            map.fitBounds(fitBounds, { ...camera, padding: 48, duration: 0, maxZoom: 16.5 });
+        }}
         interactiveLayerIds={interactiveLayerIds}
         onClick={(e: MapLayerMouseEvent) => {
           const f = e.features?.[0];

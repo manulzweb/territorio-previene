@@ -121,6 +121,11 @@ const plannerRoute = createRoute({
     return <Shell session={session} />;
   },
 });
+const summaryRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/summary',
+  component: lazyRouteComponent(() => import('@/features/plan/SummaryPage')),
+});
 const territoryRoute = createRoute({
   getParentRoute: () => plannerRoute,
   path: '/territory',
@@ -338,6 +343,7 @@ const routeTree = rootRoute.addChildren([
   forbiddenRoute,
   publicLayout.addChildren([publicRoute]),
   plannerRoute.addChildren([
+    summaryRoute,
     territoryRoute,
     planRoute,
     simulationRoute,

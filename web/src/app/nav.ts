@@ -1,6 +1,6 @@
 import type { Role } from '@/lib/api/types';
 
-export type NavGroup = 'data' | 'decide' | 'act' | 'field' | 'home' | 'control' | 'more';
+export type NavGroup = 'overview' | 'data' | 'decide' | 'act' | 'field' | 'home' | 'control' | 'more';
 
 export interface NavItem {
   to: string;
@@ -12,6 +12,7 @@ export interface NavItem {
 
 /** Group titles, in display order: the menu follows the task, not the code structure. */
 export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
+  overview: 'Inicio',
   data: 'Datos',
   decide: 'Decidir',
   act: 'Actuar',
@@ -27,6 +28,13 @@ export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
  * (`x-roles`); routes left out of the menu still work.
  */
 export const NAV: NavItem[] = [
+  {
+    to: '/planner/summary',
+    label: 'Resumen',
+    hint: 'Impacto del plan y zonas prioritarias',
+    group: 'overview',
+    roles: ['planner', 'admin'],
+  },
   {
     to: '/admin',
     label: 'Estado de los datos',

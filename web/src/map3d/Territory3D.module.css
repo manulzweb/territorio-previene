@@ -33,6 +33,15 @@
   gap: 8px;
 }
 
+.controls :global(.ant-btn),
+.scenario :global(.ant-segmented) {
+  border: 1px solid var(--material-chrome-border);
+  border-radius: var(--civic-radius-md);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  backdrop-filter: var(--material-chrome-filter);
+}
+
 .scenario {
   position: absolute;
   bottom: 12px;

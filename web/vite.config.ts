@@ -9,6 +9,10 @@ const maplibreVersion = (createRequire(import.meta.url)('maplibre-gl/package.jso
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const mapboxToken = env.VITE_MAPBOX_ACCESS_TOKEN?.trim();
+  if (mapboxToken && !mapboxToken.startsWith('pk.')) {
+    throw new Error('VITE_MAPBOX_ACCESS_TOKEN must be a public Mapbox token (pk.).');
+  }
   const apiTarget = env.API_PROXY_TARGET ?? 'http://localhost:3020';
   return {
     plugins: [react()],
@@ -28,7 +32,8 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id: string) {
             if (id.includes('node_modules')) {
-              if (/maplibre-gl|react-map-gl/.test(id)) return 'gis-maplibre';
+              if (/mapbox-gl|@vis\.gl\/react-mapbox/.test(id)) return 'gis-mapbox';
+              if (/maplibre-gl|@vis\.gl\/react-maplibre/.test(id)) return 'gis-maplibre';
               if (/@deck\.gl|@luma\.gl|@math\.gl|@loaders\.gl|@probe\.gl/.test(id)) return 'gis-deck';
             }
             return undefined;
