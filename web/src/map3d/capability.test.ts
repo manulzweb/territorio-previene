@@ -17,4 +17,13 @@ describe('initialView', () => {
     expect(initialView({ available: true, constrained: true })).toBe('3d');
     window.localStorage.clear();
   });
+
+  it('selects Mapbox on capable devices when enabled and falls back if its token is removed', () => {
+    window.localStorage.clear();
+    const support = { available: true, constrained: false };
+    expect(initialView(support, true)).toBe('mapbox');
+    window.localStorage.setItem('prevenia.map.view', 'mapbox');
+    expect(initialView(support, false)).toBe('3d');
+    window.localStorage.clear();
+  });
 });

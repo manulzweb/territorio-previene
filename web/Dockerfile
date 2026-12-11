@@ -6,6 +6,8 @@ COPY web/package.json web/pnpm-lock.yaml* ./
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --store-dir=/pnpm/store
 COPY docs/contracts /repo/docs/contracts
 COPY web/ ./
+ARG VITE_MAPBOX_ACCESS_TOKEN=""
+ENV VITE_MAPBOX_ACCESS_TOKEN=${VITE_MAPBOX_ACCESS_TOKEN}
 RUN pnpm build
 
 # Runs as a non-root user and listens on 8080 (audit M-08).

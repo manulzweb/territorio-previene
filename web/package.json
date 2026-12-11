@@ -41,6 +41,7 @@
     "antd": "6.7.3",
     "clsx": "^2.1.1",
     "jsqr": "^1.4.0",
+    "mapbox-gl": "3.37.0",
     "maplibre-gl": "^6.21.0",
     "openapi-fetch": "^0.17.0",
     "qrcode": "^1.5.4",

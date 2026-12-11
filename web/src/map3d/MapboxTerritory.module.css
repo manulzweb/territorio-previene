@@ -1,0 +1,48 @@
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.controls {
+  position: absolute;
+  inset: 0.75rem 0.75rem auto auto;
+  display: grid;
+  overflow: hidden;
+  border-radius: 0.85rem;
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--civic-ink);
+  cursor: pointer;
+}
+
+.controls button + button {
+  border-block-start: 1px solid var(--civic-border);
+}
+
+.controls button:focus-visible {
+  outline-offset: -3px;
+}
+
+.controls button[aria-pressed='true'],
+.controls button:hover {
+  background: color-mix(in srgb, var(--civic-arroyo) 11%, var(--civic-surface));
+}
+
+.legend {
+  position: absolute;
+  inset: auto auto 2.8rem 0.75rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.375rem;
+  max-width: min(22rem, calc(100% - 1.5rem));
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.85rem;
+  font-size: 0.8125rem;
+}

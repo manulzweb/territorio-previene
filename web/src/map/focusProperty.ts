@@ -1,6 +1,15 @@
-import type { MapRef } from 'react-map-gl/maplibre';
+interface PropertyCamera {
+  getContainer(): HTMLElement;
+  getZoom(): number;
+  flyTo(options: {
+    center: [number, number];
+    zoom: number;
+    offset: [number, number];
+    duration: number;
+  }): unknown;
+}
 
-export function focusProperty(map: MapRef, center: [number, number], animate: boolean) {
+export function focusProperty(map: PropertyCamera, center: [number, number], animate: boolean) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const narrow = !window.matchMedia('(min-width: 768px)').matches;
   const { left, top, width, height } = map.getContainer().getBoundingClientRect();
@@ -14,7 +23,7 @@ export function focusProperty(map: MapRef, center: [number, number], animate: bo
     : [(visibleWidth - width) / 2, 0];
   map.flyTo({
     center,
-    zoom: Math.max(map.getZoom(), 17),
+    zoom: Math.max(map.getZoom(), 16.5),
     offset,
     duration: animate && !reducedMotion ? 850 : 0,
   });

@@ -117,6 +117,8 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
+      args:
+        VITE_MAPBOX_ACCESS_TOKEN: ${VITE_MAPBOX_ACCESS_TOKEN:-}
     image: territorio-previene-web:latest
     container_name: territorio-web
     restart: unless-stopped

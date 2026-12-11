@@ -4,6 +4,7 @@ const schema = z.object({
   VITE_API_BASE_URL: z.string().min(1).default('/api'),
   VITE_MAP_STYLE_URL: z.string().optional().default(''),
   VITE_MAP_ATTRIBUTION: z.string().optional().default(''),
+  VITE_MAPBOX_ACCESS_TOKEN: z.string().optional().default(''),
   /** 'true' vuelve a mostrar los conteos de personas y de grupos vulnerables (por defecto se ocultan). */
   VITE_SHOW_PEOPLE: z.enum(['true', 'false']).optional().default('false'),
 });
