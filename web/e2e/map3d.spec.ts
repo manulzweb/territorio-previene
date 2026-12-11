@@ -9,7 +9,8 @@ async function loginAsPlanner(page: Page) {
   await page.getByLabel('Correo electrónico').fill('planner@demo.test');
   await page.getByLabel('Contraseña').fill(PASSWORD);
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await expect(page).toHaveURL(/planner\/territory/);
+  await expect(page).toHaveURL(/planner\/summary/);
+  await page.getByRole('link', { name: 'Abrir mapa' }).click();
   await expect(page.getByText(/910\s+de\s+910 inmuebles/)).toBeVisible();
 }
 

@@ -20,6 +20,7 @@ import { useBasemap } from '@/map/basemap';
 import { BasemapNotice } from '@/map/BasemapNotice';
 import '@/map/workerUrl';
 import { boundsOf, type Bounds } from '@/map/geo';
+import { focusProperty } from '@/map/focusProperty';
 import { prefersReducedMotion } from './capability';
 import { RiskColumnsLayer, type ColumnInput } from './RiskColumnsLayer';
 import styles from './Territory3D.module.css';
@@ -67,6 +68,7 @@ export interface Territory3DProps {
   properties: PropertyFeature[];
   zones?: ZoneCollection | undefined;
   selectedId?: string | undefined;
+  focusPoint?: [number, number] | undefined;
   zoneId?: string | undefined;
   onSelect: (propertyId: string | undefined) => void;
   onZoneSelect?: (zoneId: string) => void;
@@ -189,6 +191,7 @@ export default function Territory3D({
   properties,
   zones,
   selectedId,
+  focusPoint,
   zoneId,
   onSelect,
   onZoneSelect,
@@ -280,10 +283,15 @@ export default function Territory3D({
 
   // Re-frame the camera when the filters change.
   useEffect(() => {
-    frame(reduce ? 0 : 900);
+    if (!focusPoint) frame(reduce ? 0 : 900);
     // Only filter changes re-frame; tilting has its own handler.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey]);
+  }, [fitKey, focusPoint]);
+  useEffect(() => {
+    if (!focusPoint || !mapRef.current) return;
+    stopTour();
+    focusProperty(mapRef.current, focusPoint, true);
+  }, [focusPoint, stopTour]);
 
   const choosePlan = (value: 'today' | 'plan') => {
     setScenario(value);
@@ -379,7 +387,10 @@ export default function Territory3D({
         }}
         onClick={click}
         onMoveStart={onMoveStart}
-        onLoad={() => frame(0, true)}
+        onLoad={() => {
+          if (focusPoint && mapRef.current) focusProperty(mapRef.current, focusPoint, false);
+          else frame(0, true);
+        }}
         attributionControl={{ compact: true }}
         locale={{
           'NavigationControl.ZoomIn': 'Acercar el mapa',

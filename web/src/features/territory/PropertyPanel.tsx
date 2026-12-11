@@ -1,5 +1,5 @@
 import { SHOW_PEOPLE } from '@/config/privacy';
-import { Alert, Button, Drawer, Tag } from 'antd';
+import { Alert, Button, Drawer, Grid, Tag } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -212,6 +212,7 @@ export function PropertyPanel({
   onClose: () => void;
 }) {
   const [previousProperty, setPreviousProperty] = useState(propertyId);
+  const { md } = Grid.useBreakpoint();
   const titleRef = useRef<HTMLHeadingElement>(null);
   if (propertyId && propertyId !== previousProperty) setPreviousProperty(propertyId);
   const shownProperty = propertyId ?? previousProperty;
@@ -232,8 +233,9 @@ export function PropertyPanel({
         if (open) titleRef.current?.focus({ preventScroll: true });
         else setPreviousProperty(undefined);
       }}
-      size="min(460px, 100vw)"
-      styles={{ body: { padding: 0 } }}
+      placement={md ? 'right' : 'bottom'}
+      size={md ? 'min(400px, 42vw)' : 'min(58dvh, 32rem)'}
+      styles={{ body: { padding: 0 }, mask: { background: 'rgb(11 46 58 / 0.16)' } }}
     >
       {shownProperty && (
         <PropertyDetails propertyId={shownProperty} total={total} canSimulate={canSimulate} />
@@ -273,10 +275,7 @@ function PropertyDetails({
             <dd className={styles.readable}>{d.neighborhood}</dd>
             <dt className={styles.muted}>Zona</dt>
             <dd>
-              <Link to="/planner/plan" search={{ zoneId: d.zoneId }} className={styles.link}>
-                {d.zoneId}
-              </Link>{' '}
-              <span className={styles.muted}>· {HAZARD_LABEL[d.hazardType]}</span>
+              {d.zoneId} <span className={styles.muted}>· {HAZARD_LABEL[d.hazardType]}</span>
             </dd>
             {SHOW_PEOPLE && (
               <>
@@ -292,6 +291,11 @@ function PropertyDetails({
               </>
             )}
           </dl>
+          {canSimulate && (
+            <Link to="/planner/plan" search={{ zoneId: d.zoneId }} className={styles.link}>
+              Ver el plan de esta zona
+            </Link>
+          )}
           {d.flags.length > 0 && (
             <div className={styles.flags}>
               {d.flags.map((f) => (

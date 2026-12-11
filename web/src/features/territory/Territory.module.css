@@ -59,6 +59,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(275px, 315px);
   flex: 1 1 auto;
   min-height: 0;
+  gap: 0.75rem;
+  padding: 0.75rem;
 }
 
 .mapStage {
@@ -66,6 +68,9 @@
   min-width: 0;
   min-height: 345px;
   isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-lg);
   background: var(--civic-bg, #f4f6f8);
 }
 
@@ -77,6 +82,14 @@
   flex-wrap: wrap;
   gap: 8px;
   max-width: calc(100% - 70px);
+}
+
+.mapTools :global(.ant-btn) {
+  border: 1px solid var(--material-chrome-border);
+  border-radius: 999px;
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  backdrop-filter: var(--material-chrome-filter);
 }
 
 .mapSummary {
@@ -116,7 +129,9 @@
   min-width: 0;
   min-height: 0;
   background: var(--civic-surface, #fff);
-  border-left: 1px solid var(--civic-border, #cbd5e1);
+  overflow: hidden;
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-lg);
 }
 
 .rankingHead {
@@ -154,8 +169,6 @@
 
   .ranking {
     max-height: 550px;
-    border-top: 1px solid var(--civic-border, #cbd5e1);
-    border-left: 0;
   }
 }
 

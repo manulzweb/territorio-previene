@@ -280,6 +280,16 @@ function ZoneTable({
       width: 108,
       render: (_, zone) => formatInt(zone.target?.criticalLowered),
     },
+    {
+      title: 'Costo de referencia',
+      key: 'cost',
+      align: 'right',
+      width: 155,
+      render: (_, zone) =>
+        zone.cost
+          ? `${formatCop(zone.cost.knownTotalCop)}${zone.cost.complete ? '' : ' (parcial)'}`
+          : 'Sin estimación',
+    },
   ];
   return (
     <Table
@@ -287,7 +297,7 @@ function ZoneTable({
       dataSource={zones}
       columns={columns}
       size="small"
-      scroll={{ x: 815 }}
+      scroll={{ x: 970 }}
       rowClassName={(zone) => (selected === zone.zoneId ? (styles.selected ?? '') : '')}
       pagination={false}
       locale={{
@@ -328,6 +338,7 @@ export default function PlanPage() {
           </dl>
         )}
       </QueryBoundary>
+      {summary.data && <ReductionTargetView target={summary.data.target} />}
       <PlanningSection title="Zonas priorizadas" actions={<ProvenanceTag provenance="calculated" />} flush>
         <QueryBoundary query={plan}>
           {(zones) => <ZoneTable zones={zones} selected={zoneId} onSelect={select} />}
@@ -337,7 +348,6 @@ export default function PlanPage() {
       {zoneId && <ZoneDetail zoneId={zoneId} />}
       {summary.data && (
         <>
-          <ReductionTargetView target={summary.data.target} />
           {summary.data.assumptions?.note && (
             <p className={styles.note}>
               <strong>Supuestos declarados.</strong> {summary.data.assumptions.note}

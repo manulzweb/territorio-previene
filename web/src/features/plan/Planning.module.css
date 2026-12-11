@@ -1,7 +1,7 @@
 .section {
   min-width: 0;
   border: 1px solid var(--civic-border, #cbd5e1);
-  border-radius: 6px;
+  border-radius: var(--civic-radius-lg);
   background: var(--civic-surface, #fff);
   color: var(--civic-text, #172b3a);
 }
@@ -107,6 +107,8 @@
   font-size: 26px;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
+  font-family: var(--civic-font-display);
+  color: var(--civic-ink);
 }
 .metricDetail {
   display: block;
@@ -123,7 +125,7 @@
 }
 .statStrip {
   border: 1px solid var(--civic-border, #cbd5e1);
-  border-radius: 6px;
+  border-radius: var(--civic-radius-lg);
   overflow: hidden;
 }
 
@@ -224,6 +226,19 @@
 .measureTag {
   margin-inline-end: 0;
   font-weight: 550;
+  --measure-color: var(--civic-muted);
+  border-color: color-mix(in srgb, var(--measure-color) 32%, var(--civic-border));
+  background: color-mix(in srgb, var(--measure-color) 9%, var(--civic-surface));
+  color: var(--measure-color);
+}
+.measureTag[data-measure='mitigate'] {
+  --measure-color: var(--civic-action);
+}
+.measureTag[data-measure='relocate'] {
+  --measure-color: var(--civic-projected);
+}
+.measureTag[data-measure='monitor_control'] {
+  --measure-color: var(--civic-brand);
 }
 
 .controlsLayout > *,

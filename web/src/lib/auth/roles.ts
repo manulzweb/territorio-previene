@@ -1,8 +1,8 @@
 import type { Role } from '@/lib/api/types';
 
 export const HOME_BY_ROLE: Record<Role, string> = {
-  admin: '/admin',
-  planner: '/planner/territory',
+  admin: '/planner/summary',
+  planner: '/planner/summary',
   field: '/field',
   family: '/family',
   public: '/public',

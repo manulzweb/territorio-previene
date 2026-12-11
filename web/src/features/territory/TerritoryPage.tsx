@@ -112,8 +112,8 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   const visibility = useMapUi((s) => s.visibility);
   const stations = useQuery({ ...queries.rainStations(), enabled: visibility.rainStations });
   const events = useQuery({ ...queries.historicalEvents(), enabled: visibility.historicalEvents });
-  const plan = useQuery({ ...queries.plan(), enabled: canSimulate && planVisible });
-  const selectedZonePlan = planVisible ? plan.data?.find((zone) => zone.zoneId === search.zoneId) : undefined;
+  const plan = useQuery({ ...queries.plan(), enabled: canSimulate && (planVisible || !!search.zoneId) });
+  const selectedZonePlan = canSimulate ? plan.data?.find((zone) => zone.zoneId === search.zoneId) : undefined;
 
   const filtered = useMemo(() => {
     const f = all.data?.features ?? [];
@@ -132,6 +132,12 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
     [filtered],
   );
   const counts = useMemo(() => countLevels(filtered), [filtered]);
+  const focusPoint = useMemo<[number, number] | undefined>(() => {
+    const coordinates = filtered.find((item) => item.properties.propertyId === search.sel)?.geometry
+      .coordinates;
+    const [longitude, latitude] = coordinates ?? [];
+    if (longitude !== undefined && latitude !== undefined) return [longitude, latitude];
+  }, [filtered, search.sel]);
 
   const zoneOptions = useMemo(() => {
     const options = new Map<string, string>();
@@ -301,6 +307,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
                 properties={filtered}
                 zones={zones.data}
                 selectedId={search.sel}
+                focusPoint={focusPoint}
                 zoneId={search.zoneId}
                 onSelect={select}
                 onZoneSelect={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
@@ -336,6 +343,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
                 }}
                 fitBounds={fit}
                 fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
+                focusPoint={focusPoint}
               >
                 {density && <DensityLayer features={filtered} metric={density} />}
                 {zones.data && (

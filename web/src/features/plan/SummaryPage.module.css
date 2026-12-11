@@ -1,0 +1,116 @@
+.hero {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid var(--civic-ink-line);
+  border-radius: var(--civic-radius-lg);
+  background: linear-gradient(120deg, var(--civic-ink), var(--civic-ink-raised));
+  color: var(--civic-paper);
+}
+
+.hero h1 {
+  font-size: 1rem;
+}
+
+.outcome {
+  max-width: 32ch;
+  font: 700 clamp(1.65rem, 4vw, 3.4rem) / 1.08 var(--civic-font-display);
+  text-wrap: balance;
+}
+
+.outcome strong {
+  color: var(--civic-arroyo-glow);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--civic-on-ink-muted);
+  border-radius: var(--civic-radius-md);
+  padding: 0.5rem 0.875rem;
+  font-weight: 700;
+}
+
+.primary {
+  border-color: var(--civic-gold);
+  background: var(--civic-gold);
+  color: var(--civic-ink);
+}
+
+.hero a:focus-visible {
+  outline-color: var(--civic-paper);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.card {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-lg);
+  padding: clamp(0.875rem, 2vw, 1.5rem);
+  background: var(--civic-surface);
+}
+
+.card h2 {
+  font-size: 1.2rem;
+}
+
+.priorities {
+  list-style: none;
+}
+
+.priorities li + li {
+  border-block-start: 1px solid var(--civic-border);
+}
+
+.zone {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.zone strong {
+  margin-inline-end: auto;
+}
+
+.zone:hover strong {
+  color: var(--civic-action);
+  text-decoration: underline;
+}
+
+.rank,
+.total strong {
+  color: var(--civic-action);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.total strong {
+  font: 750 1.75rem / 1 var(--civic-font-display);
+}
+
+@media (max-width: 50rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
