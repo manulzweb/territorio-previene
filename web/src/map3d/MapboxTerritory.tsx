@@ -16,7 +16,7 @@ import { MapcnControls } from './MapcnControls';
 import styles from './MapboxTerritory.module.css';
 
 const STANDARD_STYLE = 'mapbox://styles/mapbox/standard';
-const INITIAL = { longitude: -74.8, latitude: 10.98, zoom: 12, pitch: 57, bearing: -16 };
+const INITIAL = { longitude: -74.8, latitude: 10.98, zoom: 12, pitch: 49, bearing: -16 };
 const PADDING = 52;
 type FeatureCollection<G extends GeoJSON.Geometry = GeoJSON.Geometry> = GeoJSON.FeatureCollection<G>;
 const HAZARD_PAINT = [
@@ -137,7 +137,7 @@ export default function MapboxTerritory({
         properties: {
           propertyId: property.propertyId,
           color: RISK_HEX[(scenario === 'plan' && projected.get(property.propertyId)) || property.level],
-          height: 5 + 0.65 * property.score,
+          height: 3 + 0.24 * property.score,
         },
       })),
     }),
@@ -249,7 +249,7 @@ export default function MapboxTerritory({
             layout={{ visibility: visibility.hazardZones || plan ? 'visible' : 'none' }}
             paint={{
               'fill-color': ['coalesce', ['get', 'measureColor'], [...HAZARD_PAINT]],
-              'fill-opacity': 0.2,
+              'fill-opacity': 0.1,
             }}
           />
           <Layer
@@ -312,7 +312,15 @@ export default function MapboxTerritory({
             layout={{ visibility: visibility.propertyRisk ? 'visible' : 'none' }}
             paint={{
               'fill-extrusion-color': ['get', 'color'],
-              'fill-extrusion-height': ['get', 'height'],
+              'fill-extrusion-height': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                11,
+                ['*', 4, ['get', 'height']],
+                16,
+                ['get', 'height'],
+              ],
               'fill-extrusion-opacity': 0.88,
             }}
           />
