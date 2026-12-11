@@ -424,3 +424,120 @@
     display: none;
   }
 }
+
+.quickNav {
+  display: none;
+}
+
+@media (max-width: 61.99rem) {
+  .quickNav {
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    flex: none;
+    gap: 0.25rem;
+    padding: 0.375rem 0.75rem max(0.375rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--civic-border);
+    background: var(--material-chrome-bg);
+    box-shadow: var(--material-chrome-shadow);
+    backdrop-filter: var(--material-chrome-filter);
+  }
+
+  .quickLink {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.25rem;
+    width: min(25%, 6rem);
+    min-height: 2.75rem;
+    border-radius: 0.75rem;
+    color: var(--civic-text);
+    font-size: 0.75rem;
+    font-weight: 650;
+  }
+
+  .quickLink :global(.anticon) {
+    font-size: 1rem;
+  }
+
+  .quickLink[data-status='active'] {
+    background: var(--civic-ink);
+    color: var(--civic-paper);
+  }
+
+  .quickLink[data-status='active'] :global(.anticon) {
+    color: var(--civic-gold);
+  }
+}
+
+.headerAccount {
+  justify-self: end;
+  min-width: 0;
+}
+
+.navLink::before {
+  content: none;
+}
+
+.navIcon,
+.navDot {
+  place-self: center;
+  color: var(--civic-arroyo);
+}
+
+.navDot {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.navLink[data-status='active'] :is(.navIcon, .navDot) {
+  color: var(--civic-gold);
+}
+
+@media screen and (min-width: 62rem) {
+  .shell[data-workspace='true'] {
+    display: grid;
+    grid-template-columns: clamp(13rem, 16vw, 16rem) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    background: var(--civic-surface);
+  }
+
+  .shell[data-workspace='true'] .header {
+    grid-area: 1 / 1;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+    padding: 1rem;
+    border-block-end-color: var(--material-chrome-border);
+    border-inline-end: 1px solid var(--civic-border);
+    background: var(--civic-ink);
+  }
+
+  .shell[data-workspace='true'] .headerAccount {
+    justify-self: stretch;
+  }
+
+  .shell[data-workspace='true'] .user {
+    justify-content: space-between;
+  }
+
+  .shell[data-workspace='true'] .userDetails {
+    text-align: start;
+  }
+
+  .shell[data-workspace='true'] .frame {
+    display: contents;
+  }
+
+  .shell[data-workspace='true'] .sidebar {
+    grid-area: 2 / 1;
+    min-height: 0;
+    background: var(--material-chrome-bg);
+  }
+
+  .shell[data-workspace='true'] :is(.main, .fullBleed) {
+    grid-area: 1 / 2 / 3;
+  }
+}

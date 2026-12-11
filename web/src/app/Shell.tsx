@@ -1,4 +1,12 @@
-import { LogoutOutlined, MenuOutlined, RightOutlined } from '@ant-design/icons';
+import {
+  AimOutlined,
+  AppstoreOutlined,
+  BellOutlined,
+  DashboardOutlined,
+  LogoutOutlined,
+  MenuOutlined,
+  RightOutlined,
+} from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Button, Drawer } from 'antd';
@@ -65,19 +73,27 @@ function Navigation({ role, onNavigate }: { role: Role; onNavigate?: () => void 
           <div key={label} className={styles.navGroup}>
             <p className={styles.navGroupTitle}>{label}</p>
             <ul>
-              {group.map(({ to, label }) => (
-                <li key={to}>
-                  <Link
-                    to={to}
-                    activeOptions={{ exact: to === '/field' || to === '/admin' }}
-                    className={styles.navLink}
-                    onClick={onNavigate}
-                  >
-                    <span>{label}</span>
-                    <RightOutlined aria-hidden />
-                  </Link>
-                </li>
-              ))}
+              {group.map(({ to, label }) => {
+                const Icon = PRIMARY_DESTINATIONS.find((destination) => destination.to === to)?.Icon;
+                return (
+                  <li key={to}>
+                    <Link
+                      to={to}
+                      activeOptions={{ exact: to === '/field' || to === '/admin' }}
+                      className={styles.navLink}
+                      onClick={onNavigate}
+                    >
+                      {Icon ? (
+                        <Icon className={styles.navIcon} aria-hidden />
+                      ) : (
+                        <span className={styles.navDot} aria-hidden />
+                      )}
+                      <span>{label}</span>
+                      <RightOutlined aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         );
@@ -85,6 +101,13 @@ function Navigation({ role, onNavigate }: { role: Role; onNavigate?: () => void 
     </nav>
   );
 }
+
+const PRIMARY_DESTINATIONS = [
+  { to: '/planner/summary', label: 'Resumen', Icon: DashboardOutlined },
+  { to: '/planner/territory', label: 'Mapa', Icon: AimOutlined },
+  { to: '/planner/plan', label: 'Plan', Icon: AppstoreOutlined },
+  { to: '/planner/communications', label: 'Alertas', Icon: BellOutlined },
+] as const;
 
 function UserMenu({ session }: { session: Session | null | undefined }) {
   const qc = useQueryClient();
@@ -160,7 +183,7 @@ export function Shell({ session, fullBleed }: { session: Session | null | undefi
   const menuOpen = !wide && menuPath === pathname;
 
   return (
-    <div className={styles.shell} data-role={role}>
+    <div className={styles.shell} data-role={role} data-workspace={showNav || undefined}>
       <a href="#main" className={styles.skipLink}>
         Saltar al contenido
       </a>
@@ -183,7 +206,9 @@ export function Shell({ session, fullBleed }: { session: Session | null | undefi
         <div className={styles.headerStatus}>
           <ModeBadge />
         </div>
-        <UserMenu session={session} />
+        <div className={styles.headerAccount}>
+          <UserMenu session={session} />
+        </div>
       </header>
       <div className={styles.frame}>
         {showNav && (
@@ -199,6 +224,16 @@ export function Shell({ session, fullBleed }: { session: Session | null | undefi
           </ErrorBoundary>
         </main>
       </div>
+      {(role === 'planner' || role === 'admin') && (
+        <nav aria-label="Accesos principales" className={`${styles.quickNav} no-print`}>
+          {PRIMARY_DESTINATIONS.map(({ to, label, Icon }) => (
+            <Link key={to} to={to} activeOptions={{ exact: true }} className={styles.quickLink}>
+              <Icon aria-hidden />
+              <span>{label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {showNav && (
         <Drawer
           title={

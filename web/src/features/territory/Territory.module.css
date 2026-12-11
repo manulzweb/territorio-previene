@@ -86,8 +86,9 @@
 }
 
 .layout {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(275px, 315px);
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 auto;
   min-height: 0;
   gap: 0.75rem;
@@ -179,14 +180,14 @@
   font-weight: 650;
 }
 
-.rankingHead p {
+.propertyCount {
   margin: 0;
   color: var(--civic-muted, #526575);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 61.99rem) {
   .workspace {
     height: auto;
   }
@@ -200,7 +201,8 @@
   }
 
   .ranking {
-    max-height: 550px;
+    grid-row: 1;
+    max-height: min(31rem, 65dvh);
   }
 }
 
@@ -239,4 +241,87 @@
   padding: 1.5rem 2rem;
   display: grid;
   gap: 1rem;
+}
+
+.riskFilters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin-block-start: 0.5rem;
+}
+
+.riskFilters button {
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  border: 1px solid var(--civic-border);
+  border-radius: 0.5rem;
+  background: var(--civic-surface);
+  color: var(--civic-text);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.riskFilters button:hover {
+  border-color: var(--civic-action);
+}
+
+.riskFilters button[aria-pressed='true'] {
+  border-color: var(--civic-ink);
+  background: var(--civic-ink);
+  color: var(--civic-paper);
+}
+
+.ranking[hidden] {
+  display: none;
+}
+
+@media screen and (min-width: 62rem) {
+  .workspace {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .toolbar {
+    z-index: 3;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--material-chrome-border);
+    border-radius: 0;
+    box-shadow: var(--material-chrome-shadow);
+  }
+
+  .layout {
+    padding: 0;
+  }
+
+  .mapStage {
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .mapTools {
+    top: 1rem;
+    left: 1rem;
+  }
+
+  .ranking {
+    position: absolute;
+    z-index: 2;
+    inset: 4.5rem auto 2.75rem 1rem;
+    width: min(23rem, calc(100% - 2rem));
+    border-color: var(--material-chrome-border);
+    box-shadow: var(--material-chrome-shadow);
+    backdrop-filter: var(--material-chrome-filter);
+  }
+
+  .rankingHead {
+    padding: 1rem;
+  }
+
+  .layout:has(.ranking:not([hidden])) .mapSummary {
+    inset-inline-start: 25rem;
+    max-width: min(440px, calc(100% - 26rem));
+  }
 }

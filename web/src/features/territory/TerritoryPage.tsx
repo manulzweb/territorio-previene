@@ -1,5 +1,11 @@
 import { SHOW_PEOPLE } from '@/config/privacy';
-import { DownloadOutlined, FilterOutlined, AppstoreOutlined, CloseOutlined } from '@ant-design/icons';
+import {
+  DownloadOutlined,
+  FilterOutlined,
+  AppstoreOutlined,
+  CloseOutlined,
+  OrderedListOutlined,
+} from '@ant-design/icons';
 import { Alert, Button, Popover, Segmented, Select as AntSelect } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { PickingInfo } from '@deck.gl/core';
@@ -101,6 +107,7 @@ function Select<T extends string>({
 /** Territory view: real properties from the engine on the map, ranked list and property sheet. */
 export function TerritoryPage({ search, onSearchChange, canSimulate }: TerritoryPageProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [rankingOpen, setRankingOpen] = useState(false);
   const [density, setDensity] = useState<DensityMetric | undefined>();
   const [planVisible, setPlanVisible] = useState(false);
   const support3d = useMemo(detectSupport3D, []);
@@ -239,6 +246,9 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
           <div className={styles.context}>
             <h1>Dónde está el riesgo</h1>
             <ProvenanceTag provenance={all.data.provenance} />
+            <p className={styles.propertyCount} role="status">
+              <strong>{filtered.length}</strong> de {all.data.total ?? all.data.features.length} inmuebles
+            </p>
           </div>
           <div className={styles.actions}>
             {support3d.available && (
@@ -261,6 +271,15 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
               onClick={() => setFiltersOpen(!filtersOpen)}
             >
               Filtros
+            </Button>
+            <Button
+              icon={<OrderedListOutlined aria-hidden />}
+              type={rankingOpen ? 'primary' : 'default'}
+              aria-expanded={rankingOpen}
+              aria-controls="territory-ranking"
+              onClick={() => setRankingOpen((open) => !open)}
+            >
+              Prioridades
             </Button>
             {canSimulate && (
               <Button
@@ -471,17 +490,15 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
               <Button>Leyenda</Button>
             </Popover>
           </div>
-          {fallbackNote && (
+          {(fallbackNote || density || selectedZonePlan || (planVisible && plan.isError)) && (
             <div className={styles.mapSummary}>
-              <p role="status">
-                {fallbackNote === 'mapbox'
-                  ? 'Mapbox no está disponible. Se muestra la vista 3D libre.'
-                  : 'La vista 3D no está disponible. Se muestra el mapa plano con la misma información.'}
-              </p>
-            </div>
-          )}
-          {(density || selectedZonePlan || (planVisible && plan.isError)) && (
-            <div className={styles.mapSummary}>
+              {fallbackNote && (
+                <p role="status">
+                  {fallbackNote === 'mapbox'
+                    ? 'Mapbox no está disponible. Se muestra la vista 3D libre.'
+                    : 'La vista 3D no está disponible. Se muestra el mapa plano con la misma información.'}
+                </p>
+              )}
               {density && (
                 <>
                   <p>{DENSITY_NOTE[density]}</p>
@@ -511,18 +528,39 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
           )}
         </div>
 
-        <aside aria-label="Atender primero" className={styles.ranking}>
+        <aside
+          id="territory-ranking"
+          aria-label="Atender primero"
+          className={styles.ranking}
+          hidden={!rankingOpen}
+        >
           <header className={styles.rankingHead}>
             <h2>Atender primero</h2>
-            <p role="status">
-              <strong>{filtered.length}</strong> de {all.data.total ?? all.data.features.length} inmuebles
-            </p>
+
             {hasFilters && !filtersOpen && (
               <Button type="link" size="small" onClick={() => onSearchChange({})}>
                 Limpiar filtros
               </Button>
             )}
             <LevelDistribution counts={counts} compact />
+            <div className={styles.riskFilters} role="group" aria-label="Filtrar por nivel de riesgo">
+              {RISK_LEVELS.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={search.level === level}
+                  onClick={() =>
+                    onSearchChange({
+                      ...search,
+                      level: search.level === level ? undefined : level,
+                      sel: undefined,
+                    })
+                  }
+                >
+                  {LEVEL_LABEL[level]}
+                </button>
+              ))}
+            </div>
           </header>
           <PriorityList items={ranked} selectedId={search.sel} onSelect={select} />
         </aside>
