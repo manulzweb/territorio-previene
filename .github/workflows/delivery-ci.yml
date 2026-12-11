@@ -25,6 +25,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
       - name: Start the jury demo from a clean checkout
         run: ./scripts/demo.sh
       - name: Check the web proxy and regenerate the CSV files
@@ -33,6 +41,16 @@ jobs:
           python3 scripts/export-deliverables.py --output "$RUNNER_TEMP/previa-deliverables"
           cmp deliverables/risk-results.csv "$RUNNER_TEMP/previa-deliverables/risk-results.csv"
           cmp deliverables/prevention-plan.csv "$RUNNER_TEMP/previa-deliverables/prevention-plan.csv"
+      - name: Check the published risk, plan and public API
+        working-directory: web
+        env:
+          LIVE_API_URL: http://localhost:3021/api
+          LIVE_ORIGIN: http://localhost:3021
+          LIVE_EMAIL: admin@demo.test
+          LIVE_PASSWORD: previa-demo-2026
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:live
       - name: Check that restarting preserves the published edition
         run: |
           before=$(curl --fail --silent --show-error http://localhost:3021/api/config)

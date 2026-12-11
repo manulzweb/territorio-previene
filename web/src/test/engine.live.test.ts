@@ -35,7 +35,7 @@ describe.skipIf(!API)('risk engine OFICIAL-1 over the official sample (live API)
       .join('; ');
   });
 
-  it('serves 910 properties split 126 / 520 / 175 / 89', async () => {
+  it('serves the 910 properties of the published matrix-cuts baseline', async () => {
     const fc = await call<{
       total: number;
       features: { properties: { level: keyof Counts; rank: number } }[];
@@ -43,7 +43,7 @@ describe.skipIf(!API)('risk engine OFICIAL-1 over the official sample (live API)
     expect(fc.total).toBe(910);
     const c: Counts = { low: 0, medium: 0, high: 0, critical: 0 };
     for (const f of fc.features) c[f.properties.level] += 1;
-    expect(c).toEqual({ low: 126, medium: 520, high: 175, critical: 89 });
+    expect(c).toEqual({ low: 189, medium: 388, high: 244, critical: 89 });
     const ind = await call<{ propertiesByLevel: Counts }>('GET', '/indicators');
     expect(ind.propertiesByLevel).toEqual(c);
   });
