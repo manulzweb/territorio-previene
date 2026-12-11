@@ -1,5 +1,5 @@
 import { SHOW_PEOPLE } from '@/config/privacy';
-import { DownloadOutlined, FilterOutlined, AppstoreOutlined } from '@ant-design/icons';
+import { DownloadOutlined, FilterOutlined, AppstoreOutlined, CloseOutlined } from '@ant-design/icons';
 import { Alert, Button, Popover, Segmented, Select as AntSelect } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { PickingInfo } from '@deck.gl/core';
@@ -213,6 +213,16 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   const hasFilters = Boolean(
     search.level || search.hazardType || search.zoneId || search.locality || search.neighborhood,
   );
+  const activeFilters = [
+    ['level', search.level && LEVEL_LABEL[search.level]],
+    ['hazardType', search.hazardType && HAZARD_LABEL[search.hazardType]],
+    [
+      'zoneId',
+      search.zoneId && (zoneOptions.find((zone) => zone.value === search.zoneId)?.label ?? search.zoneId),
+    ],
+    ['locality', search.locality],
+    ['neighborhood', search.neighborhood],
+  ] as const;
 
   return (
     <section aria-label="Inteligencia territorial" className={styles.workspace}>
@@ -253,6 +263,31 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
             )}
           </div>
         </div>
+        {hasFilters && !filtersOpen && (
+          <ul className={styles.filterChips} aria-label="Filtros activos">
+            {activeFilters.map(
+              ([key, label]) =>
+                label && (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      aria-label={`Quitar filtro: ${label}`}
+                      onClick={() =>
+                        onSearchChange({
+                          ...search,
+                          [key]: undefined,
+                          ...(key === 'locality' && { neighborhood: undefined }),
+                          sel: undefined,
+                        })
+                      }
+                    >
+                      {label} <CloseOutlined aria-hidden />
+                    </button>
+                  </li>
+                ),
+            )}
+          </ul>
+        )}
         <div id="territory-filters" hidden={!filtersOpen}>
           <div className={styles.filters}>
             <Select

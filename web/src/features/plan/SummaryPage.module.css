@@ -1,21 +1,39 @@
 .hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.62fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  padding: clamp(1.25rem, 4vw, 2.75rem);
+  border: 1px solid var(--civic-ink-line);
+  border-radius: 1.5rem;
+  background:
+    linear-gradient(100deg, var(--civic-ink) 20%, transparent 100%),
+    repeating-radial-gradient(
+      ellipse 38% 74% at 91% 112%,
+      transparent 0 0.9rem,
+      rgb(150 227 215 / 0.18) 1rem 1.04rem,
+      transparent 1.1rem 1.55rem
+    ),
+    radial-gradient(ellipse at 100% 5%, var(--civic-arroyo), var(--civic-ink));
+  color: var(--civic-paper);
+  box-shadow: 0 0.65rem 1.8rem rgb(11 46 58 / 0.12);
+}
+
+.heroCopy {
+  display: grid;
   justify-items: start;
   gap: 1rem;
-  padding: clamp(1.25rem, 4vw, 3rem);
-  border: 1px solid var(--civic-ink-line);
-  border-radius: var(--civic-radius-lg);
-  background: linear-gradient(120deg, var(--civic-ink), var(--civic-ink-raised));
-  color: var(--civic-paper);
 }
 
 .hero h1 {
-  font-size: 1rem;
+  color: var(--civic-on-ink-muted);
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 
 .outcome {
   max-width: 32ch;
-  font: 700 clamp(1.65rem, 4vw, 3.4rem) / 1.08 var(--civic-font-display);
+  font: 720 clamp(1.8rem, 3.45vw, 3.45rem) / 1.04 var(--civic-font-display);
   text-wrap: balance;
 }
 
@@ -47,6 +65,54 @@
   color: var(--civic-ink);
 }
 
+.secondary {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.impact {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid rgb(226 251 245 / 0.3);
+  border-radius: 1.25rem;
+  background: linear-gradient(140deg, rgb(220 253 245 / 0.2), rgb(11 46 58 / 0.85));
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.16),
+    0 0.7rem 1.8rem rgb(1 27 35 / 0.25);
+  backdrop-filter: blur(14px);
+}
+
+.impact h2 {
+  font-size: 0.9375rem;
+}
+
+.impactValues {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.65rem;
+  margin-top: 0.875rem;
+}
+
+.impactValues::after {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  border-inline-start: 1px solid rgb(226 251 245 / 0.24);
+  content: '';
+}
+
+.impactValues dt {
+  color: var(--civic-paper);
+  font-size: 0.8125rem;
+}
+
+.impactValues dd {
+  font: 760 clamp(2.5rem, 5vw, 4.5rem) / 1 var(--civic-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.impactValues div:last-child dd {
+  color: var(--civic-arroyo-glow);
+}
+
 .hero a:focus-visible {
   outline-color: var(--civic-paper);
 }
@@ -54,7 +120,7 @@
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  align-items: start;
+  align-items: stretch;
   gap: 1rem;
 }
 
@@ -62,10 +128,12 @@
   display: grid;
   min-width: 0;
   gap: 1rem;
+  align-content: start;
   border: 1px solid var(--civic-border);
-  border-radius: var(--civic-radius-lg);
+  border-radius: 1.25rem;
   padding: clamp(0.875rem, 2vw, 1.5rem);
-  background: var(--civic-surface);
+  background: var(--material-chrome-bg);
+  box-shadow: 0 0.35rem 1.25rem rgb(11 46 58 / 0.05);
 }
 
 .card h2 {
@@ -85,7 +153,8 @@
   align-items: center;
   gap: 0.625rem;
   min-height: 3rem;
-  padding-block: 0.5rem;
+  padding: 0.5rem 0.375rem;
+  border-radius: var(--civic-radius-md);
   overflow-wrap: anywhere;
 }
 
@@ -93,9 +162,18 @@
   margin-inline-end: auto;
 }
 
-.zone:hover strong {
-  color: var(--civic-action);
-  text-decoration: underline;
+.zone:hover,
+.riskRow:hover {
+  background: color-mix(in srgb, var(--civic-action) 7%, var(--civic-surface));
+}
+
+.rank {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.75rem;
+  aspect-ratio: 1;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--civic-action) 10%, var(--civic-surface));
 }
 
 .rank,
@@ -109,8 +187,57 @@
   font: 750 1.75rem / 1 var(--civic-font-display);
 }
 
+.riskProfile {
+  list-style: none;
+}
+
+.riskRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(3.3rem, auto);
+  align-items: baseline;
+  gap: 0.3rem 0.55rem;
+  padding: 0.375rem;
+  border-radius: var(--civic-radius-md);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.riskLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 650;
+}
+
+.share {
+  color: var(--civic-muted);
+  text-align: end;
+}
+
+.track {
+  grid-column: 1 / -1;
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--civic-border) 52%, var(--civic-surface));
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
 @media (max-width: 50rem) {
+  .hero,
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .impact {
+    background: var(--civic-ink);
+    backdrop-filter: none;
   }
 }

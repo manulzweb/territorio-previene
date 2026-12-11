@@ -452,6 +452,12 @@
   block-size: auto;
   max-block-size: 15rem;
   overflow: visible;
+  border-radius: var(--civic-radius-md);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--civic-arroyo) 6%, var(--civic-surface)),
+    var(--civic-surface)
+  );
 }
 .chartGrid {
   stroke: var(--civic-border);

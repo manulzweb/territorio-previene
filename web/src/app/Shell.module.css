@@ -5,7 +5,11 @@
   height: 100vh;
   height: 100dvh;
   color: var(--civic-text);
-  background: var(--civic-bg);
+  background: radial-gradient(
+    ellipse at 94% 3%,
+    color-mix(in srgb, var(--civic-action) 11%, var(--civic-bg)),
+    var(--civic-bg) 65%
+  );
 }
 
 .header {
@@ -204,7 +208,8 @@
   flex: 0 0 clamp(12rem, 15vw, 14.5rem);
   overflow-y: auto;
   border-inline-end: 1px solid var(--civic-border);
-  background: color-mix(in srgb, var(--civic-surface) 92%, var(--civic-gold));
+  background: var(--material-chrome-bg);
+  backdrop-filter: var(--material-chrome-filter);
   box-shadow: 0.5rem 0 1.5rem rgb(11 46 58 / 0.04);
 }
 

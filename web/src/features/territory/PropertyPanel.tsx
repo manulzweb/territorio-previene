@@ -235,6 +235,7 @@ export function PropertyPanel({
       }}
       placement={md ? 'right' : 'bottom'}
       size={md ? 'min(400px, 42vw)' : 'min(58dvh, 32rem)'}
+      classNames={{ section: styles.glassSheet }}
       styles={{ body: { padding: 0 }, mask: { background: 'rgb(11 46 58 / 0.16)' } }}
     >
       {shownProperty && (
