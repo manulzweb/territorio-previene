@@ -257,7 +257,7 @@
   min-height: 2.5rem;
   margin-inline: 0.5rem;
   padding: 0.375rem 0.75rem;
-  border-radius: 0.625rem;
+  border-radius: var(--civic-radius-pill);
   color: var(--civic-text);
   font-size: 0.875rem;
   line-height: 1.25;
@@ -288,17 +288,17 @@
 
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover {
-    background: color-mix(in srgb, var(--civic-gold) 22%, var(--civic-surface));
+    background: color-mix(in srgb, var(--civic-action) 10%, var(--civic-surface));
   }
 }
 
 .navLink:active {
-  background: color-mix(in srgb, var(--civic-gold) 34%, var(--civic-surface));
+  background: color-mix(in srgb, var(--civic-action) 16%, var(--civic-surface));
   transition-duration: 0ms;
 }
 
 .navLink[data-status='active'] {
-  background: var(--civic-ink);
+  background: var(--civic-action);
   color: var(--civic-paper);
   font-weight: 650;
 }
@@ -436,8 +436,12 @@
     justify-content: center;
     flex: none;
     gap: 0.25rem;
-    padding: 0.375rem 0.75rem max(0.375rem, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--civic-border);
+    margin-inline: auto;
+    width: min(calc(100% - 1rem), 28rem);
+    margin-block-end: max(0.5rem, env(safe-area-inset-bottom));
+    padding: 0.375rem;
+    border: 1px solid var(--material-chrome-border);
+    border-radius: var(--civic-radius-pill);
     background: var(--material-chrome-bg);
     box-shadow: var(--material-chrome-shadow);
     backdrop-filter: var(--material-chrome-filter);
@@ -450,7 +454,7 @@
     gap: 0.25rem;
     width: min(25%, 6rem);
     min-height: 2.75rem;
-    border-radius: 0.75rem;
+    border-radius: var(--civic-radius-pill);
     color: var(--civic-text);
     font-size: 0.75rem;
     font-weight: 650;
@@ -512,7 +516,8 @@
     padding: 1rem;
     border-block-end-color: var(--material-chrome-border);
     border-inline-end: 1px solid var(--civic-border);
-    background: var(--civic-ink);
+    background: var(--material-chrome-bg);
+    color: var(--civic-ink);
   }
 
   .shell[data-workspace='true'] .headerAccount {
@@ -525,6 +530,19 @@
 
   .shell[data-workspace='true'] .userDetails {
     text-align: start;
+  }
+
+  .shell[data-workspace='true'] :is(.brand, .user :global(.ant-btn)) {
+    color: var(--civic-ink);
+  }
+
+  .shell[data-workspace='true'] .brandText strong span,
+  .shell[data-workspace='true'] .brandText > .powered {
+    color: var(--civic-action);
+  }
+
+  .shell[data-workspace='true'] :is(.brandText > span:not(.powered), .userDetails > span, .mode) {
+    color: var(--civic-muted);
   }
 
   .shell[data-workspace='true'] .frame {
