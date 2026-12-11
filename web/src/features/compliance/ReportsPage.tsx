@@ -1,6 +1,11 @@
+import { DownloadOutlined } from '@ant-design/icons';
+import { Button, Space, Table, Tag, type TableColumnsType } from 'antd';
+import { PageContainer } from '@/app/Shell';
+import { formatInt, formatPct } from '@/config/format';
+import { OperationsSection } from '@/features/admin/OperationsSection';
+import { PageHeader } from '@/ui/PageHeader';
+import { QueryBoundary } from '@/ui/states';
 import { allZonesReportUrl, useZones, zoneReportUrl } from './api';
-import { Card, ErrorNotice, Loading, PageHeader } from './ui';
-import { buttonClass } from './styles';
 
 const MEASURE_LABEL = {
   relocate: 'Reubicar',
@@ -9,59 +14,86 @@ const MEASURE_LABEL = {
   communicate: 'Comunicar',
 } as const;
 
-/** PDF reports per zone for the challenge presentation (planner and admin). */
+type ReportZone = NonNullable<ReturnType<typeof useZones>['data']>[number];
+
+const COLUMNS: TableColumnsType<ReportZone> = [
+  { title: 'Prioridad', dataIndex: 'priority', align: 'right', width: 84 },
+  {
+    title: 'Zona',
+    key: 'zone',
+    render: (_, zone) => <strong>{zone.zoneName ?? zone.zoneId}</strong>,
+  },
+  {
+    title: 'Medida',
+    dataIndex: 'measure',
+    render: (measure: ReportZone['measure']) => <Tag>{MEASURE_LABEL[measure]}</Tag>,
+  },
+  {
+    title: 'Críticos con el plan',
+    key: 'critical',
+    render: (_, zone) =>
+      `${formatInt(zone.target?.criticalBefore ?? 0)} → ${formatInt(zone.target?.criticalAfter ?? 0)}`,
+  },
+  {
+    title: 'Altos o críticos',
+    key: 'share',
+    align: 'right',
+    render: (_, zone) => formatPct(zone.highCriticalShare ?? 0),
+  },
+  {
+    title: 'Reporte',
+    key: 'report',
+    render: (_, zone) => (
+      <Space wrap>
+        <Button
+          icon={<DownloadOutlined />}
+          href={zoneReportUrl(zone.zoneId)}
+          download
+          aria-label={`Descargar PDF de ${zone.zoneId}`}
+        >
+          PDF
+        </Button>
+        <Button
+          href={zoneReportUrl(zone.zoneId, true)}
+          download
+          aria-label={`Descargar PDF de ${zone.zoneId} con resumen de IA local`}
+          title="Agrega un resumen en lenguaje claro escrito por QVAC (puede tardar). Si QVAC no está disponible, sale sin resumen."
+        >
+          PDF con IA
+        </Button>
+      </Space>
+    ),
+  },
+];
+
 export default function ReportsPage() {
   const zones = useZones();
   return (
-    <div className="mx-auto max-w-5xl p-4">
+    <PageContainer>
       <PageHeader
-        title="Reportes PDF por zona"
-        subtitle="Distribución del riesgo y plan de prevención (reubicar, mitigar, vigilar y controlar, comunicar) de cada zona, listos para presentar. Cada descarga queda en la bitácora."
+        title="Reportes para imprimir"
+        description="Descargue en PDF el riesgo y el plan de cada zona, o todas juntas. Sirven para reuniones y comités."
         actions={
-          <a className={buttonClass()} href={allZonesReportUrl()} download>
+          <Button type="primary" icon={<DownloadOutlined />} href={allZonesReportUrl()} download>
             Descargar todas las zonas
-          </a>
+          </Button>
         }
       />
-      {zones.isPending ? (
-        <Loading />
-      ) : zones.isError ? (
-        <ErrorNotice error={zones.error} />
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2" aria-label="Zonas en orden de intervención">
-          {[...zones.data]
-            .sort((a, b) => a.priority - b.priority)
-            .map((z) => (
-              <li key={z.zoneId}>
-                <Card className="flex h-full flex-col gap-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                        Prioridad {z.priority}
-                      </p>
-                      <h2 className="text-base font-semibold text-slate-900">{z.zoneName ?? z.zoneId}</h2>
-                      <p className="text-xs text-slate-500">{z.zoneId}</p>
-                    </div>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                      {MEASURE_LABEL[z.measure]}
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-700">
-                    {z.target?.criticalBefore ?? 0} inmuebles críticos hoy → {z.target?.criticalAfter ?? 0}{' '}
-                    con el plan · {Math.round((z.highCriticalShare ?? 0) * 100)} % altos o críticos
-                  </p>
-                  <a
-                    className={`${buttonClass('secondary')} mt-auto`}
-                    href={zoneReportUrl(z.zoneId)}
-                    download
-                  >
-                    Descargar PDF de {z.zoneId}
-                  </a>
-                </Card>
-              </li>
-            ))}
-        </ul>
-      )}
-    </div>
+      <OperationsSection title="Zonas en orden de intervención">
+        <QueryBoundary query={zones}>
+          {(data) => (
+            <Table
+              size="small"
+              rowKey="zoneId"
+              columns={COLUMNS}
+              dataSource={[...data].sort((a, b) => a.priority - b.priority)}
+              pagination={false}
+              scroll={{ x: 760 }}
+              locale={{ emptyText: 'No hay zonas con plan de prevención' }}
+            />
+          )}
+        </QueryBoundary>
+      </OperationsSection>
+    </PageContainer>
   );
 }

@@ -67,40 +67,50 @@ describe("per-property rules (docs/sdd/10)", () => {
   const find = (xs: ReturnType<typeof assignZoneMeasures>, id: string) => xs.find((a) => a.propertyId === id);
 
   it("R2 mitigates critical and high properties in zones ≥ 15 % and communicates medium ones", () => {
-    const a = assignZoneMeasures(highZone(), cfg);
+    const a = assignZoneMeasures(highZone(), cfg, PROFILE);
     expect(find(a, "C1")?.measures).toEqual(["mitigate"]);
     expect(find(a, "H1")?.measures).toEqual(["mitigate"]);
     expect(find(a, "M1")?.measures).toEqual(["communicate"]);
     expect(find(a, "L1")).toBeUndefined();
   });
-  it("does not mitigate below the threshold (1 of 8 = 12.5 %): the critical one is only communicated", () => {
-    const z = [property("C1", "Z", CRITICAL), ...Array.from({ length: 7 }, (_, k) => property(`L${k}`, "Z", LOW))];
-    expect(find(assignZoneMeasures(z, cfg), "C1")?.measures).toEqual(["communicate"]);
+  it("mitigates the critical property even below the threshold and keeps monitoring as secondary", () => {
+    const z = [property("C1", "Z", CRITICAL, { flags: ["new_construction_unvisited"] }),
+      property("H", "Z", HIGH), ...Array.from({ length: 12 }, (_, k) => property(`L${k}`, "Z", LOW))];
+    const assignments = assignZoneMeasures(z, cfg, PROFILE);
+    expect(find(assignments, "C1")?.measures).toEqual(["mitigate", "monitor_control"]);
+    expect(find(assignments, "H")?.measures).toEqual(["communicate"]);
   });
   it("R1 relocates a critical property ≤ 30 m from the watercourse (flood) with zero exposure", () => {
-    const a = find(assignZoneMeasures(highZone({ watercourseDistanceM: 30 }), cfg), "C1");
+    const a = find(assignZoneMeasures(highZone({ watercourseDistanceM: 30 }), cfg, PROFILE), "C1");
     expect(a?.mainMeasure).toBe("relocate");
     expect(a?.effects).toEqual(["zero_exposure"]);
   });
   it("R1 does not relocate at 31 m, nor a high property next to the watercourse", () => {
-    expect(find(assignZoneMeasures(highZone({ watercourseDistanceM: 31 }), cfg), "C1")?.mainMeasure).toBe("mitigate");
+    expect(find(assignZoneMeasures(highZone({ watercourseDistanceM: 31 }), cfg, PROFILE), "C1")?.mainMeasure).toBe("mitigate");
     const high = [property("H1", "Z", HIGH, { watercourseDistanceM: 5 })];
-    expect(find(assignZoneMeasures(high, cfg), "H1")?.mainMeasure).toBe("mitigate");
+    expect(find(assignZoneMeasures(high, cfg, PROFILE), "H1")?.mainMeasure).toBe("mitigate");
   });
   it("R1 uses each hazard's variable: slope ≥ 45 % for landslide, vegetation ≤ 15 m for wildfire", () => {
-    const l = assignZoneMeasures([property("L", "Z", CRITICAL, { hazardType: "landslide", slopePct: 45 })], cfg);
-    const w = assignZoneMeasures([property("W", "Z", CRITICAL, { hazardType: "wildfire", vegetationDistanceM: 15 })], cfg);
-    const notApplicable = assignZoneMeasures([property("N", "Z", CRITICAL, { hazardType: "landslide", watercourseDistanceM: 5, slopePct: 10 })], cfg);
+    const l = assignZoneMeasures([property("L", "Z", CRITICAL, { hazardType: "landslide", slopePct: 45 })], cfg, PROFILE);
+    const w = assignZoneMeasures([property("W", "Z", CRITICAL, { hazardType: "wildfire", vegetationDistanceM: 15 })], cfg, PROFILE);
+    const notApplicable = assignZoneMeasures([property("N", "Z", CRITICAL, { hazardType: "landslide", watercourseDistanceM: 5, slopePct: 10 })], cfg, PROFILE);
     expect(l[0].mainMeasure).toBe("relocate");
     expect(w[0].mainMeasure).toBe("relocate");
     expect(notApplicable[0].mainMeasure).toBe("mitigate");
   });
-  it("R1 relocates with ≥ 4 previous events whatever the hazard", () => {
-    expect(find(assignZoneMeasures(highZone({ previousEvents: 4 }), cfg), "C1")?.mainMeasure).toBe("relocate");
-    expect(find(assignZoneMeasures(highZone({ previousEvents: 3 }), cfg), "C1")?.mainMeasure).toBe("mitigate");
+  it("does not treat previous events alone as proof that mitigation is infeasible", () => {
+    expect(find(assignZoneMeasures(highZone({ previousEvents: 4 }), cfg, PROFILE), "C1")?.mainMeasure).toBe("mitigate");
+  });
+  it("relocates a critical property when feasible works still leave its score at or above the critical cut", () => {
+    const candidate = property("C", "Z", { hazard: 1, physicalVulnerability: 1, socialVulnerability: 1, exposure: 1 });
+    expect(assignZoneMeasures([candidate], cfg, PROFILE)[0]).toMatchObject({
+      mainMeasure: "relocate", effects: ["zero_exposure"],
+    });
+    const improvable = { ...candidate, structuralCondition: "Malo" };
+    expect(assignZoneMeasures([improvable], cfg, PROFILE)[0].mainMeasure).toBe("mitigate");
   });
   it("structural improvement (VF×0.5) only for poor/fair condition and never for imputed data", () => {
-    const effects = (extra: object) => find(assignZoneMeasures(highZone(extra), cfg), "C1")?.effects;
+    const effects = (extra: object) => find(assignZoneMeasures(highZone(extra), cfg, PROFILE), "C1")?.effects;
     expect(effects({ structuralCondition: "Malo" })).toEqual(["reduced_hazard", "reduced_physical_vulnerability"]);
     expect(effects({ structuralCondition: "Regular" })).toContain("reduced_physical_vulnerability");
     expect(effects({ structuralCondition: "Bueno" })).toEqual(["reduced_hazard"]);
@@ -114,7 +124,7 @@ describe("per-property rules (docs/sdd/10)", () => {
       property("D", "Z", HIGH, { flags: ["imputed_data"] }),
       property("DM", "Z", MEDIUM, { flags: ["imputed_data"] }),
     ];
-    const a = assignZoneMeasures(z, cfg);
+    const a = assignZoneMeasures(z, cfg, PROFILE);
     expect(find(a, "N")?.measures).toEqual(["monitor_control"]);
     expect(find(a, "N")?.effects).toEqual([]);
     expect(find(a, "I")?.measures).toEqual(["monitor_control", "communicate"]);
@@ -163,6 +173,20 @@ describe("plan by zone", () => {
     expect(za?.target.vulnerableCriticalBefore).toEqual({ childrenUnder5: 2, olderAdults: 1, peopleWithDisability: 0 });
     expect(za?.target.vulnerableCriticalAfter).toEqual({ childrenUnder5: 0, olderAdults: 0, peopleWithDisability: 0 });
   });
+  it("compares the same critical cohort, excludes non-mitigable sites, and reports partial costs", () => {
+    const references = parseCostReferences(readFileSync("data/costos_referencia.csv", "utf-8"));
+    const za = buildPlan(ed, { costReferences: references }).zones.find((z) => z.zoneId === "ZA")!;
+    expect(za.interventionComparison).toMatchObject({
+      criticalProperties: 2,
+      mitigate: { propertiesTreated: 1, peopleProtected: 3, criticalLowered: 1, cost: { complete: false } },
+      relocate: { propertiesTreated: 2, peopleProtected: 8, criticalLowered: 2, cost: { complete: true } },
+    });
+    expect(za.interventionComparison.relocate.cost?.knownTotalCop).toBeGreaterThan(
+      za.interventionComparison.mitigate.cost?.knownTotalCop ?? 0,
+    );
+    const projected = buildPlan(ed, { factors: { hazard: 1, physicalVulnerability: 1 } }).zones[0];
+    expect(projected.interventionComparison.mitigate).toMatchObject({ propertiesTreated: 1, peopleProtected: 0, criticalLowered: 0 });
+  });
   it("propertiesLowered also counts high properties that drop a level (criticalLowered does not)", () => {
     const plan = buildPlan(edition([
       property("C", "Z", CRITICAL), property("H", "Z", HIGH), property("L", "Z", LOW, { people: 3 }),
@@ -200,8 +224,8 @@ describe("plan by zone", () => {
   it("the cited rule includes its id and the configured threshold, not fixed values", () => {
     const custom = { ...cfg, mitigateMinShare: 0.3 };
     const zb = buildPlan(ed, {}, custom).zones.find((z) => z.zoneId === "ZB");
-    // ZB: 1 of 5 = 20 % < 30 % → does not mitigate.
-    expect(zb?.rules.some((r) => r.id === "R2")).toBe(false);
+    // ZB: 1 of 5 = 20 % < 30 % → still mitigates the critical property.
+    expect(zb?.rules.some((r) => r.id === "R2")).toBe(true);
     const za = buildPlan(ed, {}, custom).zones.find((z) => z.zoneId === "ZA");
     expect(za?.rules.find((r) => r.id === "R2")?.description).toContain("30.0 %");
   });

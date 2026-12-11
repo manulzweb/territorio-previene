@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Live: E2E_LIVE=1 E2E_BASE_URL=http://localhost:3021 pnpm test:e2e against the real stack.
  */
 const live = process.env.E2E_LIVE === '1';
+const externalServer = process.env.E2E_EXTERNAL_SERVER === '1';
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:4173';
 
 export default defineConfig({
@@ -33,11 +34,12 @@ export default defineConfig({
       },
     },
   ],
-  webServer: live
-    ? undefined
-    : {
-        command: 'pnpm exec vite preview --port 4173 --strictPort',
-        url: 'http://localhost:4173',
-        reuseExistingServer: !process.env.CI,
-      },
+  webServer:
+    live || externalServer
+      ? undefined
+      : {
+          command: 'pnpm exec vite preview --port 4173 --strictPort',
+          url: 'http://localhost:4173',
+          reuseExistingServer: !process.env.CI,
+        },
 });

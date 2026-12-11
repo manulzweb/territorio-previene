@@ -1,38 +1,73 @@
+import { SHOW_PEOPLE } from '@/config/privacy';
+import {
+  DownloadOutlined,
+  FilterOutlined,
+  AppstoreOutlined,
+  CloseOutlined,
+  OrderedListOutlined,
+} from '@ant-design/icons';
+import { Alert, Button, Popover, Segmented, Select as AntSelect } from 'antd';
+import { Link } from '@tanstack/react-router';
 import type { PickingInfo } from '@deck.gl/core';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useId, useMemo, useState } from 'react';
 import type { TerritorySearch } from '@/app/router';
-import { downloadFile } from '@/lib/api/client';
+import { env } from '@/config/env';
+import { formatScore } from '@/config/format';
+import { ApiError, downloadFile } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
 import { RISK_LEVELS, type LevelCounts, type PointFeature, type PropertyFeature } from '@/lib/api/types';
-import { HAZARD_LABEL, LEVEL_LABEL } from '@/lib/labels';
+import { HAZARD_LABEL, LEVEL_LABEL, MEASURE_LABEL } from '@/lib/labels';
 import { boundsOf } from '@/map/geo';
 import {
+  DensityLayer,
   HazardZoneLayer,
   LAYER_IDS,
+  PlanZoneLayer,
   WaterwayLayer,
   historicalEventLayer,
   newConstructionLayer,
   propertyRiskLayer,
   rainStationLayer,
+  type DensityMetric,
 } from '@/map/layers';
+import { detectSupport3D, initialView, storeView, type MapView as MapViewMode } from '@/map3d/capability';
 import { LayerControl } from '@/map/LayerControl';
 import { Legend } from '@/map/Legend';
+import { DENSITY_COLORS } from '@/map/palette';
 import { useMapUi } from '@/map/store';
-import { Button } from '@/ui/Button';
 import { LevelDistribution } from '@/ui/LevelDistribution';
+import { PageHeader } from '@/ui/PageHeader';
 import { ProvenanceTag } from '@/ui/ProvenanceTag';
-import { ErrorState, LoadingState } from '@/ui/states';
+import { EmptyState, ErrorState, LoadingState } from '@/ui/states';
 import { PriorityList } from './PriorityList';
 import { PropertyPanel } from './PropertyPanel';
+import styles from './Territory.module.css';
 
 const MapView = lazy(() => import('@/map/MapView'));
+const Territory3D = lazy(() => import('@/map3d/Territory3D'));
+const MapboxTerritory = lazy(() => import('@/map3d/MapboxTerritory'));
+const MAPBOX_TOKEN = env.VITE_MAPBOX_ACCESS_TOKEN.trim();
+const HAS_MAPBOX = MAPBOX_TOKEN.startsWith('pk.');
 
 export interface TerritoryPageProps {
   search: TerritorySearch;
   onSearchChange: (s: TerritorySearch) => void;
   canSimulate: boolean;
 }
+
+const DENSITY_OPTIONS: { value: DensityMetric; label: string }[] = [
+  // Con SHOW_PEOPLE apagado se omite la opción «personas».
+  ...(SHOW_PEOPLE ? [{ value: 'people' as const, label: 'Concentración de personas expuestas' }] : []),
+  { value: 'risk', label: 'Concentración de puntajes de riesgo' },
+  { value: 'critical', label: 'Concentración de inmuebles críticos' },
+];
+
+const DENSITY_NOTE: Record<DensityMetric, string> = {
+  risk: 'Puntaje de riesgo de cada inmueble (0 a 100). Más intenso donde se concentran puntajes altos.',
+  people: 'Personas por inmueble. Más intenso donde se concentra la población expuesta.',
+  critical: 'Inmuebles en riesgo crítico. Más intenso donde se concentran más inmuebles críticos.',
+};
 
 function countLevels(features: PropertyFeature[]): LevelCounts {
   const c: LevelCounts = { low: 0, medium: 0, high: 0, critical: 0 };
@@ -51,36 +86,49 @@ function Select<T extends string>({
   options: { value: T; label: string }[];
   onChange: (v: T | undefined) => void;
 }) {
-  const id = `f-${label}`;
+  const id = useId();
   return (
-    <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="eyebrow mb-1 block">
-        {label}
-      </label>
-      <select
+    <div className={styles.filter}>
+      <label htmlFor={id}>{label}</label>
+      <AntSelect<T>
         id={id}
-        className="field py-1.5 text-xs"
-        value={value ?? ''}
-        onChange={(e) => onChange((e.target.value || undefined) as T | undefined)}
-      >
-        <option value="">Todos</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+        value={value}
+        options={options}
+        placeholder="Todos"
+        allowClear
+        virtual={false}
+        showSearch={{ optionFilterProp: 'label' }}
+        onChange={onChange}
+      />
     </div>
   );
 }
 
 /** Territory view: real properties from the engine on the map, ranked list and property sheet. */
 export function TerritoryPage({ search, onSearchChange, canSimulate }: TerritoryPageProps) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [rankingOpen, setRankingOpen] = useState(false);
+  const [density, setDensity] = useState<DensityMetric | undefined>();
+  const [planVisible, setPlanVisible] = useState(false);
+  const support3d = useMemo(detectSupport3D, []);
+  const [view, setView] = useState<MapViewMode>(() => initialView(support3d, HAS_MAPBOX));
+  const [fallbackNote, setFallbackNote] = useState<'mapbox' | '3d' | null>(null);
+  const fallbackFromMapbox = useCallback(() => {
+    setView('3d');
+    setFallbackNote('mapbox');
+  }, []);
+  const chooseView = (next: MapViewMode) => {
+    setView(next);
+    setFallbackNote(null);
+    storeView(next);
+  };
   const all = useQuery(queries.properties());
   const zones = useQuery(queries.zones());
   const visibility = useMapUi((s) => s.visibility);
   const stations = useQuery({ ...queries.rainStations(), enabled: visibility.rainStations });
   const events = useQuery({ ...queries.historicalEvents(), enabled: visibility.historicalEvents });
+  const plan = useQuery({ ...queries.plan(), enabled: canSimulate && (planVisible || !!search.zoneId) });
+  const selectedZonePlan = canSimulate ? plan.data?.find((zone) => zone.zoneId === search.zoneId) : undefined;
 
   const filtered = useMemo(() => {
     const f = all.data?.features ?? [];
@@ -99,6 +147,12 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
     [filtered],
   );
   const counts = useMemo(() => countLevels(filtered), [filtered]);
+  const focusPoint = useMemo<[number, number] | undefined>(() => {
+    const coordinates = filtered.find((item) => item.properties.propertyId === search.sel)?.geometry
+      .coordinates;
+    const [longitude, latitude] = coordinates ?? [];
+    if (longitude !== undefined && latitude !== undefined) return [longitude, latitude];
+  }, [filtered, search.sel]);
 
   const zoneOptions = useMemo(() => {
     const options = new Map<string, string>();
@@ -136,7 +190,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
 
   const layers = [
     propertyRiskLayer({ data: filtered, visible: visibility.propertyRisk, selectedId: search.sel }),
-    newConstructionLayer(all.data?.features ?? [], visibility.newConstruction),
+    newConstructionLayer(filtered, visibility.newConstruction),
     rainStationLayer(stations.data?.features ?? [], visibility.rainStations),
     historicalEventLayer(events.data?.features ?? [], visibility.historicalEvents),
   ];
@@ -146,7 +200,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
     if (!o) return null;
     if (info.layer?.id === LAYER_IDS.property) {
       const p = (o as PropertyFeature).properties;
-      return `${p.propertyId} · ${LEVEL_LABEL[p.level]} (${p.score.toFixed(1)})\n${p.neighborhood} · ${p.people} personas`;
+      return `${p.propertyId} · ${LEVEL_LABEL[p.level]} (${formatScore(p.score)})\n${p.neighborhood}${SHOW_PEOPLE ? ` · ${p.people} personas` : ''}`;
     }
     const props = o.properties as Record<string, unknown>;
     return Object.entries(props)
@@ -155,28 +209,115 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
       .join('\n');
   };
 
-  if (all.isPending) return <LoadingState label="Cargando inmuebles calculados por el motor…" />;
+  if (all.isPending) return <LoadingState label="Cargando el mapa de riesgo…" />;
+  // A field account without an assigned zone gets 403: that is a pending setup step, not a failure.
+  if (all.error instanceof ApiError && all.error.status === 403)
+    return (
+      <div className={styles.noZone}>
+        <PageHeader title="Mapa de campo" />
+        <EmptyState title="Aún no tiene una zona asignada">
+          <p>
+            Pida a planeación que le asigne una. Cuando la tenga, aquí verá las viviendas de su zona y su
+            nivel de riesgo.
+          </p>
+        </EmptyState>
+      </div>
+    );
   if (all.error || !all.data) return <ErrorState error={all.error} onRetry={() => void all.refetch()} />;
 
   const hasFilters = Boolean(
     search.level || search.hazardType || search.zoneId || search.locality || search.neighborhood,
   );
+  const activeFilters = [
+    ['level', search.level && LEVEL_LABEL[search.level]],
+    ['hazardType', search.hazardType && HAZARD_LABEL[search.hazardType]],
+    [
+      'zoneId',
+      search.zoneId && (zoneOptions.find((zone) => zone.value === search.zoneId)?.label ?? search.zoneId),
+    ],
+    ['locality', search.locality],
+    ['neighborhood', search.neighborhood],
+  ] as const;
 
   return (
-    <div className="flex h-full min-h-[640px] flex-col lg:flex-row">
-      <aside
-        aria-label="Filtros y ranking"
-        className="flex shrink-0 flex-col border-ink-700/80 bg-ink-950/70 lg:w-[22rem] lg:border-r"
-      >
-        <div className="space-y-4 border-b border-ink-700/70 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="eyebrow">Territorio</p>
-              <h1 className="text-lg font-semibold tracking-tight">Riesgo por inmueble</h1>
-            </div>
-            <ProvenanceTag provenance={all.data.provenance} methodId={all.data.methodId} />
+    <section aria-label="Inteligencia territorial" className={styles.workspace}>
+      <header className={styles.toolbar}>
+        <div className={styles.titleRow}>
+          <div className={styles.context}>
+            <h1>Dónde está el riesgo</h1>
+            <ProvenanceTag provenance={all.data.provenance} />
+            <p className={styles.propertyCount} role="status">
+              <strong>{filtered.length}</strong> de {all.data.total ?? all.data.features.length} inmuebles
+            </p>
           </div>
-          <div className="flex gap-2">
+          <div className={styles.actions}>
+            {support3d.available && (
+              <Segmented<MapViewMode>
+                aria-label="Tipo de mapa"
+                value={view}
+                onChange={chooseView}
+                options={[
+                  ...(HAS_MAPBOX ? [{ value: 'mapbox' as const, label: 'Mapbox 3D' }] : []),
+                  { value: '3d', label: HAS_MAPBOX ? '3D libre' : 'Vista 3D' },
+                  { value: '2d', label: 'Mapa plano' },
+                ]}
+              />
+            )}
+            <Button
+              icon={<FilterOutlined aria-hidden />}
+              type={hasFilters ? 'primary' : 'default'}
+              aria-expanded={filtersOpen}
+              aria-controls="territory-filters"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              Filtros
+            </Button>
+            <Button
+              icon={<OrderedListOutlined aria-hidden />}
+              type={rankingOpen ? 'primary' : 'default'}
+              aria-expanded={rankingOpen}
+              aria-controls="territory-ranking"
+              onClick={() => setRankingOpen((open) => !open)}
+            >
+              Prioridades
+            </Button>
+            {canSimulate && (
+              <Button
+                icon={<DownloadOutlined aria-hidden />}
+                onClick={() => void downloadFile('/results.csv', 'resultados_riesgo.csv')}
+              >
+                Resultados CSV
+              </Button>
+            )}
+          </div>
+        </div>
+        {hasFilters && !filtersOpen && (
+          <ul className={styles.filterChips} aria-label="Filtros activos">
+            {activeFilters.map(
+              ([key, label]) =>
+                label && (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      aria-label={`Quitar filtro: ${label}`}
+                      onClick={() =>
+                        onSearchChange({
+                          ...search,
+                          [key]: undefined,
+                          ...(key === 'locality' && { neighborhood: undefined }),
+                          sel: undefined,
+                        })
+                      }
+                    >
+                      {label} <CloseOutlined aria-hidden />
+                    </button>
+                  </li>
+                ),
+            )}
+          </ul>
+        )}
+        <div id="territory-filters" hidden={!filtersOpen}>
+          <div className={styles.filters}>
             <Select
               label="Nivel"
               value={search.level}
@@ -192,8 +333,6 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
               }))}
               onChange={(hazardType) => onSearchChange({ ...search, hazardType, sel: undefined })}
             />
-          </div>
-          <div className="flex gap-2">
             <Select
               label="Localidad"
               value={search.locality}
@@ -208,88 +347,231 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
               options={placeOptions.neighborhoods}
               onChange={(neighborhood) => onSearchChange({ ...search, neighborhood, sel: undefined })}
             />
+            <Select
+              label="Zona"
+              value={search.zoneId}
+              options={zoneOptions}
+              onChange={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
+            />
+            {hasFilters && (
+              <Button type="link" onClick={() => onSearchChange({})}>
+                Limpiar filtros
+              </Button>
+            )}
           </div>
-          <Select
-            label="Zona"
-            value={search.zoneId}
-            options={zoneOptions}
-            onChange={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
-          />
-          <div>
-            <div className="mb-2 flex items-baseline justify-between">
-              <p className="text-xs text-ink-300">
-                <span className="num font-semibold text-ink-100">{filtered.length}</span> de{' '}
-                <span className="num">{all.data.total ?? all.data.features.length}</span> inmuebles
-              </p>
-              {hasFilters && (
-                <button
-                  type="button"
-                  className="text-xs text-accent-300 hover:underline"
-                  onClick={() => onSearchChange({})}
-                >
-                  Limpiar filtros
-                </button>
+        </div>
+      </header>
+
+      <div className={styles.layout}>
+        <div className={styles.mapStage}>
+          {view === 'mapbox' ? (
+            <Suspense fallback={<LoadingState label="Cargando Mapbox 3D…" />}>
+              <MapboxTerritory
+                token={MAPBOX_TOKEN}
+                properties={filtered}
+                zones={zones.data}
+                stations={stations.data?.features ?? []}
+                events={events.data?.features ?? []}
+                plan={planVisible ? plan.data : undefined}
+                density={density}
+                selectedId={search.sel}
+                zoneId={search.zoneId}
+                fit={fit}
+                focusPoint={focusPoint}
+                canSimulate={canSimulate}
+                onSelect={select}
+                onZoneSelect={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
+                onUnavailable={fallbackFromMapbox}
+              />
+            </Suspense>
+          ) : view === '3d' ? (
+            <Suspense fallback={<LoadingState label="Cargando el mapa 3D…" />}>
+              <Territory3D
+                properties={filtered}
+                zones={zones.data}
+                selectedId={search.sel}
+                focusPoint={focusPoint}
+                zoneId={search.zoneId}
+                onSelect={select}
+                onZoneSelect={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
+                onUnavailable={() => {
+                  setView('2d');
+                  setFallbackNote('3d');
+                }}
+                fitBounds={fit}
+                fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
+                showProperties={visibility.propertyRisk}
+                showZones={visibility.hazardZones}
+                showWaterways={visibility.waterways}
+                canSimulate={canSimulate}
+                buildings={!support3d.constrained}
+              />
+            </Suspense>
+          ) : (
+            <Suspense fallback={<LoadingState label="Cargando mapa…" />}>
+              <MapView
+                ariaLabel="Mapa de riesgo por inmueble"
+                deckLayers={layers}
+                tooltip={tooltip}
+                onPick={(info) => {
+                  if (info.layer?.id === LAYER_IDS.property && info.object)
+                    select((info.object as PropertyFeature).properties.propertyId);
+                }}
+                interactiveLayerIds={
+                  canSimulate && planVisible && plan.data ? ['plan-zone-priority'] : undefined
+                }
+                onFeatureClick={(properties) => {
+                  if (typeof properties.zoneId === 'string')
+                    onSearchChange({ ...search, zoneId: properties.zoneId, sel: undefined });
+                }}
+                fitBounds={fit}
+                fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
+                focusPoint={focusPoint}
+              >
+                {density && <DensityLayer features={filtered} metric={density} />}
+                {zones.data && (
+                  <>
+                    <HazardZoneLayer
+                      zones={zones.data}
+                      visible={visibility.hazardZones}
+                      highlightZoneId={search.zoneId}
+                    />
+                    <WaterwayLayer zones={zones.data} visible={visibility.waterways} />
+                    {canSimulate && planVisible && plan.data && (
+                      <PlanZoneLayer zones={zones.data} plan={plan.data} zoneId={search.zoneId} />
+                    )}
+                  </>
+                )}
+              </MapView>
+            </Suspense>
+          )}
+          <div className={styles.mapTools}>
+            <Popover
+              trigger="click"
+              placement="bottomLeft"
+              title="Capas del mapa"
+              content={
+                <div className={styles.layerPanel}>
+                  <LayerControl
+                    available={[
+                      'propertyRisk',
+                      'hazardZones',
+                      'waterways',
+                      'newConstruction',
+                      'rainStations',
+                      'historicalEvents',
+                    ]}
+                    planVisible={canSimulate ? planVisible : undefined}
+                    onPlanChange={setPlanVisible}
+                  />
+                  <Select
+                    label="Mapa de calor"
+                    value={density}
+                    options={DENSITY_OPTIONS}
+                    onChange={setDensity}
+                  />
+                </div>
+              }
+            >
+              <Button icon={<AppstoreOutlined aria-hidden />}>Capas</Button>
+            </Popover>
+            <Popover
+              trigger="click"
+              placement="bottomLeft"
+              title="Leyenda del mapa"
+              content={
+                <Legend
+                  showHazards={visibility.hazardZones}
+                  showRisk={visibility.propertyRisk}
+                  plan={canSimulate && planVisible}
+                />
+              }
+            >
+              <Button>Leyenda</Button>
+            </Popover>
+          </div>
+          {(fallbackNote || density || selectedZonePlan || (planVisible && plan.isError)) && (
+            <div className={styles.mapSummary}>
+              {fallbackNote && (
+                <p role="status">
+                  {fallbackNote === 'mapbox'
+                    ? 'Mapbox no está disponible. Se muestra la vista 3D libre.'
+                    : 'La vista 3D no está disponible. Se muestra el mapa plano con la misma información.'}
+                </p>
+              )}
+              {density && (
+                <>
+                  <p>{DENSITY_NOTE[density]}</p>
+                  <div className={styles.densityScale}>
+                    <span>Baja</span>
+                    <span className={styles.densitySwatches} aria-hidden>
+                      {DENSITY_COLORS.map((color) => (
+                        <span key={color} style={{ backgroundColor: color }} />
+                      ))}
+                    </span>
+                    <span>Alta</span>
+                  </div>
+                </>
+              )}
+              {planVisible && plan.isError && (
+                <Alert type="error" title="No se pudo cargar el plan territorial" />
+              )}
+              {selectedZonePlan && (
+                <p>
+                  Prioridad {selectedZonePlan.priority} · {MEASURE_LABEL[selectedZonePlan.measure]} ·{' '}
+                  <Link to="/planner/plan" search={{ zoneId: selectedZonePlan.zoneId }}>
+                    Ver plan de zona
+                  </Link>
+                </p>
               )}
             </div>
-            <LevelDistribution counts={counts} compact />
-          </div>
-          {canSimulate && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="w-full justify-start"
-              onClick={() => void downloadFile('/results.csv', 'resultados_riesgo.csv')}
-            >
-              ↓ Descargar resultados (CSV oficial)
-            </Button>
           )}
         </div>
-        <PriorityList items={ranked} selectedId={search.sel} onSelect={select} />
-      </aside>
 
-      <div className="relative min-h-[420px] flex-1">
-        <Suspense fallback={<LoadingState label="Cargando mapa…" />}>
-          <MapView
-            ariaLabel="Mapa de riesgo por inmueble"
-            deckLayers={layers}
-            tooltip={tooltip}
-            onPick={(info) => {
-              if (info.layer?.id === LAYER_IDS.property && info.object)
-                select((info.object as PropertyFeature).properties.propertyId);
-            }}
-            fitBounds={fit}
-            fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
-          >
-            {zones.data && (
-              <>
-                <HazardZoneLayer
-                  zones={zones.data}
-                  visible={visibility.hazardZones}
-                  highlightZoneId={search.zoneId}
-                />
-                <WaterwayLayer zones={zones.data} visible={visibility.waterways} />
-              </>
+        <aside
+          id="territory-ranking"
+          aria-label="Atender primero"
+          className={styles.ranking}
+          hidden={!rankingOpen}
+        >
+          <header className={styles.rankingHead}>
+            <h2>Atender primero</h2>
+
+            {hasFilters && !filtersOpen && (
+              <Button type="link" size="small" onClick={() => onSearchChange({})}>
+                Limpiar filtros
+              </Button>
             )}
-          </MapView>
-        </Suspense>
-        <div className="panel absolute bottom-8 left-3 w-56 space-y-4 p-3 shadow-xl">
-          <LayerControl
-            available={[
-              'propertyRisk',
-              'hazardZones',
-              'waterways',
-              'newConstruction',
-              'rainStations',
-              'historicalEvents',
-            ]}
-          />
-          <Legend />
-        </div>
+            <LevelDistribution counts={counts} compact />
+            <div className={styles.riskFilters} role="group" aria-label="Filtrar por nivel de riesgo">
+              {RISK_LEVELS.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={search.level === level}
+                  onClick={() =>
+                    onSearchChange({
+                      ...search,
+                      level: search.level === level ? undefined : level,
+                      sel: undefined,
+                    })
+                  }
+                >
+                  {LEVEL_LABEL[level]}
+                </button>
+              ))}
+            </div>
+          </header>
+          <PriorityList items={ranked} selectedId={search.sel} onSelect={select} />
+        </aside>
       </div>
 
-      {search.sel && (
-        <PropertyPanel propertyId={search.sel} canSimulate={canSimulate} onClose={() => select(undefined)} />
-      )}
-    </div>
+      <PropertyPanel
+        propertyId={search.sel}
+        total={all.data.total ?? all.data.features.length}
+        canSimulate={canSimulate}
+        onClose={() => select(undefined)}
+      />
+    </section>
   );
 }

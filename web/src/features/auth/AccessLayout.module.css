@@ -1,0 +1,85 @@
+.layout {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(1rem, 6vw, 3rem) 1rem;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='160' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E%3Cpath d='M0 70c100-50 200-50 300 0s200 50 300 0 200-50 300 0 200 50 300 0v90H0z' fill='%230b2e3a'/%3E%3Cpath d='M0 105c100-40 200-40 300 0s200 40 300 0 200-40 300 0 200 40 300 0' fill='none' stroke='%232cd1c0' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E")
+      bottom / 100% 9rem no-repeat,
+    var(--civic-bg);
+  color: var(--civic-text);
+}
+
+.identity,
+.surface {
+  width: 100%;
+  max-width: 27.5rem;
+}
+
+.surface {
+  display: grid;
+  gap: var(--civic-space-16, 1rem);
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-lg);
+  background: var(--civic-surface);
+  box-shadow: 0 0.5rem 2rem rgb(11 46 58 / 0.12);
+}
+
+.surface h1 {
+  color: var(--civic-ink);
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.description {
+  color: var(--civic-muted);
+  font-size: 0.9375rem;
+}
+
+.form {
+  display: grid;
+  gap: var(--civic-space-16, 1rem);
+}
+
+.field {
+  display: grid;
+  gap: var(--civic-space-8, 0.5rem);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.form > button {
+  min-height: 2.75rem;
+}
+
+.link {
+  width: fit-content;
+  color: var(--civic-action);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--civic-muted);
+}
+
+.aside {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: var(--civic-space-16, 1rem);
+  border-top: 1px solid var(--civic-border);
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.aside strong {
+  color: var(--civic-text);
+}

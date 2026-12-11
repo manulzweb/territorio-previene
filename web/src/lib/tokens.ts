@@ -1,35 +1,13 @@
-import type { HazardType, RiskLevel } from './api/types';
+import { civic } from '@/theme/tokens';
 
-/** Hex values mirrored from `index.css` for canvas layers (deck.gl / MapLibre), which cannot read CSS vars. */
-export const RISK_HEX: Record<RiskLevel, string> = {
-  low: '#34d399',
-  medium: '#facc15',
-  high: '#fb923c',
-  critical: '#f43f5e',
-};
+export { riskColors as RISK_HEX, threatColors as HAZARD_HEX, mapColors as MAP_HEX } from '@/theme/tokens';
 
-export const HAZARD_HEX: Record<HazardType, string> = {
-  flood: '#60a5fa',
-  landslide: '#d6a36a',
-  wildfire: '#f97316',
-};
-
-export const MAP_HEX = {
-  waterway: '#38bdf8',
-  rainStation: '#4fd1ea',
-  historicalEvent: '#c5d1df',
-  newConstruction: '#e6edf5',
-  selection: '#ffffff',
-  surface: '#0b111b',
-} as const;
-
-/** Background of panels (ink-900) and page (ink-950). */
 export const SURFACE_HEX = {
-  page: '#070b12',
-  panel: '#0b111b',
-  text: '#e6edf5',
-  muted: '#9aabc0',
-  subtle: '#6b7f99',
+  page: civic.background,
+  panel: civic.surface,
+  text: civic.text,
+  muted: civic.muted,
+  subtle: civic.muted,
 };
 
 export function hexToRgba(hex: string, alpha = 255): [number, number, number, number] {

@@ -1,14 +1,22 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url';
-import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { createRequire } from 'node:module';
 import { defineConfig, loadEnv } from 'vite';
+
+const maplibreVersion = (createRequire(import.meta.url)('maplibre-gl/package.json') as { version: string })
+  .version;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const mapboxToken = env.VITE_MAPBOX_ACCESS_TOKEN?.trim();
+  if (mapboxToken && !mapboxToken.startsWith('pk.')) {
+    throw new Error('VITE_MAPBOX_ACCESS_TOKEN must be a public Mapbox token (pk.).');
+  }
   const apiTarget = env.API_PROXY_TARGET ?? 'http://localhost:3020';
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react()],
+    define: { __MAPLIBRE_VERSION__: JSON.stringify(maplibreVersion) },
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: {
       port: 5173,
@@ -24,7 +32,8 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id: string) {
             if (id.includes('node_modules')) {
-              if (/maplibre-gl|react-map-gl/.test(id)) return 'gis-maplibre';
+              if (/mapbox-gl|@vis\.gl\/react-mapbox/.test(id)) return 'gis-mapbox';
+              if (/maplibre-gl|@vis\.gl\/react-maplibre/.test(id)) return 'gis-maplibre';
               if (/@deck\.gl|@luma\.gl|@math\.gl|@loaders\.gl|@probe\.gl/.test(id)) return 'gis-deck';
             }
             return undefined;

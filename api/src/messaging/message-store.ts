@@ -78,10 +78,17 @@ export interface MessageStats {
   byChannel: Record<MessageChannel, Record<MessageStatus, number>>;
   byLevel: Record<RiskLevel, number>;
   lastHour: { sent: number; failed: number };
+  /** Messages the provider confirmed as delivered (WhatsApp/SMS status callbacks). */
+  delivered?: number;
 }
 
 export interface MessageStore {
-  zoneAudience(zoneId: string, channels: readonly MessageChannel[]): Promise<ZoneAudience | null>;
+/** `liveChannels`: channels with a real sender, which only reach verified contacts. */
+  zoneAudience(zoneId: string, channels: readonly MessageChannel[], liveChannels?: ReadonlySet<MessageChannel>): Promise<ZoneAudience | null>;
+  /** Full contact (E.164 number or email) for a message, or null when the household has no verified one. */
+  resolveRecipient(message: MessageRecord): Promise<string | null>;
+  /** Delivery status reported by the provider callback. Returns false when the provider id is unknown. */
+  applyDeliveryStatus(providerMessageId: string, status: string, errorCode: string | null, source?: string): Promise<boolean>;
   notificationZone(notificationId: string): Promise<{ zoneId: string; status: string } | null>;
   createDispatch(dispatch: DispatchRecord, messages: MessageRecord[]): Promise<void>;
   get(id: string): Promise<MessageRecord | null>;

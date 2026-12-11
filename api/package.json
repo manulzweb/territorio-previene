@@ -8,7 +8,8 @@
     "auth:migrate": "node dist/scripts/migrate.js",
     "seed:admin": "node dist/scripts/seed-admin.js",
     "test": "vitest run",
-    "templates:build": "vite-node scripts/build-email-templates.ts"
+    "templates:build": "vite-node scripts/build-email-templates.ts",
+    "push:keys": "vite-node scripts/generate-vapid-keys.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
@@ -24,7 +25,8 @@
     "qrcode": "^1.5.4",
     "redis": "^5.12.5",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.24",
@@ -37,6 +39,7 @@
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
+    "@types/web-push": "^3.6.4",
     "jest": "^30.5.2",
     "mjml": "^5.4.1",
     "supertest": "^7.3.2",

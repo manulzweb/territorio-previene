@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Param, Res, UseFilters } from "@nestjs/common";
+import { BadRequestException, Controller, Get, Param, Query, Res, UseFilters } from "@nestjs/common";
 import { Roles } from "@thallesp/nestjs-better-auth";
 import type { Response } from "express";
 import { ApiErrorsFilter } from "../common/api-errors.filter.js";
@@ -30,8 +30,8 @@ export class ReportsController {
 
   @Get("reports/zones/:zoneId.pdf")
   @Audited("reports.zone_pdf", "zone")
-  async zone(@Param("zoneId") zoneId: string, @Res() res: Response) {
+  async zone(@Param("zoneId") zoneId: string, @Res() res: Response, @Query("ai") ai?: string) {
     if (!ZONE_ID.test(zoneId)) throw new BadRequestException({ code: "VALIDATION_ERROR", message: "zoneId inválido" });
-    sendPdf(res, await this.reports.zonePdf(zoneId), `previa-reporte-${zoneId}.pdf`);
+    sendPdf(res, await this.reports.zonePdf(zoneId, ai === "1"), `previa-reporte-${zoneId}.pdf`);
   }
 }

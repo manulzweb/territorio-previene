@@ -1,0 +1,192 @@
+/*
+ * Fluid layer: Apple's interface guidance as translated for the web by
+ * Emil Kowalski (.claude/skills/apple-design, .claude/skills/emil-design-eng).
+ *
+ * - Feedback lives on the press and is instant (scale 0.97, ease-out).
+ * - Hover effects only where a precise pointer can hover.
+ * - Overlays enter and leave along the same path, never from nothing.
+ * - Floating map chrome is a translucent material; it turns solid when the
+ *   person asks for less transparency or more contrast.
+ * - Type tracking depends on size: tight display text, neutral body text.
+ *
+ * `:root` raises specificity one step so these rules win over Ant Design's
+ * runtime styles without !important.
+ */
+
+:root {
+  --material-chrome-bg: rgb(255 255 255 / 0.88);
+  --material-chrome-border: rgb(213 228 226 / 0.82);
+  --material-chrome-filter: blur(18px) saturate(155%);
+  --material-chrome-shadow: inset 0 1px rgb(255 255 255 / 0.55), 0 0.35rem 1.2rem rgb(11 46 58 / 0.13);
+}
+
+/* Typography: size-specific tracking and leading. */
+body {
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+:where(h1) {
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+:where(h2) {
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+:where(h3) {
+  letter-spacing: -0.006em;
+}
+
+:where(p, li, dd) {
+  text-wrap: pretty;
+}
+
+/* Press feedback: the control answers on pointer-down. */
+:root .ant-btn {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--civic-motion-normal);
+  transition-timing-function: var(--civic-motion-easing);
+}
+
+:root .ant-btn:not(:disabled):active {
+  transform: scale(0.97);
+  transition-duration: var(--civic-motion-press);
+}
+
+:root .ant-segmented-item:not(.ant-segmented-item-disabled):active .ant-segmented-item-label {
+  transform: scale(0.96);
+}
+
+:root .ant-segmented-item-label {
+  transition: transform var(--civic-motion-press) var(--civic-motion-easing);
+}
+
+/* Drawers use the iOS sheet curve on transform and opacity only. */
+:root .ant-drawer [class*='-panel-motion-'][class*='-active'] {
+  transition-property: transform, opacity;
+  transition-duration: var(--civic-motion-drawer);
+  transition-timing-function: var(--civic-motion-easing-drawer);
+}
+
+:root .ant-drawer .ant-drawer-mask-motion-enter-active,
+:root .ant-drawer .ant-drawer-mask-motion-appear-active,
+:root .ant-drawer .ant-drawer-mask-motion-leave-active {
+  transition-property: opacity;
+  transition-duration: var(--civic-motion-drawer);
+  transition-timing-function: var(--civic-motion-easing);
+}
+
+/* Dialogs materialize from 96% instead of growing out of a dot. */
+@keyframes previa-dialog-in {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes previa-dialog-out {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+
+:root .ant-modal.ant-zoom-enter.ant-zoom-enter-active,
+:root .ant-modal.ant-zoom-appear.ant-zoom-appear-active {
+  animation-name: previa-dialog-in;
+  animation-duration: var(--civic-motion-overlay);
+  animation-timing-function: var(--civic-motion-easing);
+}
+
+:root .ant-modal.ant-zoom-leave.ant-zoom-leave-active {
+  animation-name: previa-dialog-out;
+  animation-duration: var(--civic-motion-normal);
+  animation-timing-function: var(--civic-motion-easing);
+}
+
+/* Translucent material for chrome that floats over the map. */
+.material-chrome {
+  border: 1px solid var(--material-chrome-border);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
+}
+
+/* Shared “territory card” language: quiet depth and a tactile hover lift for
+   operational cards, without making risk colors compete with the data. */
+.territory-card,
+.panel,
+.statistic {
+  box-shadow: 0 0.5rem 1.5rem rgb(11 46 58 / 0.06);
+  transition:
+    box-shadow var(--civic-motion-normal) var(--civic-motion-easing),
+    transform var(--civic-motion-normal) var(--civic-motion-easing);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .territory-card:hover,
+  .panel:hover,
+  .statistic:hover {
+    box-shadow: 0 0.75rem 2rem rgb(11 46 58 / 0.1);
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .territory-card,
+  .panel,
+  .statistic {
+    transition: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --material-chrome-bg: var(--civic-surface);
+    --material-chrome-border: var(--civic-border);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material-chrome-bg: var(--civic-surface);
+    --material-chrome-border: var(--civic-border);
+    --material-chrome-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --material-chrome-bg: var(--civic-surface);
+    --material-chrome-border: var(--civic-control-border);
+    --material-chrome-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .ant-btn:not(:disabled):active,
+  :root .ant-segmented-item:active .ant-segmented-item-label {
+    transform: none;
+  }
+
+  :root .ant-modal.ant-zoom-enter.ant-zoom-enter-active,
+  :root .ant-modal.ant-zoom-appear.ant-zoom-appear-active,
+  :root .ant-modal.ant-zoom-leave.ant-zoom-leave-active {
+    animation-name: none;
+  }
+}

@@ -72,7 +72,6 @@ export interface RelocationThresholds {
   maxWatercourseDistanceM: number;
   minSlopePct: number;
   maxVegetationDistanceM: number;
-  minPreviousEvents: number;
 }
 
 export interface PlanConfig {
@@ -120,6 +119,10 @@ export interface VulnerablePeople {
 export interface ReductionTarget {
   criticalBefore: number;
   criticalAfter: number;
+  /** Critical properties whose main measure is works on site (R2). */
+  criticalMitigated: number;
+  /** Critical properties whose main measure is relocation (R1). */
+  criticalRelocated: number;
   /** Critical properties that leave the critical level. */
   criticalLowered: number;
   /** Residents of properties that leave the critical level. */
@@ -141,6 +144,8 @@ export interface SensitivityScenario {
   label: "optimistic" | "base" | "conservative";
   factors: RiskFactors;
   criticalAfter: number;
+  criticalMitigated: number;
+  criticalRelocated: number;
   propertiesLowered: number;
   peopleLowered: number;
 }
@@ -167,6 +172,19 @@ export interface ZoneCost {
   complete: boolean;
   lines: CostLine[];
   note: string;
+}
+
+export interface InterventionScenario {
+  propertiesTreated: number;
+  peopleProtected: number;
+  criticalLowered: number;
+  cost: ZoneCost | null;
+}
+
+export interface InterventionComparison {
+  criticalProperties: number;
+  mitigate: InterventionScenario;
+  relocate: InterventionScenario;
 }
 
 export interface PlanProperty {
@@ -202,6 +220,7 @@ export interface PlanZone {
   cost: ZoneCost | null;
   reachableHouseholds: number;
   technicalVisits: number;
+  interventionComparison: InterventionComparison;
 }
 
 export interface PlanZoneDetail extends PlanZone {

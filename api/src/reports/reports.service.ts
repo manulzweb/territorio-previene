@@ -1,13 +1,14 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Pool } from "pg";
+import { AiService } from "../ai/ai.service.js";
 import { PG_POOL } from "../db/db.module.js";
 import { PlanService } from "../plan/plan.service.js";
 import { buildZoneReportModel, type FieldVisitCounts, type ZoneReportModel } from "./zone-report.model.js";
-import { renderAllZonesReport, renderZoneReport } from "./zone-report.pdf.js";
+import { renderAllZonesReport, renderZoneReport, type ZoneAiSummary } from "./zone-report.pdf.js";
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly plan: PlanService, @Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(private readonly plan: PlanService, @Inject(PG_POOL) private readonly pool: Pool, private readonly ai: AiService) {}
 
   /** Done visits and pending candidates per zone; null if the visits table is not migrated yet. */
   private async visitCounts(ingestionId: string): Promise<Map<string, FieldVisitCounts> | null> {
@@ -47,9 +48,20 @@ export class ReportsService {
     return models.sort((a, b) => a.zone.priority - b.zone.priority);
   }
 
-  async zonePdf(zoneId: string): Promise<Buffer> {
+  /**
+   * `withAi` adds a plain-language summary written by the local QVAC model. It is best effort: if QVAC is not
+   * configured or does not answer, the report is produced without it (the PDF never depends on the model).
+   */
+  async zonePdf(zoneId: string, withAi = false): Promise<Buffer> {
     const [m] = await this.zoneModels(zoneId);
-    return renderZoneReport(m);
+    let aiSummary: ZoneAiSummary | undefined;
+    if (withAi && this.ai.status().configured) {
+      try {
+        const a = await this.ai.brief(zoneId, "explain");
+        aiSummary = { text: a.text, model: a.model };
+      } catch { /* report without the summary */ }
+    }
+    return renderZoneReport(m, { aiSummary });
   }
 
   async allZonesPdf(): Promise<Buffer> {

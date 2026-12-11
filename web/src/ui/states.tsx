@@ -1,18 +1,14 @@
 import type { ReactNode } from 'react';
+import { StateArt } from '@/brand/Illustrations';
 import { ApiError } from '@/lib/api/client';
 import { Button } from './Button';
+import styles from './shared.module.css';
 
-export function LoadingState({ label = 'Cargando datos del motor…' }: { label?: string }) {
+export function LoadingState({ label = 'Cargando…' }: { label?: string }) {
   return (
-    <div
-      role="status"
-      className="flex min-h-40 flex-col items-center justify-center gap-3 text-sm text-ink-300"
-    >
-      <span className="relative flex size-6">
-        <span className="absolute inset-0 animate-ping rounded-full bg-accent-400/30" />
-        <span className="relative m-auto size-2 rounded-full bg-accent-400" />
-      </span>
-      {label}
+    <div role="status" className={styles.state}>
+      <StateArt kind="loading" className={styles.stateArt} style={{ inlineSize: '7rem' }} />
+      <p>{label}</p>
     </div>
   );
 }
@@ -23,18 +19,20 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const api = error instanceof ApiError ? error : undefined;
   const noData = api?.code && NO_DATA.has(api.code);
   return (
-    <div role="alert" className="flex min-h-40 flex-col items-center justify-center gap-3 px-6 text-center">
-      <p className="text-sm font-medium text-ink-100">
-        {noData ? 'Aún no hay resultados publicados' : 'No se pudieron cargar los datos'}
+    <div role="alert" className={styles.state}>
+      <StateArt kind={noData ? 'empty' : 'error'} className={styles.stateArt} />
+      <p className={styles.stateTitle}>
+        {noData ? 'Todavía no hay datos publicados' : 'No pudimos cargar esta información'}
       </p>
-      <p className="max-w-md text-sm text-ink-300">
+      <p className={styles.stateDescription}>
         {noData
-          ? 'Un administrador debe cargar y publicar una edición de datos para que el motor calcule el riesgo.'
-          : (api?.message ?? (error instanceof Error ? error.message : 'Error desconocido.'))}
+          ? 'Cuando el administrador cargue y publique los datos, aquí verá los resultados.'
+          : (api?.message ??
+            (error instanceof Error ? error.message : 'Revise su conexión e intente de nuevo.'))}
       </p>
       {onRetry && !noData && (
         <Button size="sm" onClick={onRetry}>
-          Reintentar
+          Intentar de nuevo
         </Button>
       )}
     </div>
@@ -43,9 +41,10 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex min-h-32 flex-col items-center justify-center gap-1 px-6 text-center">
-      <p className="text-sm font-medium text-ink-200">{title}</p>
-      {children && <div className="text-sm text-ink-400">{children}</div>}
+    <div className={styles.state}>
+      <StateArt kind="empty" className={styles.stateArt} />
+      <p className={styles.stateTitle}>{title}</p>
+      {children && <div className={styles.stateDescription}>{children}</div>}
     </div>
   );
 }

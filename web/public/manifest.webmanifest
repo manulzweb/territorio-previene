@@ -1,0 +1,18 @@
+{
+  "id": "/family",
+  "name": "PrevIA · Su vivienda",
+  "short_name": "PrevIA",
+  "description": "Avisos de lluvia y qué hacer para proteger su vivienda.",
+  "start_url": "/family",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B2E3A",
+  "theme_color": "#0B2E3A",
+  "lang": "es-CO",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -67,7 +67,7 @@ components:
       enum: [synthetic_challenge, open_external, calculated, projected_scenario, notification_simulation]
       description: Data origin; the UI shows it as a label.
     IngestionStatus: { type: string, enum: [draft, in_review, published, replaced, rejected, failed] }
-    NotificationChannel: { type: string, enum: [sms, whatsapp] }
+    NotificationChannel: { type: string, enum: [sms, whatsapp, push] }
     NotificationType: { type: string, enum: [zone_alert, household_message] }
     NotificationStatus: { type: string, enum: [draft, approved, sent_simulated, failed] }
     ErrorCode:
@@ -463,10 +463,12 @@ components:
     ReductionTarget:
       type: object
       description: Reduction target of the plan (projected result, not a measurement).
-      required: [criticalBefore, criticalAfter, criticalLowered, criticalPeopleLowered, propertiesLowered, peopleLowered, vulnerableCriticalBefore, vulnerableCriticalAfter]
+      required: [criticalBefore, criticalAfter, criticalMitigated, criticalRelocated, criticalLowered, criticalPeopleLowered, propertiesLowered, peopleLowered, vulnerableCriticalBefore, vulnerableCriticalAfter]
       properties:
         criticalBefore: { type: integer }
         criticalAfter: { type: integer }
+        criticalMitigated: { type: integer, description: Critical properties whose main measure is works on site (R2). }
+        criticalRelocated: { type: integer, description: Critical properties whose main measure is relocation (R1). criticalMitigated + criticalRelocated = criticalBefore. }
         criticalLowered: { type: integer, description: Critical properties that leave the critical level. }
         criticalPeopleLowered: { type: integer, description: Residents of properties that leave the critical level. }
         propertiesLowered: { type: integer, description: Properties that drop at least one level. }
@@ -480,11 +482,13 @@ components:
         provenance: { $ref: '#/components/schemas/Provenance' }
     SensitivityScenario:
       type: object
-      required: [label, factors, criticalAfter, propertiesLowered, peopleLowered]
+      required: [label, factors, criticalAfter, criticalMitigated, criticalRelocated, propertiesLowered, peopleLowered]
       properties:
         label: { type: string, enum: [optimistic, base, conservative] }
         factors: { $ref: '#/components/schemas/RiskFactors' }
         criticalAfter: { type: integer }
+        criticalMitigated: { type: integer, description: Measures are decided again with this scenario's factors. }
+        criticalRelocated: { type: integer }
         propertiesLowered: { type: integer }
         peopleLowered: { type: integer }
     AppliedRule:
@@ -535,6 +539,26 @@ components:
         cost: { type: object, nullable: true, allOf: [{ $ref: '#/components/schemas/ZoneCost' }] }
         reachableHouseholds: { type: integer, description: "Households reachable by communication (accepts notifications)." }
         technicalVisits: { type: integer }
+        interventionComparison:
+          type: object
+          description: Alternative scenarios over the same baseline critical properties in this zone. These are projections, separate from the recommended plan.
+          required: [criticalProperties, mitigate, relocate]
+          properties:
+            criticalProperties: { type: integer, minimum: 0 }
+            mitigate:
+              description: Applies the mitigation factors only where the plan rules consider on-site mitigation feasible.
+              allOf: [{ $ref: '#/components/schemas/InterventionScenario' }]
+            relocate:
+              description: Assumes all baseline critical properties are relocated. Physical risk at the original sites persists.
+              allOf: [{ $ref: '#/components/schemas/InterventionScenario' }]
+    InterventionScenario:
+      type: object
+      required: [propertiesTreated, peopleProtected, criticalLowered, cost]
+      properties:
+        propertiesTreated: { type: integer, minimum: 0 }
+        peopleProtected: { type: integer, minimum: 0, description: People in properties projected to leave the critical level. }
+        criticalLowered: { type: integer, minimum: 0, description: Properties projected to leave the critical level. }
+        cost: { type: object, nullable: true, allOf: [{ $ref: '#/components/schemas/ZoneCost' }] }
     PlanProperty:
       type: object
       required: [propertyId, order, mainMeasure, measures, rules, scoreBefore, levelBefore, scoreAfter, levelAfter, levelDrops, physicalRiskPersists, people]
@@ -579,7 +603,7 @@ components:
             maxWatercourseDistanceM: { type: number }
             minSlopePct: { type: number }
             maxVegetationDistanceM: { type: number }
-            minPreviousEvents: { type: integer }
+            minPreviousEvents: { type: integer, deprecated: true, description: Historical field. Event count alone no longer triggers relocation. }
         mitigateMinShare: { type: number }
         note: { type: string }
     PlanSimulationRequest:
@@ -735,12 +759,83 @@ components:
         lon: { type: number, minimum: -180, maximum: 180 }
         accuracyM: { type: number, minimum: 0 }
         visitedAt: { type: string, format: date-time, description: "Defaults to now; at most 7 days old (offline sync)." }
+    InvitationStatus: { type: string, enum: [active, used, expired, revoked] }
     Invitation:
       type: object
-      required: [url, qrSvg, expiresAt]
+      required: [id, householdId, propertyId, url, qrSvg, expiresAt]
+      description: A family invitation card. The QR encodes only `url` (opaque one-time token in the fragment, no personal data).
       properties:
+        id: { type: string, format: uuid, description: Stable id for tracking and revoking; never the token. }
+        householdId: { type: string }
+        propertyId: { type: string }
+        neighborhood: { type: string, nullable: true }
+        approxAddress: { type: string, nullable: true }
         url: { type: string, description: Shown only once; only the token hash is stored. }
         qrSvg: { type: string }
+        expiresAt: { type: string, format: date-time }
+    InvitationRecord:
+      type: object
+      required: [id, status, createdAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/InvitationStatus' }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        usedAt: { type: string, format: date-time, nullable: true }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        createdBy: { type: string }
+    ZoneInvitationItem:
+      type: object
+      required: [householdId, propertyId, invitation]
+      properties:
+        householdId: { type: string }
+        propertyId: { type: string }
+        neighborhood: { type: string, nullable: true }
+        approxAddress: { type: string, nullable: true }
+        invitation:
+          nullable: true
+          description: Latest invitation of the household, `null` when none was ever generated.
+          type: object
+          required: [id, status, createdAt, expiresAt]
+          properties:
+            id: { type: string, format: uuid }
+            status: { $ref: '#/components/schemas/InvitationStatus' }
+            createdAt: { type: string, format: date-time }
+            expiresAt: { type: string, format: date-time }
+            usedAt: { type: string, format: date-time, nullable: true }
+    ZoneInvitations:
+      type: object
+      required: [zoneId, summary, items]
+      properties:
+        zoneId: { type: string }
+        summary:
+          type: object
+          required: [none, active, used, expired, revoked]
+          properties:
+            none: { type: integer }
+            active: { type: integer }
+            used: { type: integer }
+            expired: { type: integer }
+            revoked: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/ZoneInvitationItem' } }
+    InvitationBatchRequest:
+      type: object
+      required: [householdIds]
+      properties:
+        householdIds: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+    InvitationBatch:
+      type: object
+      required: [zoneId, cards]
+      properties:
+        zoneId: { type: string }
+        cards: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
+    InvitationTokenStatus:
+      type: object
+      required: [valid]
+      description: Pre-check for the QR landing. Carries no personal data.
+      properties:
+        valid: { type: boolean }
+        neighborhood: { type: string, nullable: true }
         expiresAt: { type: string, format: date-time }
     FamilySignupRequest:
       type: object
@@ -776,6 +871,48 @@ components:
       properties:
         channel: { $ref: '#/components/schemas/ConsentChannel' }
         accepted: { type: boolean }
+    FamilyPhoneStatus:
+      type: object
+      required: [mode, phone, pending]
+      properties:
+        mode: { type: string, enum: [simulation, live], description: "simulation: no Twilio credentials, codes are shown on screen (demo)" }
+        channels:
+          type: array
+          description: Channels that can deliver the verification code right now (both in simulation). Missing on older servers.
+          items: { type: string, enum: [sms, whatsapp] }
+        phone:
+          nullable: true
+          type: object
+          required: [masked, verifiedAt]
+          properties:
+            masked: { type: string, example: '+57 *** *** 4567', description: The full number is never returned. }
+            verifiedAt: { type: string, format: date-time }
+        pending:
+          nullable: true
+          type: object
+          required: [masked, expiresAt]
+          properties:
+            masked: { type: string }
+            expiresAt: { type: string, format: date-time }
+    PhoneCodeRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone: { type: string, example: '300 123 4567', description: Colombian mobile number (+57 optional). }
+        channel: { type: string, enum: [sms, whatsapp], default: sms, description: How the one-time code is delivered. }
+    PhoneCodeSent:
+      type: object
+      required: [masked, expiresAt, mode]
+      properties:
+        masked: { type: string }
+        expiresAt: { type: string, format: date-time }
+        mode: { type: string, enum: [simulation, live] }
+        demoCode: { type: string, description: Only in simulation mode (nothing was sent). Never present with real delivery. }
+    PhoneCodeConfirm:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, pattern: '^[0-9]{6}$' }
 
     # ---------- Notifications ----------
     NewNotification:
@@ -865,7 +1002,42 @@ components:
         deactivated: { type: boolean, enum: [true] }
 
     # ---------- Consent (Ley 1581 de 2012) ----------
-    ConsentChannel: { type: string, enum: [sms, whatsapp, email] }
+    FamilyPushStatus:
+      type: object
+      required: [mode, publicKey, enabled, devices]
+      properties:
+        mode: { type: string, enum: [live, simulation] }
+        publicKey: { type: string, nullable: true }
+        enabled: { type: boolean }
+        devices: { type: integer, minimum: 0 }
+    FamilyPushSubscribeRequest:
+      type: object
+      properties:
+        simulated: { type: boolean }
+        subscription:
+          type: object
+          required: [endpoint, keys]
+          properties:
+            endpoint: { type: string }
+            keys:
+              type: object
+              required: [p256dh, auth]
+              properties: { p256dh: { type: string }, auth: { type: string } }
+    FamilyPushResult:
+      type: object
+      required: [enabled, devices]
+      properties: { enabled: { type: boolean }, devices: { type: integer, minimum: 0 } }
+    FamilyPushTestResult:
+      type: object
+      required: [sent, simulated, notification]
+      properties:
+        sent: { type: integer }
+        simulated: { type: boolean }
+        notification:
+          type: object
+          required: [title, body, url]
+          properties: { title: { type: string }, body: { type: string }, url: { type: string } }
+    ConsentChannel: { type: string, enum: [sms, whatsapp, email, push] }
     ConsentBasis:
       type: string
       enum: [explicit, imported, revoked, outdated_policy, no_consent, household_not_found]
@@ -1409,6 +1581,57 @@ paths:
       responses:
         '201': { description: Link and QR (the token is shown only once; its hash is stored), content: { application/json: { schema: { $ref: '#/components/schemas/Invitation' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /households/{householdId}/invitations:
+    get:
+      tags: [family]
+      operationId: listHouseholdInvitations
+      x-roles: [planner, admin]
+      summary: Invitation history of a household (generated, used, expired, revoked). Never includes tokens.
+      parameters: [{ $ref: '#/components/parameters/HouseholdId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/InvitationRecord' } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /zones/{zoneId}/invitations:
+    get:
+      tags: [family]
+      operationId: listZoneInvitations
+      x-roles: [planner, admin]
+      summary: Households of a zone with the state of their latest invitation (no names or contacts)
+      parameters: [{ $ref: '#/components/parameters/ZoneId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ZoneInvitations' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [family]
+      operationId: createZoneInvitations
+      x-roles: [planner]
+      summary: Printable batch, a new invitation (QR) per selected household of the zone (max 100). Revokes the previous active ones. Audited.
+      parameters: [{ $ref: '#/components/parameters/ZoneId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvitationBatchRequest' } } } }
+      responses:
+        '201': { description: Cards with link and QR (tokens shown only once), content: { application/json: { schema: { $ref: '#/components/schemas/InvitationBatch' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { description: "`RATE_LIMITED`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /invitations/{invitationId}/revoke:
+    post:
+      tags: [family]
+      operationId: revokeFamilyInvitation
+      x-roles: [planner, admin]
+      summary: Revoke an active invitation. Audited.
+      parameters: [{ name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Revoked, content: { application/json: { schema: { type: object, required: [id, status], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [revoked] } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /invitations/{token}/status:
+    get:
+      tags: [family]
+      operationId: getInvitationTokenStatus
+      security: []
+      summary: Whether a scanned link still works (rate limited per address; no personal data)
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/InvitationTokenStatus' } } } }
+        '429': { description: "`RATE_LIMITED`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /invitations/{token}/signup:
     post:
       tags: [family]
@@ -1442,6 +1665,85 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyProfile' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /family/push/status:
+    get:
+      tags: [family]
+      operationId: getFamilyPush
+      x-roles: [family]
+      summary: "Browser push (Web Push) state of the household. `publicKey` is the VAPID key the browser needs to subscribe; it is null in simulation."
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushStatus' } } } }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /family/push/subscribe:
+    post:
+      tags: [family]
+      operationId: subscribeFamilyPush
+      x-roles: [family]
+      summary: "Register this phone or browser for push alerts and record the household's push consent (Ley 1581). Send `{ simulated: true }` instead of a subscription while the server runs in simulation."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushSubscribeRequest' } } } }
+      responses:
+        '201': { description: Registered, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushResult' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: Push is not configured on this server }
+  /family/push/unsubscribe:
+    post:
+      tags: [family]
+      operationId: unsubscribeFamilyPush
+      x-roles: [family]
+      summary: "Turn push alerts off for one device (`endpoint`) or for every device of the household. Consent is withdrawn when no device is left."
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { endpoint: { type: string } } } } } }
+      responses: { '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushResult' } } } } }
+  /family/push/test:
+    post:
+      tags: [family]
+      operationId: testFamilyPush
+      x-roles: [family]
+      summary: "Send a clearly labeled test notification to the household's devices (demo button)"
+      responses:
+        '201': { description: Sent, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPushTestResult' } } } }
+        '409': { description: No device registered yet }
+  /family/phone:
+    get:
+      tags: [family]
+      operationId: getFamilyPhone
+      x-roles: [family]
+      summary: Verified mobile number of the household (masked) and any pending verification
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPhoneStatus' } } } }, '403': { $ref: '#/components/responses/Forbidden' } }
+    delete:
+      tags: [family]
+      operationId: removeFamilyPhone
+      x-roles: [family]
+      summary: Remove the registered number (SMS and WhatsApp stop reaching the household)
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPhoneStatus' } } } } }
+  /family/phone/request-code:
+    post:
+      tags: [family]
+      operationId: requestFamilyPhoneCode
+      x-roles: [family]
+      summary: Send a one-time code (10 min, 5 attempts) to a Colombian mobile number by SMS or WhatsApp (Twilio)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhoneCodeRequest' } } } }
+      responses:
+        '200': { description: Code sent, content: { application/json: { schema: { $ref: '#/components/schemas/PhoneCodeSent' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { description: Too many requests (1 per minute, 5 per hour per household and per number) }
+  /family/phone/confirm:
+    post:
+      tags: [family]
+      operationId: confirmFamilyPhoneCode
+      x-roles: [family]
+      summary: Confirm the code; the number is stored encrypted and becomes reachable by SMS and WhatsApp
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhoneCodeConfirm' } } } }
+      responses:
+        '200': { description: Verified, content: { application/json: { schema: { $ref: '#/components/schemas/FamilyPhoneStatus' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '410': { description: The code expired }
+        '429': { description: No attempts left }
+  /webhooks/twilio/status:
+    post:
+      tags: [messages]
+      operationId: twilioStatusCallback
+      x-roles: []
+      summary: Twilio delivery status callback (form-encoded, authenticated with X-Twilio-Signature)
+      requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object } } } }
+      responses: { '204': { description: Applied }, '401': { $ref: '#/components/responses/Unauthorized' } }
 
   # ---------- Notifications ----------
   /notifications:
@@ -1488,7 +1790,7 @@ paths:
               properties:
                 zoneId: { type: string, example: ZD-02 }
                 notificationId: { type: string, format: uuid }
-                channels: { type: array, minItems: 1, items: { type: string, enum: [email, sms, whatsapp] } }
+                channels: { type: array, minItems: 1, items: { type: string, enum: [email, sms, whatsapp, push] } }
                 minLevel: { type: string, enum: [low, medium, high, critical], description: Only properties at or above this level }
       responses:
         '202':
@@ -1529,7 +1831,7 @@ paths:
       summary: Outbox page (masked recipients only), ordered by priority
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [queued, sending, sent, sent_simulated, failed, cancelled] } }
-        - { name: channel, in: query, schema: { type: string, enum: [email, sms, whatsapp] } }
+        - { name: channel, in: query, schema: { type: string, enum: [email, sms, whatsapp, push] } }
         - { name: dispatchId, in: query, schema: { type: string, format: uuid } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
@@ -1570,7 +1872,7 @@ paths:
       x-roles: [admin, planner]
       summary: Render a template with sample data (html for email; text and GSM-7 segments for SMS)
       parameters:
-        - { name: channel, in: path, required: true, schema: { type: string, enum: [email, sms, whatsapp] } }
+        - { name: channel, in: path, required: true, schema: { type: string, enum: [email, sms, whatsapp, push] } }
         - { name: level, in: path, required: true, schema: { type: string, enum: [low, medium, high, critical] } }
         - { name: zoneName, in: query, schema: { type: string, maxLength: 60 } }
       responses:

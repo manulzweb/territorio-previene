@@ -2,7 +2,7 @@ import { BRAND, LEVEL_COPY, type RiskLevel } from "../risk-copy.js";
 import type { EmailPlaceholder } from "./email-layout.js";
 import { EMAIL_HTML } from "./email.generated.js";
 
-export type MessageChannel = "email" | "sms" | "whatsapp";
+export type MessageChannel = "email" | "sms" | "whatsapp" | "push";
 
 export interface TemplateVars {
   zoneName: string;
@@ -68,7 +68,7 @@ export function renderEmail(level: RiskLevel, vars: TemplateVars): RenderedMessa
     "Qué hacer ahora:",
     ...copy.actions.map((action, i) => `${i + 1}. ${action}`),
     "",
-    `Ver mi ficha y recomendaciones: ${values.link}`,
+    `Ver recomendaciones para mi vivienda: ${values.link}`,
     "En una emergencia llama a la línea 123.",
     "",
     "Recibes este mensaje porque autorizaste avisos preventivos (Ley 1581 de 2012). Puedes retirar tu autorización desde tu perfil familiar.",
@@ -110,6 +110,22 @@ export function renderSms(level: RiskLevel, vars: TemplateVars, channel: "sms" |
   };
 }
 
+/**
+ * Browser push: the title goes in `subject` and the body in `text`. Short on purpose (lock screens cut around 40 and
+ * 120 characters); the details live on the family page the notification opens.
+ */
+export function renderPush(level: RiskLevel, vars: TemplateVars): RenderedMessage {
+  const copy = LEVEL_COPY[level];
+  const zone = vars.zoneName.length > 40 ? `${vars.zoneName.slice(0, 39)}…` : vars.zoneName;
+  const prefix = vars.simulated ? "[PRUEBA] " : "";
+  return {
+    channel: "push", level, templateId: `push.${level}`, segments: null, html: null,
+    subject: `${prefix}${BRAND.name} · Riesgo ${copy.label.toLowerCase()}`,
+    text: `${copy.headline} · ${zone}. Toca para ver qué hacer.`,
+  };
+}
+
 export function renderMessage(channel: MessageChannel, level: RiskLevel, vars: TemplateVars): RenderedMessage {
+  if (channel === "push") return renderPush(level, vars);
   return channel === "email" ? renderEmail(level, vars) : renderSms(level, vars, channel);
 }

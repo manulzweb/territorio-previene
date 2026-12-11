@@ -15,7 +15,9 @@ import { HOME_BY_ROLE, ROUTE_ROLES } from '@/lib/auth/roles';
 import { ensureSession } from '@/lib/auth/session';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { LoadingState } from '@/ui/states';
+import { CitizenShell, FamilyShell } from '@/features/family/FamilyShell';
 import { Shell } from './Shell';
+import styles from './RouteMessage.module.css';
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -23,16 +25,18 @@ interface RouterContext {
 
 function Message({ code, title, text }: { code: string; title: string; text: string }) {
   return (
-    <div className="grid-bg flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <p className="font-mono text-xs tracking-[0.3em] text-accent-400">{code}</p>
-      <h1 className="text-xl font-semibold text-ink-100">{title}</h1>
-      <p className="text-sm text-ink-300">{text}</p>
-      <Link to="/" className="mt-2 text-sm text-accent-300 underline-offset-4 hover:underline">
-        Ir al inicio
-      </Link>
-    </div>
+    <main className={styles.message}>
+      <div className={styles.content}>
+        <span className={styles.code}>{code}</span>
+        <h1>{title}</h1>
+        <p>{text}</p>
+        <Link to="/">Ir al inicio</Link>
+      </div>
+    </main>
   );
 }
+
+export const NEXT_KEY = 'prevenia:next';
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: () => (
@@ -41,13 +45,17 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
     </ErrorBoundary>
   ),
   notFoundComponent: () => <Message code="404" title="Página no encontrada" text="La dirección no existe." />,
-  pendingComponent: () => <LoadingState />,
+  pendingComponent: () => <LoadingState label="Cargando…" />,
 });
 
 /** Complementary guard: real authorization is the backend's (401/403). */
-async function requireRole(qc: QueryClient, allowed: readonly Role[]): Promise<Session> {
+async function requireRole(qc: QueryClient, allowed: readonly Role[], next?: string): Promise<Session> {
   const s = await ensureSession(qc);
-  if (!s) throw redirect({ to: '/login' });
+  if (!s) {
+    // A scanned QR (e.g. /field?property=INM-1) must survive the sign-in: LoginPage reads this once.
+    if (next) sessionStorage.setItem(NEXT_KEY, next);
+    throw redirect({ to: '/login' });
+  }
   if (!allowed.includes(s.role)) throw redirect({ to: '/403' });
   return s;
 }
@@ -80,6 +88,8 @@ const publicLayout = createRoute({
   beforeLoad: async ({ context }) => ({ session: await ensureSession(context.queryClient) }),
   component: function PublicLayout() {
     const { session } = publicLayout.useRouteContext();
+    // Citizens (anonymous visitors and households) get the simple layout; the team keeps its sidebar.
+    if (!session || session.role === 'family') return <CitizenShell signedIn={Boolean(session)} wide />;
     return <Shell session={session} />;
   },
 });
@@ -110,6 +120,11 @@ const plannerRoute = createRoute({
     const { session } = plannerRoute.useRouteContext();
     return <Shell session={session} />;
   },
+});
+const summaryRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/summary',
+  component: lazyRouteComponent(() => import('@/features/plan/SummaryPage')),
 });
 const territoryRoute = createRoute({
   getParentRoute: () => plannerRoute,
@@ -143,6 +158,11 @@ const reportsRoute = createRoute({
   getParentRoute: () => plannerRoute,
   path: '/reports',
   component: lazyRouteComponent(() => import('@/features/compliance/ReportsPage')),
+});
+const invitationsRoute = createRoute({
+  getParentRoute: () => plannerRoute,
+  path: '/invitations',
+  component: lazyRouteComponent(() => import('@/features/qr/InvitationsPage')),
 });
 const fieldTeamRoute = createRoute({
   getParentRoute: () => plannerRoute,
@@ -184,6 +204,12 @@ const adminSessions = createRoute({
   component: lazyRouteComponent(() => import('@/features/sessions/ActiveSessionsPage')),
 });
 
+const adminUsers = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/users',
+  component: lazyRouteComponent(() => import('@/features/users/UsersPage')),
+});
+
 const adminMessages = createRoute({
   getParentRoute: () => adminRoute,
   path: '/messages',
@@ -194,9 +220,13 @@ const adminMessages = createRoute({
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account',
-  beforeLoad: async ({ context }) => ({
-    session: await requireRole(context.queryClient, ['admin', 'planner', 'field', 'family']),
-  }),
+  beforeLoad: async ({ context, location }) => {
+    const session = await requireRole(context.queryClient, ['admin', 'planner', 'field', 'family']);
+    // Households manage their devices inside their own simple layout.
+    if (session.role === 'family' && location.pathname === '/account/sessions')
+      throw redirect({ to: '/family/devices', replace: true });
+    return { session };
+  },
   component: function Account() {
     const { session } = accountRoute.useRouteContext();
     return <Shell session={session} />;
@@ -212,7 +242,9 @@ const accountSessions = createRoute({
 const fieldRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/field',
-  beforeLoad: async ({ context }) => ({ session: await requireRole(context.queryClient, ROUTE_ROLES.field) }),
+  beforeLoad: async ({ context, location }) => ({
+    session: await requireRole(context.queryClient, ROUTE_ROLES.field, location.href),
+  }),
   component: function Field() {
     const { session } = fieldRoute.useRouteContext();
     return <Shell session={session} />;
@@ -221,7 +253,14 @@ const fieldRoute = createRoute({
 const fieldIndex = createRoute({
   getParentRoute: () => fieldRoute,
   path: '/',
+  // `property`: opened by scanning the QR label of a property (`/field?property=INM-00473`).
+  validateSearch: z.object({ property: z.string().max(40).optional().catch(undefined) }),
   component: lazyRouteComponent(() => import('@/features/compliance/FieldVisitsPage')),
+});
+const fieldScan = createRoute({
+  getParentRoute: () => fieldRoute,
+  path: '/scan',
+  component: lazyRouteComponent(() => import('@/features/qr/ScanPage')),
 });
 const fieldMap = createRoute({
   getParentRoute: () => fieldRoute,
@@ -237,15 +276,18 @@ const familyRoute = createRoute({
   beforeLoad: async ({ context }) => ({
     session: await requireRole(context.queryClient, ROUTE_ROLES.family),
   }),
-  component: function Family() {
-    const { session } = familyRoute.useRouteContext();
-    return <Shell session={session} />;
-  },
+  component: FamilyShell,
 });
 const familyIndex = createRoute({
   getParentRoute: () => familyRoute,
   path: '/',
   component: lazyRouteComponent(() => import('@/features/family/FamilyPage')),
+});
+
+const familyDevices = createRoute({
+  getParentRoute: () => familyRoute,
+  path: '/devices',
+  component: lazyRouteComponent(() => import('@/features/family/FamilyDevicesPage')),
 });
 
 const familyInvitation = createRoute({
@@ -301,18 +343,20 @@ const routeTree = rootRoute.addChildren([
   forbiddenRoute,
   publicLayout.addChildren([publicRoute]),
   plannerRoute.addChildren([
+    summaryRoute,
     territoryRoute,
     planRoute,
     simulationRoute,
     indicatorsRoute,
     communicationsRoute,
     reportsRoute,
+    invitationsRoute,
     fieldTeamRoute,
   ]),
-  adminRoute.addChildren([adminIndex, adminIngestions, adminSessions, adminMessages, adminAudit]),
+  adminRoute.addChildren([adminIndex, adminIngestions, adminSessions, adminUsers, adminMessages, adminAudit]),
   accountRoute.addChildren([accountSessions]),
-  fieldRoute.addChildren([fieldIndex, fieldMap]),
-  familyRoute.addChildren([familyIndex]),
+  fieldRoute.addChildren([fieldIndex, fieldScan, fieldMap]),
+  familyRoute.addChildren([familyIndex, familyDevices]),
   familyInvitation,
   legacyFamily,
   ...legacyRoutes.map(([path, to]) =>

@@ -1,133 +1,262 @@
+import {
+  AimOutlined,
+  AppstoreOutlined,
+  BellOutlined,
+  DashboardOutlined,
+  LogoutOutlined,
+  MenuOutlined,
+  RightOutlined,
+} from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, useNavigate } from '@tanstack/react-router';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { Button, Drawer } from 'antd';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LogoMark } from '@/brand/Logo';
 import { queries } from '@/lib/api/queries';
-import type { Session } from '@/lib/api/types';
+import type { Role, Session } from '@/lib/api/types';
 import { signOut, sessionQuery } from '@/lib/auth/session';
 import { ROLE_LABEL } from '@/lib/labels';
-import { Button } from '@/ui/Button';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
-import { navFor } from './nav';
+import { NAV_GROUP_LABEL, navFor, type NavGroup } from './nav';
+import styles from './Shell.module.css';
 
-function Brand() {
+export function Brand({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   return (
-    <Link to="/" className="flex items-center gap-2.5">
-      <span className="relative grid size-7 place-items-center rounded-md border border-accent-500/50 bg-accent-500/10">
-        <span className="size-2 rotate-45 border border-accent-300" />
-      </span>
-      <span className="leading-tight">
-        <span className="block text-sm font-semibold tracking-tight text-ink-100">PrevIA</span>
-        <span className="block text-[10px] tracking-[0.18em] text-ink-400 uppercase">
-          Territorio Previene
+    <Link to="/" className={styles.brand} data-tone={tone}>
+      <LogoMark size={36} />
+      <span className={styles.brandText}>
+        <strong>
+          Prev<span>IA</span>
+        </strong>
+        <span>Territorio Previene</span>
+        <span className={styles.powered}>
+          powered by <b>QVAC</b>
         </span>
       </span>
     </Link>
   );
 }
 
+/** Only says something when it matters to the user: in simulation nothing reaches real people. */
 function ModeBadge() {
   const { data } = useQuery(queries.config());
-  if (!data) return null;
-  const simulation = data.appMode === 'simulation';
+  if (!data || data.appMode !== 'simulation') return null;
+
   return (
-    <span className="inline-flex items-center gap-2 rounded-md border border-ink-600 bg-ink-850 px-2 py-1 font-mono text-[10px] tracking-wider text-ink-300 uppercase">
-      <span
-        className={`size-1.5 rounded-full ${simulation ? 'bg-amber-300' : 'bg-emerald-400'}`}
-        aria-hidden
-      />
-      {simulation ? 'Modo simulación' : 'Producción'}
-      {data.methodId && <span className="text-ink-400">· {data.methodId}</span>}
+    <span
+      className={styles.mode}
+      data-mode={data.appMode}
+      title="Los datos son de prueba y ningún mensaje llega a personas reales."
+    >
+      <span>Datos de prueba</span>
     </span>
   );
 }
 
+const WORKSPACE: Record<Role, string> = {
+  admin: 'Administración',
+  planner: 'Planeación territorial',
+  field: 'Visitas de campo',
+  family: 'Prevención familiar',
+  public: 'Consulta pública',
+};
+
+function Navigation({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
+  const items = navFor(role);
+  return (
+    <nav aria-label="Secciones" className={styles.navigation}>
+      {(Object.keys(NAV_GROUP_LABEL) as NavGroup[]).map((key) => {
+        const label = NAV_GROUP_LABEL[key];
+        const group = items.filter((item) => item.group === key);
+        if (!group.length) return null;
+        return (
+          <div key={label} className={styles.navGroup}>
+            <p className={styles.navGroupTitle}>{label}</p>
+            <ul>
+              {group.map(({ to, label }) => {
+                const Icon = PRIMARY_DESTINATIONS.find((destination) => destination.to === to)?.Icon;
+                return (
+                  <li key={to}>
+                    <Link
+                      to={to}
+                      activeOptions={{ exact: to === '/field' || to === '/admin' }}
+                      className={styles.navLink}
+                      onClick={onNavigate}
+                    >
+                      {Icon ? (
+                        <Icon className={styles.navIcon} aria-hidden />
+                      ) : (
+                        <span className={styles.navDot} aria-hidden />
+                      )}
+                      <span>{label}</span>
+                      <RightOutlined aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+const PRIMARY_DESTINATIONS = [
+  { to: '/planner/summary', label: 'Resumen', Icon: DashboardOutlined },
+  { to: '/planner/territory', label: 'Mapa', Icon: AimOutlined },
+  { to: '/planner/plan', label: 'Plan', Icon: AppstoreOutlined },
+  { to: '/planner/communications', label: 'Alertas', Icon: BellOutlined },
+] as const;
+
 function UserMenu({ session }: { session: Session | null | undefined }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  if (!session)
+  const [isSigningOut, setSigningOut] = useState(false);
+  const [error, setError] = useState(false);
+
+  if (!session) {
     return (
-      <Link to="/login" className="text-sm text-accent-300 hover:text-accent-300/80">
+      <Link to="/login" className={styles.loginLink}>
         Iniciar sesión
       </Link>
     );
+  }
+
+  async function leave() {
+    setSigningOut(true);
+    setError(false);
+    try {
+      await signOut();
+      qc.clear();
+      qc.setQueryData(sessionQuery.queryKey, null);
+      await navigate({ to: '/login' });
+    } catch {
+      setError(true);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   return (
-    <div className="flex items-center gap-3">
-      <div className="hidden text-right leading-tight sm:block">
-        <p className="text-xs text-ink-100">{session.email}</p>
-        <p className="text-[11px] text-ink-400">{ROLE_LABEL[session.role]}</p>
-      </div>
+    <div className={styles.user}>
+      <Link
+        to="/account/sessions"
+        className={styles.userDetails}
+        title="Mi cuenta: equipos donde está conectado"
+      >
+        <strong>{session.email}</strong>
+        <span>{ROLE_LABEL[session.role]}</span>
+      </Link>
       <Button
-        size="sm"
-        variant="ghost"
-        onClick={async () => {
-          await signOut();
-          qc.clear();
-          qc.setQueryData(sessionQuery.queryKey, null);
-          await navigate({ to: '/login' });
-        }}
+        type="text"
+        icon={<LogoutOutlined aria-hidden />}
+        loading={isSigningOut}
+        onClick={() => void leave()}
+        className={styles.logout}
       >
         Salir
       </Button>
+      {error && (
+        <p className={styles.logoutError} role="alert">
+          No se pudo cerrar la sesión.
+        </p>
+      )}
     </div>
   );
 }
 
-/** Application frame: top bar, role navigation (sidebar on desktop, scrollable tabs on mobile) and content. */
 export function Shell({ session, fullBleed }: { session: Session | null | undefined; fullBleed?: boolean }) {
-  const items = navFor(session?.role ?? 'public');
-  const showNav = items.length > 1;
+  const role = session?.role ?? 'public';
+  const showNav = navFor(role).length > 1;
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const mobileTitle = useRef<HTMLHeadingElement>(null);
+  const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 62rem)').matches ?? false);
+  useEffect(() => {
+    const media = window.matchMedia?.('(min-width: 62rem)');
+    if (!media) return;
+    const onChange = (event: MediaQueryListEvent) => setWide(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  const menuOpen = !wide && menuPath === pathname;
+
   return (
-    <div className="grid-bg flex h-full flex-col">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-ink-800 focus:px-3 focus:py-2"
-      >
+    <div className={styles.shell} data-role={role} data-workspace={showNav || undefined}>
+      <a href="#main" className={styles.skipLink}>
         Saltar al contenido
       </a>
-      <header className="no-print flex h-14 shrink-0 items-center justify-between gap-4 border-b border-ink-700/80 bg-ink-950/80 px-4 backdrop-blur">
-        <Brand />
-        <div className="flex items-center gap-3">
+      <header className={`${styles.header} no-print`}>
+        <div className={styles.identity}>
+          {showNav && (
+            <div className={styles.menuTrigger}>
+              <Button
+                type="text"
+                icon={<MenuOutlined aria-hidden />}
+                aria-label="Abrir navegación"
+                aria-haspopup="dialog"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuPath(pathname)}
+              />
+            </div>
+          )}
+          <Brand />
+        </div>
+        <div className={styles.headerStatus}>
           <ModeBadge />
+        </div>
+        <div className={styles.headerAccount}>
           <UserMenu session={session} />
         </div>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <div className={styles.frame}>
         {showNav && (
-          <nav
-            aria-label="Secciones"
-            className="no-print shrink-0 border-b border-ink-700/80 bg-ink-950/60 md:w-56 md:border-r md:border-b-0"
-          >
-            <ul className="flex gap-1 overflow-x-auto p-2 md:flex-col md:overflow-visible md:p-3">
-              {items.map((n) => (
-                <li key={n.to}>
-                  <Link
-                    to={n.to}
-                    activeOptions={{ exact: n.to === '/field' || n.to === '/admin' }}
-                    className="group flex flex-col rounded-lg border border-transparent px-3 py-2 whitespace-nowrap text-ink-300 transition-colors hover:bg-ink-850 hover:text-ink-100 data-[status=active]:border-ink-600 data-[status=active]:bg-ink-850 data-[status=active]:text-ink-100"
-                  >
-                    <span className="flex items-center gap-2 text-sm font-medium">
-                      <span
-                        className="size-1 rounded-full bg-ink-500 group-data-[status=active]:bg-accent-400"
-                        aria-hidden
-                      />
-                      {n.label}
-                    </span>
-                    <span className="hidden pl-3 text-[11px] text-ink-400 md:block">{n.hint}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <aside className={`${styles.sidebar} no-print`}>
+            <p className={styles.workspaceTitle}>{WORKSPACE[role]}</p>
+            <Navigation role={role} />
+          </aside>
         )}
-        <main id="main" className={fullBleed ? 'relative min-h-0 flex-1' : 'min-h-0 flex-1 overflow-y-auto'}>
+        {/* The inner scroll region needs a tab stop for keyboard scrolling. */}
+        <main id="main" tabIndex={fullBleed ? -1 : 0} className={fullBleed ? styles.fullBleed : styles.main}>
           <ErrorBoundary scope="page">
             <Outlet />
           </ErrorBoundary>
         </main>
       </div>
+      {(role === 'planner' || role === 'admin') && (
+        <nav aria-label="Accesos principales" className={`${styles.quickNav} no-print`}>
+          {PRIMARY_DESTINATIONS.map(({ to, label, Icon }) => (
+            <Link key={to} to={to} activeOptions={{ exact: true }} className={styles.quickLink}>
+              <Icon aria-hidden />
+              <span>{label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+      {showNav && (
+        <Drawer
+          title={
+            <h2 ref={mobileTitle} tabIndex={-1}>
+              {WORKSPACE[role]}
+            </h2>
+          }
+          destroyOnHidden
+          afterOpenChange={(open) => {
+            if (open) mobileTitle.current?.focus({ preventScroll: true });
+          }}
+          placement="left"
+          size="min(20rem, 100vw)"
+          open={menuOpen}
+          onClose={() => setMenuPath(null)}
+        >
+          <Navigation role={role} onNavigate={() => setMenuPath(null)} />
+        </Drawer>
+      )}
     </div>
   );
 }
 
-export function PageContainer({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-7xl space-y-5 p-4 md:p-6">{children}</div>;
+export function PageContainer({ children }: { children: ReactNode }) {
+  return <div className={styles.page}>{children}</div>;
 }

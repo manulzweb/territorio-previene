@@ -8,7 +8,7 @@ COPY api/src ./src
 COPY api/scripts ./scripts
 RUN npx tsc -p .
 
-FROM node:22-slim
+FROM node:22-slim AS runtime
 ENV NODE_ENV=production
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv python3-pip \
     && rm -rf /var/lib/apt/lists/*
@@ -27,3 +27,8 @@ COPY api/data ./data
 USER node
 EXPOSE 3000
 CMD ["node", "dist/src/main.js"]
+
+FROM runtime AS demo
+COPY --chown=node:node data/official-sample/inmuebles.csv data/official-sample/hogares.csv data/official-sample/zonas_amenaza.geojson /sample/
+
+FROM runtime AS production

@@ -1,46 +1,50 @@
 import { formatCop, formatInt } from '@/config/format';
 import type { PlanSummary } from '@/lib/api/types';
-import { table } from '@/ui/table';
+import { ScrollTable } from './PlanningSection';
+import styles from './Planning.module.css';
 
 type Cost = NonNullable<PlanSummary['cost']>;
 
 export function CostTable({ cost }: { cost: Cost }) {
   return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto">
-        <table className={table.root}>
+    <div className={styles.stack}>
+      <ScrollTable label="Desglose de costos">
+        <table className={styles.table}>
           <thead>
             <tr>
-              <th className={table.th}>Concepto</th>
-              <th className={`${table.th} text-right`}>Cantidad</th>
-              <th className={`${table.th} text-right`}>Costo unitario</th>
-              <th className={`${table.th} text-right`}>Subtotal</th>
+              <th scope="col">Concepto</th>
+              <th scope="col" className={styles.right}>
+                Cantidad
+              </th>
+              <th scope="col" className={styles.right}>
+                Costo unitario
+              </th>
+              <th scope="col" className={styles.right}>
+                Subtotal
+              </th>
             </tr>
           </thead>
           <tbody>
-            {cost.lines.map((l) => (
-              <tr key={l.item} className={table.tr}>
-                <td className={table.td}>
-                  {l.item}
-                  {l.note && <span className="block text-[11px] text-ink-400">{l.note}</span>}
+            {cost.lines.map((line) => (
+              <tr key={line.item}>
+                <td>
+                  {line.item}
+                  {line.note && <div className={styles.metadata}>{line.note}</div>}
                 </td>
-                <td className={`${table.td} num text-right`}>
-                  {l.quantity == null ? '—' : `${formatInt(l.quantity)} ${l.unit}`}
+                <td className={styles.right}>
+                  {line.quantity == null ? '—' : `${formatInt(line.quantity)} ${line.unit}`}
                 </td>
-                <td className={`${table.td} num text-right`}>{formatCop(l.unitCostCop)}</td>
-                <td className={`${table.td} num text-right text-ink-100`}>{formatCop(l.subtotalCop)}</td>
+                <td className={styles.right}>{formatCop(line.unitCostCop)}</td>
+                <td className={styles.right}>{formatCop(line.subtotalCop)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="text-ink-300">{cost.note}</span>
-        <span>
-          <span className="text-ink-400">Total conocido </span>
-          <span className="num font-semibold text-ink-100">{formatCop(cost.knownTotalCop)}</span>
-          {!cost.complete && <span className="ml-1 text-xs text-amber-200">(incompleto)</span>}
-        </span>
+      </ScrollTable>
+      <p className={styles.line}>
+        <span className={styles.muted}>{cost.note}</span>
+        <strong className={styles.numeric}>Total conocido: {formatCop(cost.knownTotalCop)}</strong>
+        {!cost.complete && <span className={styles.metadata}>(incompleto)</span>}
       </p>
     </div>
   );

@@ -14,6 +14,10 @@ export function originGuard(trustedOrigins: readonly string[]) {
   const trusted = new Set(trustedOrigins.map((o) => o.trim()).filter(Boolean));
   return (req: Request, res: Response, next: NextFunction) => {
     if (!UNSAFE_METHODS.has(req.method)) return next();
+    // Provider webhooks are server-to-server, form-encoded and authenticated by their own signature, not by cookies.
+    // Browsers always send Origin or Sec-Fetch-Site, so a browser can never use this exemption.
+    const path = (req.path ?? req.url ?? "").split("?")[0];
+    if (path.startsWith("/api/webhooks/") && req.headers.origin === undefined && req.headers["sec-fetch-site"] === undefined) return next();
 
     const origin = req.headers.origin;
     if (origin !== undefined && !trusted.has(origin)) {

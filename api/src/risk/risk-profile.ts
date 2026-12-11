@@ -1,11 +1,7 @@
-/**
- * Perfil OFICIAL-1, revisión 1.1.0: valores de docs/sdd/09-risk-engine.md (fuente de verdad).
- * Son supuestos iniciales hipotéticos y editables, no una metodología validada por una autoridad.
- * Revisión 1.0.0-draft (Codex) retirada tras la auditoría AUDITORIA-RISK-ENGINE.md.
- */
+/** OFICIAL-1 parameters. The published revision is retained for reproducible historical simulations. */
 export type Threat = 'inundacion' | 'deslizamiento' | 'incendio_forestal';
 export type Level = 'bajo' | 'medio' | 'alto' | 'critico';
-export const riskProfile = {
+export const legacyRiskProfile = {
   id: 'OFICIAL-1', revision: '1.1.0-sdd09',
   /** R_bruto = A × (w1·VF + w2·VS) × E */
   weights: { VF: 0.6, VS: 0.4 },
@@ -16,6 +12,7 @@ export const riskProfile = {
     maxScore: 100,
     /** E = min(1, personas / percentil 95 de personas de la edición). En el sample es 11. */
     exposurePercentile: 0.95,
+    occupiedExposureFloor: 0,
   },
   /** A = 0.4·nivel + 0.4·específica + 0.2·historial de la zona. */
   hazardWeights: { nivel: 0.4, especifica: 0.4, historial: 0.2 },
@@ -33,10 +30,44 @@ export const riskProfile = {
   occupation: { Formal: 0, Informal: 1 },
   /** VS = 0.5·proporción de población vulnerable + 0.3·SISBÉN + 0.2·tenencia (promedio de los hogares). */
   socialWeights: { vulnerable: 0.5, sisben: 0.3, tenure: 0.2 },
+  splitVulnerableContributions: false,
   sisben: { A: 1.0, B: 0.75, C: 0.4, D: 0.1, 'Sin encuesta': 0.6 },
   tenure: { 'Posesión sin título': 1.0, 'Familiar/cedida': 0.6, Arriendo: 0.5, Propia: 0.2 },
   /** Zonas con menos inmuebles que esto no se publican en la vista agregada. */
   minimumPublicCell: 5,
 } as const;
-type WidenNumbers<T> = T extends number ? number : T extends object ? { readonly [K in keyof T]: WidenNumbers<T[K]> } : T extends string ? string : T;
-export type RiskProfile = WidenNumbers<typeof riskProfile>;
+type WidenNumbers<T> = T extends number ? number : T extends object ? { readonly [K in keyof T]: WidenNumbers<T[K]> } : T extends string ? string : T extends boolean ? boolean : T;
+export type RiskProfile = WidenNumbers<typeof legacyRiskProfile>;
+
+
+export const vulnerabilityBalancedRiskProfile: RiskProfile = {
+  ...legacyRiskProfile,
+  revision: '1.2.0-vulnerability-balance',
+  weights: { VF: 0.65, VS: 0.35 },
+  scale: { ...legacyRiskProfile.scale, occupiedExposureFloor: 0.75 },
+  physicalWeights: { material: 0.25, condition: 0.40, occupation: 0.10, events: 0.15, noWorks: 0.10 },
+  socialWeights: { vulnerable: 0.65, sisben: 0.25, tenure: 0.10 },
+  splitVulnerableContributions: true,
+};
+
+// 1.3.0 kept for reproducible historical editions (cuts 20/55/75).
+export const calibratedCutsRiskProfile: RiskProfile = {
+  ...vulnerabilityBalancedRiskProfile,
+  revision: '1.3.0-calibrated-cuts',
+  thresholds: { medio: 20, alto: 55, critico: 75 },
+};
+
+/**
+ * Same score and ranking as 1.3.0; only the cuts change. 25/50/75 follow the classic hazard × structural-condition
+ * matrix (docs/sdd/09-risk-engine.md, "Justificación de los cortes"): the median score of "high hazard + poor
+ * condition" is 75.4, "high + fair" 58.5, "medium + poor" 50.1. Fixed cuts, never recomputed by quantile.
+ */
+export const riskProfile: RiskProfile = {
+  ...vulnerabilityBalancedRiskProfile,
+  revision: '1.4.0-matrix-cuts',
+  thresholds: { medio: 25, alto: 50, critico: 75 },
+};
+
+export function profileForRevision(revision: string): RiskProfile | undefined {
+  return [riskProfile, calibratedCutsRiskProfile, vulnerabilityBalancedRiskProfile, legacyRiskProfile].find(profile => profile.revision === revision);
+}

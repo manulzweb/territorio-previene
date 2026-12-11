@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Alert, Input } from 'antd';
+import styles from '../Operations.module.css';
 import { formatInt } from '@/config/format';
 import { api, unwrap } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -39,7 +41,6 @@ export function PublishDialog({
   const severe = ingestion.severeIssues ?? [];
   const justificationRequired = production && severe.length > 0;
   const [justification, setJustification] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
   const publish = useMutation({
     mutationFn: async () =>
       unwrap(
@@ -54,7 +55,6 @@ export function PublishDialog({
     },
   });
   const close = () => {
-    setConfirmed(false);
     publish.reset();
     onClose();
   };
@@ -62,7 +62,7 @@ export function PublishDialog({
     <Dialog
       open={open}
       onClose={close}
-      title={current ? 'Reemplazar la edición publicada' : 'Publicar edición'}
+      title={current ? 'Reemplazar los datos de hoy' : 'Publicar datos'}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
@@ -70,66 +70,61 @@ export function PublishDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={!confirmed || (justificationRequired && !justification.trim())}
+            disabled={justificationRequired && !justification.trim()}
             loading={publish.isPending}
             onClick={() => publish.mutate()}
           >
-            {current ? 'Sí, reemplazar y publicar' : 'Publicar'}
+            {current ? 'Sí, publicar' : 'Publicar'}
           </Button>
         </>
       }
     >
-      <div className="space-y-3">
+      <div className={styles.stack}>
         {current ? (
-          <p className="font-medium text-amber-200">¿Desea reemplazar los datos existentes?</p>
+          <Alert type="warning" showIcon title="¿Desea reemplazar los datos que se usan hoy?" />
         ) : (
-          <p className="font-medium text-ink-100">¿Desea publicar esta edición?</p>
+          <strong>¿Desea publicar estos datos?</strong>
         )}
-        <ul className="list-disc space-y-1 pl-5 text-xs text-ink-300">
+        <ul className={styles.notes}>
           <li>
-            Se publicarán {formatInt(ingestion.report?.summary?.propertiesValid)} inmuebles válidos y su
-            riesgo OFICIAL-1 para todos los roles.
+            Todo el equipo verá {formatInt(ingestion.report?.summary?.propertiesValid)} viviendas con su nivel
+            de riesgo.
           </li>
           {current && (
             <li>
-              La edición actual (cargada el {new Date(current.createdAt).toLocaleDateString('es-CO')}) quedará
-              como «Reemplazada» y podrá restaurarla desde el historial. No se borra nada.
+              Los datos de hoy (subidos el {new Date(current.createdAt).toLocaleDateString('es-CO')}) no se
+              borran: puede volver a ellos desde el historial.
             </li>
           )}
-          <li>La acción queda registrada en la auditoría con su usuario y la hora.</li>
+          <li>Queda anotado quién publicó y a qué hora.</li>
         </ul>
         {severe.length > 0 && (
-          <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 p-2 text-xs text-rose-100">
-            {severe.map((x) => (
-              <p key={x}>• {x}</p>
-            ))}
-          </div>
+          <Alert
+            type="error"
+            showIcon
+            title="Hay problemas importantes en los datos"
+            description={
+              <ul>
+                {severe.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            }
+          />
         )}
-        <label className="block text-xs">
-          Justificación{' '}
-          {justificationRequired ? '(obligatoria en producción por los problemas graves)' : '(opcional)'}
-          <textarea
-            className="field mt-1"
+        <label className={styles.field} htmlFor="ingestion-publish-reason">
+          {justificationRequired
+            ? '¿Por qué publica igual? (obligatorio por los problemas encontrados)'
+            : 'Nota (opcional)'}
+          <Input.TextArea
+            id="ingestion-publish-reason"
             rows={3}
             maxLength={2000}
             value={justification}
             onChange={(e) => setJustification(e.target.value)}
           />
         </label>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            className="accent-accent-400"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />
-          Revisé la validación y la vista previa del riesgo, y confirmo la publicación.
-        </label>
-        {publish.error && (
-          <p role="alert" className="text-xs text-rose-300">
-            {publish.error.message}
-          </p>
-        )}
+        {publish.error && <Alert type="error" showIcon title={publish.error.message} />}
       </div>
     </Dialog>
   );

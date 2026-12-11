@@ -1,0 +1,279 @@
+.page {
+  display: grid;
+  width: 100%;
+  max-width: 45rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  gap: 1rem;
+  color: var(--civic-text);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.header h1 {
+  margin-block-end: 0.25rem;
+  color: var(--civic-brand);
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.header p,
+.field p,
+.visitIdentity > p {
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.mapLink {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-md);
+  background: var(--civic-surface);
+  color: var(--civic-action);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.visits {
+  overflow: hidden;
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-lg);
+  background: var(--civic-surface);
+  list-style: none;
+}
+
+.visit + .visit {
+  border-top: 1px solid var(--civic-border);
+}
+
+.visitButton {
+  display: grid;
+  width: 100%;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+button.visitButton {
+  cursor: pointer;
+}
+
+button.visitButton:hover {
+  background: var(--civic-bg);
+}
+
+button.visitButton:focus-visible {
+  outline: 3px solid var(--civic-action);
+  outline-offset: -3px;
+}
+
+.visitName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.visitName strong {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.visitMeta {
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.visitReason {
+  font-size: 0.9375rem;
+}
+
+.visitCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-start: 0.5rem;
+  color: var(--civic-action);
+  font-weight: 650;
+}
+
+.warning {
+  color: var(--civic-feedback-warning);
+  font-weight: 600;
+}
+
+.directions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0.75rem;
+  color: var(--civic-action);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.progress {
+  margin-block-start: 0.25rem;
+}
+
+.progress strong {
+  color: var(--civic-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.doneIcon {
+  color: var(--civic-feedback-success, #2e7d4f);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.5rem;
+  border: 2px solid var(--civic-border);
+  border-radius: 0.5rem;
+  background: var(--civic-surface);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice[data-checked='true'] {
+  border-color: var(--civic-action);
+  background: color-mix(in srgb, var(--civic-action) 10%, var(--civic-surface));
+  color: var(--civic-action);
+}
+
+.choice:has(input:focus-visible) {
+  outline: 3px solid var(--civic-action);
+  outline-offset: 2px;
+}
+
+.form,
+.section,
+.field {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.section {
+  padding: 1rem;
+  border: 1px solid var(--civic-border);
+  border-radius: 0.5rem;
+  background: var(--civic-surface);
+}
+
+.section h2 {
+  color: var(--civic-brand);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.field {
+  gap: 0.375rem;
+}
+
+.field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field input[type='file'] {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.actions button {
+  flex: 1;
+}
+
+.page button {
+  min-height: 2.75rem;
+}
+
+.photoPicker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--civic-control-border);
+  border-radius: 6px;
+  background: var(--civic-surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.field:focus-within .photoPicker {
+  outline: 2px solid var(--civic-focus);
+  outline-offset: 2px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.headerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--civic-space-12, 0.75rem);
+}

@@ -19,15 +19,18 @@ import { FamilyController, FamilyInvitationsController } from "./family/family.c
 import { SessionsController } from "./sessions/sessions.controller.js";
 import { SessionsService } from "./sessions/sessions.service.js";
 import { FamilyService } from "./family/family.service.js";
+import { PhonesModule } from "./phones/phones.module.js";
 import { MessagingModule } from "./messaging/messaging.module.js";
 import { AuditModule } from "./audit/audit.module.js";
 import { ConsentModule } from "./consent/consent.module.js";
 import { FieldModule } from "./field/field.module.js";
 import { ReportsModule } from "./reports/reports.module.js";
+import { PushModule } from "./push/push.module.js";
+import { AiModule } from "./ai/ai.module.js";
 
 @Module({
   imports: [AuthModule.forRoot({ auth }), DbModule, PlanModule, RiskModule, TerritoryModule,
-    MessagingModule, AuditModule, FieldModule, ConsentModule, ReportsModule],
+    MessagingModule, PushModule, PhonesModule, AuditModule, FieldModule, ConsentModule, ReportsModule, AiModule],
   controllers: [HealthController, MeController, IngestionsController, AlertsController, IndicatorsController,
     NotificationsController, FamilyController, FamilyInvitationsController, SessionsController, UsersController],
   providers: [IngestionsService, PipelineRunner, NotificationsService, FamilyService, SessionsService],

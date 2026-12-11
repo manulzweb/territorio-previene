@@ -31,7 +31,7 @@ Para ver datos hace falta la API con una edición publicada (ver `api/README.md`
 
 ## Diseño
 
-Tema oscuro sobrio: superficies de bajo croma, bordes finos, un acento cian usado con moderación y los cuatro colores de riesgo como únicos tonos saturados. Tokens en `src/index.css` (`@theme`) y `src/lib/tokens.ts` (para el mapa). El nivel de riesgo nunca se comunica solo con color (texto y forma). Mapa base: teselas OSM invertidas a oscuro (la CSP de nginx solo permite `tile.openstreetmap.org`).
+El tema cívico usa superficies claras, navegación azul petróleo y una paleta independiente para riesgo y amenazas. El proveedor de Ant Design y los estilos cartográficos comparten los tokens de `src/theme/`. La semántica, la accesibilidad y la composición por rol se documentan en el [PrevIA Civic Design System](../docs/design/CIVIC-DESIGN-SYSTEM.md).
 
 ## Reglas
 

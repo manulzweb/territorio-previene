@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx';
+import styles from './shared.module.css';
 
 export function Stat({
   label,
@@ -14,17 +15,11 @@ export function Stat({
   tone?: 'default' | 'accent' | 'critical' | 'good';
   className?: string;
 }) {
-  const color = {
-    default: 'text-ink-100',
-    accent: 'text-accent-300',
-    critical: 'text-rose-300',
-    good: 'text-emerald-300',
-  }[tone];
   return (
-    <div className={cx('rounded-lg border border-ink-700/70 bg-ink-850/70 px-4 py-3', className)}>
-      <p className="eyebrow">{label}</p>
-      <p className={cx('num mt-1 text-2xl font-semibold tracking-tight', color)}>{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-ink-300">{hint}</p>}
+    <div className={cx(styles.statistic, className)} data-tone={tone}>
+      <p className={styles.metadata}>{label}</p>
+      <p className={styles.statValue}>{value}</p>
+      {hint && <p className={styles.metadata}>{hint}</p>}
     </div>
   );
 }

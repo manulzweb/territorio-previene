@@ -1,0 +1,50 @@
+.layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--civic-space-16, 1rem);
+  align-items: start;
+}
+.viewport {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  margin-block-end: var(--civic-space-12, 0.75rem);
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0b2e3a;
+  color: #a9bdc0;
+}
+.viewport video {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+.viewport[data-active='true'] video {
+  visibility: visible;
+}
+.placeholder {
+  font-size: 3rem;
+}
+.reticle {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgb(11 46 58 / 0.45);
+}
+.manual {
+  display: grid;
+  gap: var(--civic-space-12, 0.75rem);
+}
+.manual label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.manual input {
+  min-height: 2.75rem;
+  font-size: 1rem;
+}

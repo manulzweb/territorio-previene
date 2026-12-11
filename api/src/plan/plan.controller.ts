@@ -2,6 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Inject, NotFoundException, Par
 import { Roles, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Pool } from "pg";
 import { PG_POOL } from "../db/db.module.js";
+import { showPeople } from "../common/privacy.js";
 import { zoneForFieldUser } from "../field/assigned-zone.js";
 import { csvCell } from "./csv.js";
 import { MEASURE_LABEL } from "./plan.engine.js";
@@ -12,9 +13,12 @@ import type { PlanSimulationResult, PlanSummary, PlanZone, PlanZoneDetail } from
  * Deliverable 3 header (data file required by the challenge, kept in Spanish like results.csv; NAMING.md §8.6).
  */
 export const PLAN_CSV_HEADER = [
-  "prioridad", "id_zona", "medida_principal", "inmuebles", "personas", "indice_prioridad",
-  "criticos_antes", "criticos_despues", "criticos_que_bajan", "personas_que_bajan", "regla", "personas_que_salen_de_critico",
+  "prioridad", "id_zona", "medida_principal", "inmuebles", "indice_prioridad",
+  "criticos_antes", "criticos_despues", "criticos_que_bajan", "regla",
+  "criticos_mitigados", "criticos_reubicados",
 ];
+/** Columns with people counts; they are added back only when SHOW_PEOPLE_FIGURES=true (src/common/privacy.ts). */
+export const PLAN_CSV_PEOPLE_HEADER = ["personas", "personas_que_bajan", "personas_que_salen_de_critico"];
 
 /** Plan by zone (T06). Read: admin, planner, field. */
 @Roles(["admin", "planner", "field"])
@@ -39,11 +43,14 @@ export class PlanController {
   @Header("Content-Type", "text/csv; charset=utf-8")
   async downloadPlanCsv(@Session() session: UserSession): Promise<string> {
     const zones = await this.visibleZones(session);
+    const people = showPeople();
     const rows = zones.map((z) => [
-      z.priority, z.zoneId, MEASURE_LABEL[z.measure], z.propertyCount, z.peopleCount, z.priorityIndex.toFixed(2),
-      z.target.criticalBefore, z.target.criticalAfter, z.target.criticalLowered, z.target.peopleLowered, z.rule, z.target.criticalPeopleLowered,
+      z.priority, z.zoneId, MEASURE_LABEL[z.measure], z.propertyCount, z.priorityIndex.toFixed(2),
+      z.target.criticalBefore, z.target.criticalAfter, z.target.criticalLowered, z.rule,
+      z.target.criticalMitigated, z.target.criticalRelocated,
+      ...(people ? [z.peopleCount, z.target.peopleLowered, z.target.criticalPeopleLowered] : []),
     ].map(csvCell).join(","));
-    return [PLAN_CSV_HEADER.join(","), ...rows].join("\n") + "\n";
+    return [[...PLAN_CSV_HEADER, ...(people ? PLAN_CSV_PEOPLE_HEADER : [])].join(","), ...rows].join("\n") + "\n";
   }
 
   /** getPlanZone: zone plan with per-property detail (measure, rules, order, score before/after). */

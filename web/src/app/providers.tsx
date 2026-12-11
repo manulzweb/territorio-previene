@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { setUnauthorizedListener, shouldRetry } from '@/lib/api/client';
 import { sessionQuery } from '@/lib/auth/session';
+import { CivicThemeProvider } from '@/theme/Provider';
 import { createAppRouter } from './router';
 
 export function createQueryClient(): QueryClient {
@@ -37,7 +38,9 @@ export function AppProviders({
   }, [qc, router]);
   return (
     <QueryClientProvider client={qc}>
-      <RouterProvider router={router} />
+      <CivicThemeProvider>
+        <RouterProvider router={router} />
+      </CivicThemeProvider>
     </QueryClientProvider>
   );
 }

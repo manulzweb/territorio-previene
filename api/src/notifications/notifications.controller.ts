@@ -16,7 +16,7 @@ export class NotificationsController {
   @Roles(["planner"])
   create(@Body() body: Record<string, unknown> | undefined) {
     const { zoneId, channel, type } = body ?? {};
-    if (typeof zoneId !== "string" || !zoneId.trim() || (channel !== "sms" && channel !== "whatsapp")
+    if (typeof zoneId !== "string" || !zoneId.trim() || (channel !== "sms" && channel !== "whatsapp" && channel !== "push")
       || (type !== "zone_alert" && type !== "household_message")) {
       throw new BadRequestException("Se requieren zona, canal y tipo válidos");
     }

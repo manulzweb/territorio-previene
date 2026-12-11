@@ -4,10 +4,12 @@ import {
 import type { Pool, PoolClient } from "pg";
 import { PG_POOL } from "../db/db.module.js";
 
-export const CONSENT_CHANNELS = ["sms", "whatsapp", "email"] as const;
+export const CONSENT_CHANNELS = ["sms", "whatsapp", "email", "push"] as const;
 /** Channels the census already asked about (`canal_contacto_preferido`); email always needs explicit consent. */
 const IMPORTABLE_CHANNELS: readonly string[] = ["sms", "whatsapp"];
 export type ConsentChannel = (typeof CONSENT_CHANNELS)[number];
+/** Channels the field team can ask about in person. Push needs the family's own phone, so only the family turns it on. */
+export const FIELD_CHANNELS = CONSENT_CHANNELS.filter((c) => c !== "push");
 export const CONSENT_PURPOSE = "risk_notifications";
 export const MAX_CHECK_ITEMS = 1000;
 
@@ -86,7 +88,7 @@ function invalid(message: string) {
 }
 
 export function parseChannel(v: unknown): ConsentChannel {
-  if (!CONSENT_CHANNELS.includes(v as ConsentChannel)) throw invalid("channel debe ser sms, whatsapp o email");
+  if (!CONSENT_CHANNELS.includes(v as ConsentChannel)) throw invalid("channel debe ser sms, whatsapp, email o push");
   return v as ConsentChannel;
 }
 
@@ -100,7 +102,9 @@ export function parseRecord(body: unknown): ConsentRecordInput {
   if (typeof b.policyVersion !== "string" || b.policyVersion.length > 40) throw invalid("policyVersion es obligatorio");
   if (b.visitId !== undefined && (typeof b.visitId !== "string"
     || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.visitId))) throw invalid("visitId inválido");
-  return { householdId: b.householdId, channel: parseChannel(b.channel), accepted: b.accepted, policyVersion: b.policyVersion,
+  const channel = parseChannel(b.channel);
+  if (channel === "push") throw invalid("Los avisos en el celular los activa la familia desde su propio celular");
+  return { householdId: b.householdId, channel, accepted: b.accepted, policyVersion: b.policyVersion,
     visitId: b.visitId as string | undefined };
 }
 
@@ -265,7 +269,7 @@ export class ConsentService {
     if (fieldZone !== null && rows.some((r) => r.zone_id !== fieldZone)) {
       throw new ForbiddenException({ code: "FORBIDDEN", message: "El inmueble no pertenece a su zona asignada" });
     }
-    const decisions = await this.check(rows.flatMap((r) => CONSENT_CHANNELS.map((channel) => ({ householdId: r.household_id, channel }))));
+    const decisions = await this.check(rows.flatMap((r) => FIELD_CHANNELS.map((channel) => ({ householdId: r.household_id, channel }))));
     return rows.map((r) => ({
       householdId: r.household_id, people: r.people_count,
       current: decisions.filter((d) => d.householdId === r.household_id),

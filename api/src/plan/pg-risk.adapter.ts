@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
+import { profileForRevision, riskProfile } from "../risk/risk-profile.js";
 import { PG_POOL } from "../db/db.module.js";
 import { EXPECTED_RISK_REVISION, RISK_METHOD_ID } from "./config.js";
 import { type RiskPort, RiskProfileMismatchError, RiskUnavailableError } from "./risk.port.js";
@@ -61,7 +62,9 @@ export interface CalibrationRow {
  * The table's `r_ref` column wins over `profile.rRef`. Nothing falls back to hard-coded values.
  */
 export function profileFromCalibration(row: CalibrationRow, methodId: string, expectedRevision: string): RiskProfile {
-  if (row.revision !== expectedRevision) {
+  const legacyCompatible = methodId === riskProfile.id && expectedRevision === riskProfile.revision
+    && profileForRevision(row.revision) !== undefined;
+  if (row.revision !== expectedRevision && !legacyCompatible) {
     throw new RiskProfileMismatchError(`La calibración guardada es de la revisión ${row.revision}; el plan espera ${expectedRevision}.`);
   }
   const p = row.profile ?? {};

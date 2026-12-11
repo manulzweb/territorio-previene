@@ -1,0 +1,386 @@
+.page {
+  display: grid;
+  grid-template-rows: auto minmax(30rem, 1fr);
+  height: 100%;
+  color: var(--civic-text);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem clamp(1rem, 2vw, 1.5rem);
+  border-bottom: 1px solid var(--civic-border);
+  background: var(--material-chrome-bg);
+  backdrop-filter: var(--material-chrome-filter);
+}
+
+.header h1 {
+  margin-block-end: 0.25rem;
+  color: var(--civic-brand);
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.header p {
+  max-width: 42rem;
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+}
+
+.options {
+  min-width: 0;
+  border-radius: var(--civic-radius-md);
+}
+
+.options:has(:focus-visible),
+.searchInput:has(:focus-visible) {
+  outline: 2px solid var(--civic-focus);
+  outline-offset: 2px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
+  min-height: 0;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.map {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-lg);
+  background: var(--civic-bg);
+}
+
+.map > [role='region'] {
+  position: absolute;
+  inset: 0;
+}
+
+.mapStatus {
+  display: grid;
+  min-height: 100%;
+  padding: 1.25rem;
+  place-items: center;
+  color: var(--civic-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.legend {
+  position: absolute;
+  z-index: 1;
+  bottom: 1.5rem;
+  left: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--material-chrome-border);
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
+}
+
+.viewToggle {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--material-chrome-border);
+  border-radius: 999px;
+  background: var(--material-chrome-bg);
+  box-shadow: var(--material-chrome-shadow);
+  -webkit-backdrop-filter: var(--material-chrome-filter);
+  backdrop-filter: var(--material-chrome-filter);
+  color: var(--civic-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.viewToggle:focus-visible {
+  outline: 2px solid var(--civic-focus);
+  outline-offset: 2px;
+}
+
+.legendNote {
+  margin-top: 0.5rem;
+  color: var(--civic-muted);
+  font-size: 0.75rem;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--civic-border);
+  border-radius: var(--civic-radius-lg);
+  background: var(--civic-surface);
+}
+
+.resultsHeader {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--civic-border);
+}
+
+.resultsHeader h2 {
+  color: var(--civic-brand);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.searchField {
+  display: grid;
+  gap: var(--civic-space-4);
+  font-size: 0.875rem;
+}
+
+.searchField label {
+  color: var(--civic-muted);
+  font-weight: 600;
+}
+
+.resultList {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.resultList > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result {
+  border-bottom: 1px solid var(--civic-border);
+}
+
+.resultButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.resultButton {
+  transition: background-color var(--civic-motion-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .resultButton:hover {
+    background: color-mix(in srgb, var(--civic-action) 7%, var(--civic-surface));
+  }
+}
+
+.resultButton:active {
+  background: color-mix(in srgb, var(--civic-action) 12%, var(--civic-surface));
+  transition-duration: 0ms;
+}
+
+.result[data-open='true'] {
+  background: color-mix(in srgb, var(--civic-action) 7%, var(--civic-surface));
+}
+
+.resultButton:focus-visible {
+  outline-offset: -0.125rem;
+}
+
+.resultName {
+  display: grid;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+.resultName > strong {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.resultName > span {
+  color: var(--civic-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultName > .alertLabel {
+  color: var(--civic-alert);
+  font-weight: 600;
+}
+
+.chevron {
+  color: var(--civic-muted);
+  font-size: 0.6875rem;
+}
+
+.result[data-open='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.recommendations {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 1rem 1rem;
+  font-size: 0.875rem;
+}
+
+.recommendations p {
+  font-weight: 650;
+}
+
+.recommendations ul {
+  display: grid;
+  gap: 0.25rem;
+  padding-inline-start: 1.125rem;
+  list-style: disc;
+}
+
+.recommendations p.summary {
+  font-weight: 400;
+}
+
+.recommendations p.emergency {
+  font-weight: 400;
+}
+
+.emergency a {
+  color: var(--civic-action);
+  font-weight: 650;
+}
+
+.clear {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--civic-control-border);
+  border-radius: 999px;
+  background: var(--civic-surface);
+  color: var(--civic-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.source {
+  padding: 0.75rem 1rem 1rem;
+  color: var(--civic-muted);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 48rem) {
+  .page {
+    display: block;
+    height: auto;
+  }
+
+  .workspace {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map {
+    height: 24rem;
+    max-height: 60vh;
+    min-height: 14rem;
+  }
+
+  .map[data-available='false'] {
+    height: auto;
+    min-height: 7rem;
+  }
+
+  /* Compact legend so it does not hide the areas on small screens. */
+  .legend {
+    bottom: 2.25rem;
+    left: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    transform: scale(0.82);
+    transform-origin: bottom left;
+  }
+
+  .legendNote {
+    display: none;
+  }
+
+  .results {
+    border-inline-start: 0;
+    border-top: 1px solid var(--civic-border);
+  }
+}
+
+/* ---- Arroyo brand hero ---- */
+.header {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 0;
+  background: var(--civic-ink);
+}
+.headerArt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0.9;
+  mask-image: linear-gradient(to right, transparent 15%, #000 85%);
+}
+.headerText {
+  position: relative;
+}
+.header h1 {
+  color: var(--civic-paper);
+  font-family: var(--civic-font-display);
+  letter-spacing: -0.02em;
+}
+.header p {
+  color: var(--civic-on-ink-muted);
+}
+@media (max-width: 40rem) {
+  .headerArt {
+    opacity: 0.45;
+  }
+}
+
+@media screen and (min-width: 62rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
+    gap: 0;
+    padding: 0;
+  }
+
+  .map {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .results {
+    z-index: 1;
+    border-block: 0;
+    border-inline-end: 0;
+    border-radius: 0;
+    background: var(--material-chrome-bg);
+    box-shadow: var(--material-chrome-shadow);
+    backdrop-filter: var(--material-chrome-filter);
+  }
+}

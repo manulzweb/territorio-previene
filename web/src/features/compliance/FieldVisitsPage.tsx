@@ -1,169 +1,368 @@
+import {
+  CameraOutlined,
+  CheckCircleFilled,
+  EnvironmentOutlined,
+  QrcodeOutlined,
+  RightOutlined,
+} from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Alert, Button, Empty, Input, Tabs } from 'antd';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
-import { type StructuralState, type Visit, useMyAssignment, useRecordVisit, visitsQuery } from './api';
+import { RiskBadge } from '@/ui/RiskBadge';
+import { LoadingState } from '@/ui/states';
+import {
+  type StructuralState,
+  type Visit,
+  useMyAssignment,
+  useRecordVisit,
+  useZones,
+  visitsQuery,
+} from './api';
 import { ConsentCapture } from './ConsentCapture';
-import { Button, Card, ErrorNotice, Field, LevelBadge, Loading, Notice, PageHeader } from './ui';
-import { formatDateTime, inputClass } from './styles';
+import { formatDateTime } from './styles';
 import { useGeolocation } from './useGeolocation';
+import styles from './FieldVisitsPage.module.css';
 
 const MAX_PHOTOS = 3;
 const MAX_PHOTO_MB = 5;
-const STATES: Array<{ value: StructuralState; label: string }> = [
+const STATES = [
   { value: 'good', label: 'Bueno' },
   { value: 'fair', label: 'Regular' },
   { value: 'poor', label: 'Malo' },
-  { value: 'unknown', label: 'No se pudo observar' },
-];
+  { value: 'unknown', label: 'No se pudo ver' },
+] satisfies Array<{ value: StructuralState; label: string }>;
 
-/** Field officer home (mobile first): pending visits of the assigned zone, recording with GPS, photos and consent. */
+/** The API reason repeats the level when it is the only motive; the badge already says it. */
+function plainReason(reason: string): string | null {
+  if (/^Inmueble en nivel/i.test(reason)) return null;
+  if (/imputado/i.test(reason)) return 'Faltan datos de la vivienda: confírmelos en la visita.';
+  if (/sin visita/i.test(reason)) return 'Construcción nueva que nadie ha visitado.';
+  return reason;
+}
+
+function directionsUrl(visit: Visit): string | null {
+  if (visit.lat == null || visit.lon == null) return null;
+  return `https://www.google.com/maps/dir/?api=1&destination=${visit.lat},${visit.lon}`;
+}
+
+function ErrorAlert({ error }: { error: unknown }) {
+  const message = error instanceof Error ? error.message : 'No se pudo completar la operación.';
+  return <Alert type="error" title={message} showIcon />;
+}
+
+function VisitCard({ visit, onRecord }: { visit: Visit; onRecord: (visit: Visit) => void }) {
+  const reason = visit.status === 'pending' ? plainReason(visit.reason) : null;
+  const directions = visit.status === 'pending' ? directionsUrl(visit) : null;
+  const body = (
+    <>
+      <span className={styles.visitName}>
+        <strong>{visit.approxAddress ?? `Vivienda ${visit.propertyId}`}</strong>
+        {visit.level && <RiskBadge level={visit.level} />}
+      </span>
+      <span className={styles.visitMeta}>
+        {[visit.neighborhood, `Código ${visit.propertyId}`].filter(Boolean).join(' · ')}
+      </span>
+      {reason && <span className={styles.visitReason}>{reason}</span>}
+      {visit.status === 'done' && visit.visitedAt && (
+        <span className={styles.visitMeta}>Visitada el {formatDateTime(visit.visitedAt)}</span>
+      )}
+      {visit.locationMismatch && (
+        <span className={styles.warning}>La ubicación quedó lejos de la vivienda</span>
+      )}
+    </>
+  );
+  return (
+    <li className={styles.visit}>
+      {visit.status === 'pending' ? (
+        <button
+          type="button"
+          id={`record-${visit.id}`}
+          className={styles.visitButton}
+          onClick={() => onRecord(visit)}
+        >
+          {body}
+          <span className={styles.visitCta}>
+            Registrar visita <RightOutlined aria-hidden />
+          </span>
+        </button>
+      ) : (
+        <div className={styles.visitButton}>{body}</div>
+      )}
+      {directions && (
+        <a className={styles.directions} href={directions} target="_blank" rel="noopener noreferrer">
+          <EnvironmentOutlined aria-hidden /> Cómo llegar
+          <span className={styles.visuallyHidden}> a {visit.approxAddress ?? visit.propertyId}</span>
+        </a>
+      )}
+    </li>
+  );
+}
+
+/** Field officer home: assigned zone, progress and one-tap visit recording. */
 export default function FieldVisitsPage() {
   const assignment = useMyAssignment();
+  const zoneId = assignment.data?.zoneId;
+  const zones = useZones();
+  const zoneName = zones.data?.find((z) => z.zoneId === zoneId)?.zoneName;
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
-  const visits = useQuery({ ...visitsQuery(tab), enabled: !!assignment.data?.zoneId });
+  const pending = useQuery({ ...visitsQuery('pending'), enabled: !!zoneId });
+  const done = useQuery({ ...visitsQuery('done'), enabled: !!zoneId });
   const [selected, setSelected] = useState<Visit | null>(null);
+  const returnTo = useRef<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const scanning = new URLSearchParams(window.location.search).has('property');
 
-  if (assignment.isPending) return <Loading />;
-  if (assignment.isError)
+  useEffect(() => {
+    if (selected || !returnTo.current) return;
+    const trigger = document.getElementById(returnTo.current);
+    (trigger ?? heading.current)?.focus();
+    returnTo.current = null;
+  }, [selected]);
+
+  if (selected) {
+    const next = (pending.data ?? []).find((v) => v.status === 'pending' && v.id !== selected.id) ?? null;
     return (
-      <div className="p-4">
-        <ErrorNotice error={assignment.error} />
-      </div>
-    );
-  if (!assignment.data.zoneId) {
-    return (
-      <div className="mx-auto max-w-xl p-4">
-        <PageHeader title="Visitas de campo" />
-        <Notice tone="warning">Aún no tiene una zona asignada. Pida a planeación que le asigne una.</Notice>
-      </div>
+      <RecordVisit
+        key={selected.id}
+        visit={selected}
+        next={next}
+        onNext={next ? () => setSelected(next) : undefined}
+        onClose={() => setSelected(null)}
+      />
     );
   }
-  if (selected) return <RecordVisit visit={selected} onClose={() => setSelected(null)} />;
 
-  return (
-    <div className="mx-auto max-w-xl p-4">
-      <PageHeader
-        title="Visitas de campo"
-        subtitle={`Zona ${assignment.data.zoneId}. Ordenadas por prioridad de riesgo.`}
-      />
-      <div
-        role="tablist"
-        aria-label="Estado de las visitas"
-        className="mb-3 grid grid-cols-2 rounded-md border border-slate-300 p-1"
-      >
-        {(['pending', 'done'] as const).map((t) => (
-          <button
-            key={t}
-            role="tab"
-            type="button"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`min-h-10 rounded text-sm font-medium ${tab === t ? 'bg-[#123B5D] text-white' : 'text-slate-700'}`}
-          >
-            {t === 'pending' ? 'Pendientes' : 'Realizadas'}
-          </button>
+  const visits = tab === 'pending' ? pending : done;
+  function renderVisits(): ReactNode {
+    if (visits.isPending) return <LoadingState label="Cargando sus visitas…" />;
+    if (visits.isError) return <ErrorAlert error={visits.error} />;
+    if (visits.data.length === 0) {
+      return (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={
+            tab === 'pending'
+              ? 'No le quedan visitas pendientes. ¡Buen trabajo!'
+              : 'Aún no ha registrado visitas. Empiece por la primera de la lista de pendientes.'
+          }
+        />
+      );
+    }
+    return (
+      <ol className={styles.visits} aria-label={tab === 'pending' ? 'Visitas pendientes' : 'Visitas hechas'}>
+        {visits.data.map((visit) => (
+          <VisitCard
+            key={visit.id}
+            visit={visit}
+            onRecord={(v) => {
+              returnTo.current = `record-${v.id}`;
+              setSelected(v);
+            }}
+          />
         ))}
-      </div>
-      {visits.isPending ? (
-        <Loading />
-      ) : visits.isError ? (
-        <ErrorNotice error={visits.error} />
-      ) : visits.data.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-500">
-          {tab === 'pending' ? 'No tiene visitas pendientes en su zona.' : 'Aún no ha registrado visitas.'}
-        </p>
+      </ol>
+    );
+  }
+
+  const pendingCount = pending.data?.length;
+  const doneCount = done.data?.length;
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1 ref={heading} tabIndex={-1}>
+            Visitas de campo
+          </h1>
+          {zoneId && <p>{zoneName ?? 'Su zona asignada'}</p>}
+          {zoneId && pendingCount != null && doneCount != null && (
+            <p className={styles.progress} aria-live="polite">
+              <strong>{pendingCount}</strong> pendientes · <strong>{doneCount}</strong> hechas
+            </p>
+          )}
+        </div>
+        {zoneId && (
+          <div className={styles.headerLinks}>
+            <Link className={styles.mapLink} to="/field/scan">
+              <QrcodeOutlined aria-hidden /> Escanear vivienda
+            </Link>
+            <Link className={styles.mapLink} to="/field/map">
+              <EnvironmentOutlined aria-hidden /> Ver en el mapa
+            </Link>
+          </div>
+        )}
+      </header>
+      {scanning && assignment.data?.zoneId && <ScannedProperty onOpen={setSelected} />}
+      {assignment.isPending ? (
+        <LoadingState label="Cargando su zona…" />
+      ) : assignment.isError ? (
+        <ErrorAlert error={assignment.error} />
+      ) : !zoneId ? (
+        <Alert
+          type="info"
+          title="Aún no tiene una zona asignada."
+          description="Pida a planeación que le asigne una. Cuando la tenga, aquí verá las viviendas por visitar."
+          showIcon
+        />
       ) : (
-        <ol
-          className="flex flex-col gap-2"
-          aria-label={tab === 'pending' ? 'Visitas pendientes por prioridad' : 'Visitas realizadas'}
-        >
-          {visits.data.map((v) => (
-            <li key={v.id}>
-              <Card className="flex items-center justify-between gap-3 p-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-semibold">{v.propertyId}</span>
-                    <LevelBadge level={v.level} />
-                  </div>
-                  <p className="truncate text-sm text-slate-700">
-                    {v.approxAddress} · {v.neighborhood}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {v.status === 'done' && v.visitedAt
-                      ? `Visitada ${formatDateTime(v.visitedAt)}`
-                      : v.reason}
-                  </p>
-                  {v.locationMismatch && (
-                    <p className="text-xs font-medium text-amber-700">Ubicación lejos del inmueble</p>
-                  )}
-                </div>
-                {v.status === 'pending' && (
-                  <Button onClick={() => setSelected(v)} aria-label={`Registrar visita a ${v.propertyId}`}>
-                    Registrar
-                  </Button>
-                )}
-              </Card>
-            </li>
-          ))}
-        </ol>
+        <Tabs
+          activeKey={tab}
+          onChange={(key) => setTab(key === 'done' ? 'done' : 'pending')}
+          items={[
+            {
+              key: 'pending',
+              label: pendingCount != null ? `Pendientes (${pendingCount})` : 'Pendientes',
+              children: tab === 'pending' && renderVisits(),
+            },
+            {
+              key: 'done',
+              label: doneCount != null ? `Hechas (${doneCount})` : 'Hechas',
+              children: tab === 'done' && renderVisits(),
+            },
+          ]}
+        />
       )}
     </div>
   );
 }
 
-function RecordVisit({ visit, onClose }: { visit: Visit; onClose: () => void }) {
+/** `?property=` comes from scanning a property QR label: open that property's visit form, or explain why not. */
+function ScannedProperty({ onOpen }: { onOpen: (visit: Visit) => void }) {
+  const { property }: { property?: string } = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const pending = useQuery({ ...visitsQuery('pending'), enabled: !!property });
+  const match = property
+    ? pending.data?.find((v) => v.propertyId.toUpperCase() === property.toUpperCase())
+    : undefined;
+  useEffect(() => {
+    if (!match) return;
+    onOpen(match);
+    void navigate({ to: '/field', search: {}, replace: true });
+  }, [match, onOpen, navigate]);
+  if (pending.isError) return <ErrorAlert error={pending.error} />;
+  if (!property || !pending.data || match) return null;
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      title={`El inmueble ${property} no está entre sus visitas pendientes: ya tiene visita o es de otra zona.`}
+      action={
+        <a href="/field/scan">
+          <Button size="small">Escanear otro</Button>
+        </a>
+      }
+    />
+  );
+}
+
+function RecordVisit({
+  visit,
+  next,
+  onNext,
+  onClose,
+}: {
+  visit: Visit;
+  next: Visit | null;
+  onNext?: () => void;
+  onClose: () => void;
+}) {
   const geo = useGeolocation();
+  const { locate } = geo;
   const save = useRecordVisit();
   const [state, setState] = useState<StructuralState | ''>('');
   const [notes, setNotes] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoError, setPhotoError] = useState<string>();
   const position = geo.state.status === 'ready' ? geo.state.position : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const saved = save.isSuccess;
 
-  const pickPhotos = (list: FileList | null) => {
+  // Take the location as soon as the visit opens: one less tap for the officer.
+  useEffect(() => {
+    locate();
+  }, [locate]);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, [saved]);
+
+  function pickPhotos(list: FileList | null) {
     const files = Array.from(list ?? []);
-    const tooBig = files.find((f) => f.size > MAX_PHOTO_MB * 1024 * 1024);
-    if (tooBig) return setPhotoError(`${tooBig.name} supera ${MAX_PHOTO_MB} MB.`);
-    if (files.length > MAX_PHOTOS) return setPhotoError(`Máximo ${MAX_PHOTOS} fotos por visita.`);
+    const tooBig = files.find((file) => file.size > MAX_PHOTO_MB * 1024 * 1024);
+    if (tooBig) return setPhotoError(`La foto ${tooBig.name} pesa más de ${MAX_PHOTO_MB} MB.`);
+    if (files.length > MAX_PHOTOS) return setPhotoError(`Puede subir máximo ${MAX_PHOTOS} fotos por visita.`);
     setPhotoError(undefined);
     setPhotos(files);
-  };
+  }
+
+  const title = visit.approxAddress ?? `Vivienda ${visit.propertyId}`;
 
   if (save.isSuccess) {
-    const v = save.data.visit;
+    const recorded = save.data.visit;
     return (
-      <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
-        <PageHeader title={`Visita registrada · ${v.propertyId}`} />
-        <Notice tone={v.locationMismatch ? 'warning' : 'success'}>
-          {v.locationMismatch
-            ? `La ubicación quedó a ${v.distanceToPropertyM} m del inmueble. Planeación la revisará.`
-            : `Ubicación verificada a ${v.distanceToPropertyM ?? '—'} m del inmueble.`}
-        </Notice>
-        {save.data.failedPhotos.length > 0 && (
-          <Notice tone="warning">No se guardaron estas fotos: {save.data.failedPhotos.join('; ')}</Notice>
+      <div className={styles.page}>
+        <header className={styles.header}>
+          <div>
+            <h1 ref={heading} tabIndex={-1}>
+              <CheckCircleFilled aria-hidden className={styles.doneIcon} /> Visita guardada
+            </h1>
+            <p>{title}</p>
+          </div>
+        </header>
+        {recorded.locationMismatch && (
+          <Alert
+            showIcon
+            type="warning"
+            title={`Su ubicación quedó a ${recorded.distanceToPropertyM} m de la vivienda. Planeación la revisará.`}
+          />
         )}
-        <Card>
-          <h2 className="mb-2 text-lg font-semibold text-slate-900">Autorización de mensajes preventivos</h2>
-          <ConsentCapture propertyId={v.propertyId} visitId={v.id} />
-        </Card>
-        <Button variant="secondary" onClick={onClose}>
-          Volver a la agenda
-        </Button>
+        {save.data.failedPhotos.length > 0 && (
+          <Alert
+            type="warning"
+            title={`No se guardaron estas fotos: ${save.data.failedPhotos.join('; ')}`}
+            showIcon
+          />
+        )}
+        <section className={styles.section}>
+          <h2>¿El hogar acepta recibir avisos de riesgo?</h2>
+          <ConsentCapture propertyId={recorded.propertyId} visitId={recorded.id} />
+        </section>
+        <div className={styles.actions}>
+          {onNext && next ? (
+            <>
+              <Button onClick={onClose}>Volver a la lista</Button>
+              <Button type="primary" onClick={onNext}>
+                Siguiente visita: {next.approxAddress ?? next.propertyId}
+              </Button>
+            </>
+          ) : (
+            <Button type="primary" onClick={onClose}>
+              Volver a la lista
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
 
   const blocked = save.error instanceof ApiError && save.error.status === 403;
+  const reason = plainReason(visit.reason);
   return (
-    <div className="mx-auto max-w-xl p-4">
-      <PageHeader
-        title={`Visita a ${visit.propertyId}`}
-        subtitle={`${visit.approxAddress ?? ''} · ${visit.neighborhood ?? ''} · ${visit.reason}`}
-      />
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1 ref={heading} tabIndex={-1}>
+            Visita a {title}
+          </h1>
+          <p>{[visit.neighborhood, `Código ${visit.propertyId}`].filter(Boolean).join(' · ')}</p>
+          {reason && <p>{reason}</p>}
+        </div>
+      </header>
       <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
+        className={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
           if (!position) return;
           save.mutate({
             visit: {
@@ -179,103 +378,90 @@ function RecordVisit({ visit, onClose }: { visit: Visit; onClose: () => void }) 
           });
         }}
       >
-        <Card>
-          <h2 className="mb-2 text-sm font-semibold text-slate-900">1. Ubicación</h2>
-          {geo.state.status === 'ready' ? (
-            <Notice tone="success">
-              Ubicación capturada (precisión ±{Math.round(geo.state.position.accuracyM)} m).
-            </Notice>
+        <section className={styles.section}>
+          <h2>1. Su ubicación</h2>
+          {position ? (
+            <Alert type="success" title="Listo, ya tenemos su ubicación." showIcon />
           ) : geo.state.status === 'error' ? (
-            <Notice tone="error">{geo.state.message}</Notice>
-          ) : (
-            <p className="text-sm text-slate-600">Capture la ubicación frente al inmueble. Es obligatoria.</p>
+            <Alert type="error" title={geo.state.message} showIcon />
+          ) : geo.state.status === 'locating' ? (
+            <p role="status">Buscando su ubicación…</p>
+          ) : null}
+          {!position && (
+            <p className={styles.hint}>Es obligatoria: confirma que usted estuvo frente a la vivienda.</p>
           )}
-          <Button
-            className="mt-2 w-full"
-            variant="secondary"
-            disabled={geo.state.status === 'locating'}
-            onClick={geo.locate}
-          >
-            {geo.state.status === 'locating'
-              ? 'Obteniendo ubicación…'
-              : position
-                ? 'Capturar de nuevo'
-                : 'Capturar ubicación'}
-          </Button>
-        </Card>
+          {geo.state.status !== 'locating' && (
+            <Button block onClick={locate}>
+              {position ? 'Tomar la ubicación de nuevo' : 'Intentar de nuevo'}
+            </Button>
+          )}
+        </section>
 
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-slate-900">2. Observación</h2>
-          <Field label="Estado estructural observado" htmlFor="visit-state">
-            <select
-              id="visit-state"
-              className={inputClass}
-              value={state}
-              onChange={(e) => setState(e.target.value as StructuralState | '')}
-            >
-              <option value="">Sin registrar</option>
-              {STATES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field
-            label="Notas"
-            htmlFor="visit-notes"
-            hint="Describa lo observado en la vivienda. No escriba nombres ni teléfonos."
-          >
-            <textarea
+        <section className={styles.section}>
+          <h2 id="visit-state-label">2. ¿Cómo está la vivienda?</h2>
+          <div role="radiogroup" aria-labelledby="visit-state-label" className={styles.choices}>
+            {STATES.map((option) => (
+              <label key={option.value} className={styles.choice} data-checked={state === option.value}>
+                <input
+                  type="radio"
+                  name="visit-state"
+                  value={option.value}
+                  checked={state === option.value}
+                  onChange={() => setState(option.value)}
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="visit-notes">Qué vio (opcional)</label>
+            <Input.TextArea
               id="visit-notes"
-              className={`${inputClass} min-h-24`}
+              aria-describedby="visit-notes-hint"
+              rows={3}
               maxLength={2000}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(event) => setNotes(event.target.value)}
             />
-          </Field>
-        </Card>
+            <p id="visit-notes-hint">No escriba nombres ni teléfonos.</p>
+          </div>
+        </section>
 
-        <Card className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">3. Fotos (opcional)</h2>
-          <Field
-            label={`Hasta ${MAX_PHOTOS} fotos de la vivienda`}
-            htmlFor="visit-photos"
-            hint="Se eliminan los metadatos (EXIF) antes de guardarlas. Evite fotografiar a personas."
-          >
+        <section className={styles.section}>
+          <h2>3. Fotos (opcional)</h2>
+          <div className={styles.field}>
+            <label htmlFor="visit-photos" className={styles.photoPicker}>
+              <CameraOutlined aria-hidden /> Tomar o elegir fotos (hasta {MAX_PHOTOS})
+            </label>
             <input
               id="visit-photos"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               capture="environment"
               multiple
-              className="text-sm"
-              onChange={(e) => pickPhotos(e.target.files)}
+              className={styles.visuallyHidden}
+              aria-describedby="visit-photos-hint"
+              onChange={(event) => pickPhotos(event.target.files)}
             />
-          </Field>
-          {photoError && <Notice tone="error">{photoError}</Notice>}
+            <p id="visit-photos-hint">Evite fotografiar a las personas.</p>
+          </div>
+          {photoError && <Alert type="error" title={photoError} showIcon />}
           {photos.length > 0 && (
-            <p className="text-xs text-slate-600">{photos.length} foto(s) seleccionada(s).</p>
+            <p>{photos.length === 1 ? '1 foto lista.' : `${photos.length} fotos listas.`}</p>
           )}
-        </Card>
+        </section>
 
         {save.isError &&
           (blocked ? (
-            <Notice tone="error">El inmueble no pertenece a su zona asignada.</Notice>
+            <Alert type="error" title="Esta vivienda no está en su zona asignada." showIcon />
           ) : (
-            <ErrorNotice error={save.error} />
+            <ErrorAlert error={save.error} />
           ))}
-        <div className="flex gap-2">
-          <Button variant="secondary" className="flex-1" onClick={onClose}>
-            Cancelar
+        <div className={styles.actions}>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button type="primary" htmlType="submit" disabled={!position} loading={save.isPending}>
+            Guardar visita
           </Button>
-          <button
-            type="submit"
-            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-md bg-[#123B5D] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            disabled={!position || save.isPending}
-          >
-            {save.isPending ? 'Guardando…' : 'Guardar visita'}
-          </button>
         </div>
       </form>
     </div>
