@@ -14,6 +14,7 @@ import { ProvenanceTag } from '@/ui/ProvenanceTag';
 import { RiskBadge } from '@/ui/RiskBadge';
 import { QueryBoundary } from '@/ui/states';
 import { PlanAiAsk, ZoneAiBrief } from './AiAssistant';
+import { BudgetScenario } from './BudgetScenario';
 import { CostTable } from './CostTable';
 import { MeasureTag } from './MeasureTag';
 import { Metric, PlanningSection, ScrollTable } from './PlanningSection';
@@ -346,6 +347,7 @@ export default function PlanPage() {
       </PlanningSection>
       <PlanAiAsk />
       {zoneId && <ZoneDetail zoneId={zoneId} />}
+      {plan.data && <BudgetScenario zones={plan.data} />}
       {summary.data && (
         <>
           {summary.data.assumptions?.note && (

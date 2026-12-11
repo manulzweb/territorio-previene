@@ -196,6 +196,18 @@ test('admin: data quality report of the published edition', async ({ page }) => 
   await expect(page.getByRole('region', { name: 'Qué se corrigió en los datos' })).toContainText('repetidas');
 });
 
+test('admin: compares a zone cost with the available budget', async ({ page }) => {
+  await login(page, 'admin');
+  await page.getByRole('link', { name: 'Ver el plan' }).click();
+  const scenario = page.getByRole('region', { name: 'Comparar zonas con un presupuesto' });
+  await scenario.getByRole('spinbutton', { name: 'Presupuesto disponible (COP)' }).fill('1');
+  await scenario.getByRole('checkbox').first().check();
+  await expect(scenario).toContainText('El costo conocido supera el presupuesto');
+  await expect(scenario).toContainText('viviendas saldrían de riesgo crítico');
+  await scenario.getByRole('checkbox').first().uncheck();
+  await expect(scenario).toContainText('Seleccione al menos una zona');
+});
+
 test('family: level and what to do, printable, no technical data', async ({ page }) => {
   await login(page, 'family');
   await expect(page.getByRole('heading', { name: 'Su vivienda', exact: true })).toBeVisible();
