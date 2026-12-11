@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'prevenia.map.view';
 
-export type MapView = '2d' | '3d';
+export type MapView = '2d' | '3d' | 'mapbox';
 
 export interface Support3D {
   /** The browser can create a WebGL2 context. */
@@ -35,7 +35,7 @@ export function detectSupport3D(): Support3D {
 export function readStoredView(): MapView | null {
   try {
     const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === '2d' || value === '3d' ? value : null;
+    return value === '2d' || value === '3d' || value === 'mapbox' ? value : null;
   } catch {
     return null;
   }
@@ -50,9 +50,12 @@ export function storeView(view: MapView) {
 }
 
 /** Initial view: the person's last choice, otherwise 3D unless the device is constrained or lacks WebGL2. */
-export function initialView(support: Support3D): MapView {
+export function initialView(support: Support3D, hasMapbox = false): MapView {
   if (!support.available) return '2d';
-  return readStoredView() ?? (support.constrained ? '2d' : '3d');
+  const stored = readStoredView();
+  if (stored) return stored === 'mapbox' && !hasMapbox ? '3d' : stored;
+  if (support.constrained) return '2d';
+  return hasMapbox ? 'mapbox' : '3d';
 }
 
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -4,8 +4,9 @@ import { Alert, Button, Popover, Segmented, Select as AntSelect } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { PickingInfo } from '@deck.gl/core';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useId, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useId, useMemo, useState } from 'react';
 import type { TerritorySearch } from '@/app/router';
+import { env } from '@/config/env';
 import { formatScore } from '@/config/format';
 import { ApiError, downloadFile } from '@/lib/api/client';
 import { queries } from '@/lib/api/queries';
@@ -39,6 +40,9 @@ import styles from './Territory.module.css';
 
 const MapView = lazy(() => import('@/map/MapView'));
 const Territory3D = lazy(() => import('@/map3d/Territory3D'));
+const MapboxTerritory = lazy(() => import('@/map3d/MapboxTerritory'));
+const MAPBOX_TOKEN = env.VITE_MAPBOX_ACCESS_TOKEN.trim();
+const HAS_MAPBOX = MAPBOX_TOKEN.startsWith('pk.');
 
 export interface TerritoryPageProps {
   search: TerritorySearch;
@@ -100,11 +104,15 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
   const [density, setDensity] = useState<DensityMetric | undefined>();
   const [planVisible, setPlanVisible] = useState(false);
   const support3d = useMemo(detectSupport3D, []);
-  const [view, setView] = useState<MapViewMode>(() => initialView(support3d));
-  const [fallbackNote, setFallbackNote] = useState(false);
+  const [view, setView] = useState<MapViewMode>(() => initialView(support3d, HAS_MAPBOX));
+  const [fallbackNote, setFallbackNote] = useState<'mapbox' | '3d' | null>(null);
+  const fallbackFromMapbox = useCallback(() => {
+    setView('3d');
+    setFallbackNote('mapbox');
+  }, []);
   const chooseView = (next: MapViewMode) => {
     setView(next);
-    setFallbackNote(false);
+    setFallbackNote(null);
     storeView(next);
   };
   const all = useQuery(queries.properties());
@@ -239,7 +247,8 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
                 value={view}
                 onChange={chooseView}
                 options={[
-                  { value: '3d', label: 'Vista 3D' },
+                  ...(HAS_MAPBOX ? [{ value: 'mapbox' as const, label: 'Mapbox 3D' }] : []),
+                  { value: '3d', label: HAS_MAPBOX ? '3D libre' : 'Vista 3D' },
                   { value: '2d', label: 'Mapa plano' },
                 ]}
               />
@@ -336,7 +345,27 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
 
       <div className={styles.layout}>
         <div className={styles.mapStage}>
-          {view === '3d' ? (
+          {view === 'mapbox' ? (
+            <Suspense fallback={<LoadingState label="Cargando Mapbox 3D…" />}>
+              <MapboxTerritory
+                token={MAPBOX_TOKEN}
+                properties={filtered}
+                zones={zones.data}
+                stations={stations.data?.features ?? []}
+                events={events.data?.features ?? []}
+                plan={planVisible ? plan.data : undefined}
+                density={density}
+                selectedId={search.sel}
+                zoneId={search.zoneId}
+                fit={fit}
+                focusPoint={focusPoint}
+                canSimulate={canSimulate}
+                onSelect={select}
+                onZoneSelect={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
+                onUnavailable={fallbackFromMapbox}
+              />
+            </Suspense>
+          ) : view === '3d' ? (
             <Suspense fallback={<LoadingState label="Cargando el mapa 3D…" />}>
               <Territory3D
                 properties={filtered}
@@ -348,7 +377,7 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
                 onZoneSelect={(zoneId) => onSearchChange({ ...search, zoneId, sel: undefined })}
                 onUnavailable={() => {
                   setView('2d');
-                  setFallbackNote(true);
+                  setFallbackNote('3d');
                 }}
                 fitBounds={fit}
                 fitKey={`${search.zoneId ?? ''}|${search.level ?? ''}|${search.hazardType ?? ''}|${search.locality ?? ''}|${search.neighborhood ?? ''}`}
@@ -445,8 +474,9 @@ export function TerritoryPage({ search, onSearchChange, canSimulate }: Territory
           {fallbackNote && (
             <div className={styles.mapSummary}>
               <p role="status">
-                La vista 3D no está disponible en este dispositivo. Se muestra el mapa plano con la misma
-                información.
+                {fallbackNote === 'mapbox'
+                  ? 'Mapbox no está disponible. Se muestra la vista 3D libre.'
+                  : 'La vista 3D no está disponible. Se muestra el mapa plano con la misma información.'}
               </p>
             </div>
           )}
